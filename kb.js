@@ -190,7 +190,6 @@ const ledger = {
   sel: new Set(), // チェックした明細のID
   editId: null, // その場で編集中の明細のID
   draft: null, // 編集中の内容
-  dayAdd: null, // 日付の行の＋で開いた入力欄 {date, draft}
 };
 /* 日ごとの折りたたみ（この端末に覚える）。たたんでいる日付の一覧 */
 const KDF = "okane.dayfold";

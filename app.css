@@ -697,7 +697,17 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .row .smemo{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:12em}
 .pay .row .rright{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .pay .row .amt{font-family:var(--u-num);font-size:var(--fs-l);font-weight:600;text-align:right;white-space:nowrap}
-.pay .row .paybtn{padding:5px 14px;font-size:var(--fs-s)}
+/* 支払いの行の右端のボタン（仮＝確定・確定＝支払う）と、金額の仮・確定の札。押せる範囲は上下に6pxずつ広げて44px */
+.pay .paybtn{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;height:var(--h-s);min-width:64px;padding:0 12px;border:1px solid var(--u-accent);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-acct);font:inherit;font-size:var(--fs-m);font-weight:700;line-height:1;white-space:nowrap;cursor:pointer}
+.pay .paybtn.primary{color:var(--u-on)}
+.pay .paybtn::after,.pay .padd::after,.pay .fxnote .u-btn::after{content:"";position:absolute;inset:-6px 0}
+.pay .padd,.pay .fxnote .u-btn{position:relative;flex:none;white-space:nowrap}
+.pay .fxt{display:inline-flex;align-items:center;flex:none;height:18px;padding:0 6px;border:1px solid transparent;border-radius:var(--r-s);font-size:var(--fs-xs);font-weight:700;line-height:1;white-space:nowrap;font-family:var(--u-f);letter-spacing:0}
+.pay .fxt.ok{background:var(--u-ok2);color:var(--u-ok)}
+.pay .fxt.kari{background:var(--u-warn2);color:var(--u-warn);border:1px dashed var(--u-warn)}
+.pay .kari .amt,.pay .kari .td-a,.pay .kari .aa,.pay .kari .np-a,.pay .trow.kari td.r{color:var(--u-sub)}
+.pay .fxnote{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.pay .fxhelp{margin:0 0 4px}
 .pay .sico{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:var(--fs-m);font-weight:900;line-height:1;border:2px solid var(--u-line);color:transparent}
 /* 未払：白い行・空の丸・支払うボタン */
 .pay .row.st-planned .sico{border-color:var(--u-sub)}
@@ -713,7 +723,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .row.st-late .sico{background:var(--u-danger);border-color:var(--u-danger);color:var(--u-on)}
 .pay .row.st-late .slbl{color:var(--u-danger)}
 .pay .row.st-late .amt{color:var(--u-danger)}
-.pay .row.st-late .paybtn{background:var(--u-danger);border-color:var(--u-danger)}
+.pay .row.st-late .paybtn.primary{background:var(--u-danger);border-color:var(--u-danger)}
 /* 翌月へ回した元の支払：灰色・取り消し線 */
 .pay .row.st-deferred{background:repeating-linear-gradient(135deg,transparent 0 8px,color-mix(in srgb,var(--u-line) 35%,transparent) 8px 9px)}
 .pay .row.st-deferred .sico{border-style:dashed;color:var(--u-sub)}
@@ -814,6 +824,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .sheet h3{font-size:var(--fs-l)}
 @media (prefers-reduced-motion:no-preference){.pay .sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(16px);opacity:.6}}}
 .pay .ad-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pay .ad-top>:first-child{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
 .pay .ad-btns{display:flex;gap:6px}
 .pay .xbtn{flex:none}
 /* フォーム */
@@ -849,6 +860,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .actions div{display:flex;gap:8px;flex-wrap:wrap}
 .pay .actions button{white-space:nowrap}
 .pay .act-pay{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center}
+.pay .act-fix{display:grid;grid-template-columns:1fr 2fr;gap:8px}
 .pay .act-pay #p-defer{grid-column:1}.pay .act-pay #p-save{grid-column:3}.pay .act-pay #p-ok{grid-column:4}
 .pay .subacts{display:flex;justify-content:space-between;gap:8px;margin-top:-4px}
 .pay .subacts .dangertxt{color:var(--u-danger)}
@@ -943,7 +955,7 @@ body.sel .kb .layout{padding-bottom:190px}
   .pay .arow .ad{display:inline;grid-column:2;grid-row:1;justify-self:end;font-size:var(--fs-xs);color:var(--u-sub)}
   .pay .arow .an{grid-column:1}
   .pay .arow .aa{grid-column:2;grid-row:2;justify-self:end}
-  .pay .arow button.primary{grid-column:1/-1;grid-row:3;width:100%;margin-top:4px;padding:8px}
+  .pay .arow .paybtn{grid-column:1/-1;grid-row:3;width:100%;margin-top:4px}
   .pay .np-h{padding:10px 14px}
   .pay .np-it{padding:9px 14px}
   .pay .np-foot{padding:8px 14px}
@@ -1209,7 +1221,7 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .pay .row .sub{font-size:var(--fs-m)}
   .pay .row .sub .chip{font-size:var(--fs-xs)}
   .pay .row .amt{font-size:var(--fs-l)}
-  .pay .row .paybtn{font-size:var(--fs-base)}
+  .pay .paybtn{font-size:var(--fs-base)}
   .pay .sico{font-size:var(--fs-l)}
   .pay .cf .kv{font-size:var(--fs-l)}
   .pay .kvbtn .pill,.pay .kvbtn .note{font-size:var(--fs-s)}
@@ -1487,7 +1499,6 @@ body.sbc .u-app .sb .sbp .sb-row>.sb-it{justify-content:center;padding:10px 0}
   .kb .hcur .mic svg{width:20px!important;height:20px!important}
   .kb button.hthm{display:none!important}
   .kb button.hact{display:inline-flex}
-  .kb button.hadd{margin-left:auto}
   /* 左から出すメニューは使わない */.u-app .sb{display:none!important}
 }
 @media (max-width:380px){.kb .brand .bname{display:none}}
@@ -1501,12 +1512,6 @@ body.sbc .u-app .sb .sbp .sb-row>.sb-it{justify-content:center;padding:10px 0}
   body.sel{--u-toast-b:calc(var(--tbh) + 190px)}
   /* シート・選択の一覧・電卓・選択中のバーを出しているときは隠す */
   body:has(#sheetHost .scrim) .kb .tbwrap,html.pkopen .kb .tbwrap,html.calcopen .kb .tbwrap{display:none!important}
-}
-
-/* ---------- 左メニュー（PC）：一番上に「＋ 追加」 ---------- */
-.u-app .sb .sb-add{display:none}
-@media (min-width:900px){
-  .u-app .sb .sb-add{display:flex;align-items:center;justify-content:center;gap:4px;flex:none;border:0;background:var(--u-accent);color:var(--u-on);border-radius:var(--r-m);font:inherit;font-weight:700;white-space:nowrap;cursor:pointer;width:100%}
 }
 /* 明細の追加カード：追加中の行やメッセージがないときは出さない */
 .kb .addcard:has(#msg:empty){display:none}
@@ -1594,6 +1599,7 @@ html.fshopen,html.fshopen body{overflow:hidden}
 @media (min-width:1600px){#calc.pop-m{width:296px}#calc.pop-m .cky{height:42px;font-size:var(--fs-xl)}#calc.pop-m .c-expr{font-size:var(--fs-xl)}}
 input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--u-accent) 35%,transparent)!important}
 @media (max-width:899px){
+  html.calcopen{--sheetcut:var(--calch,360px)}
   html.calcopen body{padding-bottom:calc(var(--calch,360px) + 24px)!important}
   html.calcopen #sheetHost .scrim{padding-bottom:var(--calch,360px)!important;align-items:flex-end!important}
   html.calcopen #sheetHost .sheet{border-radius:var(--r-l) var(--r-l) 0 0}
@@ -1634,7 +1640,6 @@ input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-m
   .u-app .sb .sb-top b{font-size:var(--fs-l);font-weight:900}
   .u-app .sb .sb-ham{flex:none;width:36px;height:36px;border:0;background:var(--u-chip);color:var(--u-ink);border-radius:var(--r-m);display:grid;place-items:center;padding:0;cursor:pointer}
   .u-app .sb .sb-ham svg{width:20px;height:20px}
-  .u-app .sb .sb-add{height:38px;padding:0;margin:0 0 6px;font-size:var(--fs-base)}
   .u-app .sb .sb-sec{padding:4px 8px 2px}
   .u-app .sb .sb-foot{padding-top:6px;gap:2px}
   .u-app .sb .sb-foot .sb-it{height:36px;padding-top:0;padding-bottom:0}
@@ -1642,7 +1647,6 @@ input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-m
   body.sbc .u-app .sb .sb-top{justify-content:center;padding:0}
   body.sbc .u-app .sb .sb-logo{display:none}
   body.sbc .u-app .sb .sbp.cur{background:color-mix(in srgb,var(--u-accent) 16%,var(--u-chip));box-shadow:inset 0 0 0 2px var(--u-accent)}
-  body.sbc .u-app .sb .sb-add{height:38px;padding:0}
 }
 
 /* ===================== 家計簿：日付を全部並べる・日ごとに＋と折りたたみ ===================== */
@@ -1654,14 +1658,14 @@ input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-m
 .kb #list .day .dn{font-family:var(--u-num);font-size:var(--fs-s);font-weight:600;color:var(--u-sub)}
 .kb #list .day .tdy{font-style:normal;font-size:var(--fs-xs);font-weight:700;color:var(--u-on);background:var(--u-accent);border-radius:var(--r-full);padding:1px 7px;margin-left:6px;vertical-align:1px}
 .kb #list .day .dsum{flex:none;font-family:var(--u-num);font-size:var(--fs-m);font-weight:600;color:var(--u-sub)}
-.kb #list .day .dadd{flex:none;width:34px;height:30px;border:1px solid var(--u-line);background:var(--u-surface);color:var(--u-acct);border-radius:var(--r-m);font-size:var(--fs-xl);font-weight:700;line-height:1;padding:0;display:grid;place-items:center;cursor:pointer}
+.kb #list .day .dadd{position:relative;flex:none;width:44px;height:32px;margin-left:4px;border:1px solid var(--u-accent);background:var(--u-surface);color:var(--u-accent);border-radius:var(--r-m);font-size:var(--fs-l);font-weight:700;line-height:1;padding:0;display:grid;place-items:center;cursor:pointer}
+.kb #list .day .dadd::after{content:"";position:absolute;inset:-6px 0}
 .kb #list .day.empty{background:transparent}
 .kb #list .day.empty .dd{color:var(--u-sub);font-weight:600}
 .kb #list .day.empty .dsum{opacity:.5}
 .kb #list .day.today .dadd{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-on)}
 .kb #list .day+.day{margin-top:0;border-top:0}
 .kb #list .day:first-child{margin-top:0}
-.kb #list .addf{border-color:var(--u-accent);margin:8px 0 10px}
 @media (min-width:900px){.kb #list .day .dsum{font-size:var(--fs-l)}.kb #list .day .dn{font-size:var(--fs-m)}}
 
 /* ===================== 設定：エンタメ管理と同じ形（真ん中のパネル・項目の一覧 → 中身の画面） ===================== */
@@ -1781,7 +1785,6 @@ body{background:var(--u-bg)}
   .u-app .sb-top{padding:0 2px 10px;margin-bottom:8px;gap:8px}
   .u-app .sb-top b{font-size:var(--fs-l);font-weight:700;letter-spacing:.02em}
   .u-app .sb .sb-ham{width:32px;height:32px;border-radius:var(--r-m)}
-  .u-app .sb .sb-add{height:36px;border-radius:var(--r-m);font-size:var(--fs-base);margin-bottom:6px}
   .u-app .sb-sec{display:none}
   .u-app .sb .sbp{background:none;border-radius:0;margin:6px 0 2px;overflow:visible}
   .u-app .sb .sb-row{border-radius:var(--r-m)}
@@ -1918,7 +1921,10 @@ body{background:var(--u-bg)}
 .pay .v2 .pnote .cnote{padding:4px 4px 0;line-height:1.6}
 /* 一覧の上の帯：絞り込みと件数・合計 */
 .pay .v2 .ptoolbar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--u-line)}
-.pay .v2 #cFbar{flex:1;min-width:0}
+.pay .v2 #cFbar{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.pay .v2 #cFbar .stlg{grid-column:1/-1}
+.pay .v2 #cFbar .padd{margin-right:14px}
+@media (max-width:639px){.pay .v2 #cFbar .padd{width:var(--h-s);padding:0;font-size:var(--fs-l)}.pay .v2 #cFbar .padd .lbl{display:none}}
 .pay .v2 .fline{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pay .v2 .fchip3{padding:3px 12px;font-size:var(--fs-s);border-radius:var(--r-full);height:28px}
 .pay .v2 .fchip3.on{background:var(--u-ink);color:var(--u-surface);border-color:var(--u-ink)}
@@ -1979,8 +1985,6 @@ body{background:var(--u-bg)}
 .kb #list .day small{font-size:var(--fs-xs)}
 .kb #list .day .dn{font-size:var(--fs-xs)}
 .kb #list .day .dsum{font-size:var(--fs-s);color:var(--u-ink)}
-.kb #list .day .dadd{width:26px;height:24px;font-size:var(--fs-l);border-color:transparent;background:none}
-.kb #list .day.today .dadd{background:var(--u-accent);color:var(--u-on)}
 .kb #list .day.empty{min-height:26px;color:var(--u-sub)}
 .kb #list .day.empty .dsum{color:var(--u-strong)}
 .kb #list .day+.day{margin-top:0}
@@ -2243,8 +2247,7 @@ body[data-tab="dash"] .kb .mbar,body[data-tab="balance"] .kb .mbar{display:none!
 .pay .td-n small{font-size:var(--fs-xs);color:var(--u-sub);font-weight:500}
 .pay .td-late{font-size:10px;font-weight:700;color:var(--u-surface);background:var(--u-danger);border-radius:4px;padding:0 5px}
 .pay .td-a{font-size:var(--fs-base)}
-.pay .td-row button.primary{padding:3px 12px;font-size:var(--fs-xs);min-height:28px}
-.pay .td-row.warn button.primary{background:var(--u-danger);border-color:var(--u-danger);color:#fff}
+.pay .td-row.warn .paybtn.primary{background:var(--u-danger);border-color:var(--u-danger);color:#fff}
 .pay .td-ok{display:flex;flex-direction:column;gap:4px;padding:14px;font-size:var(--fs-s);color:var(--u-sub)}
 .pay .td-ok>b{font-size:var(--fs-base);color:var(--u-ok)}
 .pay .td-ok span b{color:var(--u-ink)}
@@ -2303,7 +2306,6 @@ body[data-tab="dash"] .kb .hcur{display:none!important}
 .kb .hcur{position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%);margin:0!important;pointer-events:none;font-size:var(--fs-l)!important;font-weight:700!important;gap:6px!important}
 .kb .hcur .mic{width:22px!important;height:22px!important}
 .kb .hcur .mic svg{width:20px!important;height:20px!important}
-.kb button.hadd{display:none!important}
 .kb button#gear.hact{display:inline-flex!important;margin-left:0}
 .kb button.hthm{margin-left:auto}
 body:not([data-tab="dash"]) .kb button.hthm,body:not([data-tab="dash"]) .kb button#gear{margin-left:0}
@@ -2326,11 +2328,6 @@ body[data-tab="list"] .kb .kbseg-w,body[data-tab="graph"] .kb .kbseg-w{display:b
 .kb .kbseg button[aria-current="page"]{color:var(--u-acct);border-bottom-color:var(--u-accent);background:none;box-shadow:none}
 @media (max-width:639px){.kb .kbseg button{flex:1}}
 /* 右下の＋（追加） */
-.kb .fab{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:30;display:inline-flex;align-items:center;gap:6px;height:56px;min-width:56px;padding:0 18px;border:0;border-radius:var(--r-full);background:linear-gradient(135deg,var(--g-a),color-mix(in srgb,var(--g-a) 55%,var(--g-b)));color:var(--u-on);font:inherit;font-size:var(--fs-base);font-weight:700;box-shadow:0 10px 24px color-mix(in srgb,var(--g-a) 35%,transparent),0 2px 6px rgba(0,0,0,.12);cursor:pointer;transition:transform .15s}
-.kb .fab svg{width:22px;height:22px}
-.kb .fab:active{transform:scale(.96)}
-@media (max-width:639px){.kb .fab{padding:0;justify-content:center;width:56px}.kb .fab .fab-l{display:none}}
-body.sel .kb .fab,html.pkopen .kb .fab,html.calcopen .kb .fab,html.setopen .kb .fab,body:has(#sheetHost .scrim) .kb .fab{display:none}
 .u-app .totop,.kb .totop{bottom:calc(env(safe-area-inset-bottom,0px) + 86px)!important;right:max(18px,env(safe-area-inset-right,0px))!important;left:auto!important}
 .kb #selbar:not([hidden]){bottom:calc(env(safe-area-inset-bottom,0px) + 8px)!important}
 body{--u-toast-b:96px}
@@ -2380,7 +2377,6 @@ body.sel{--u-toast-b:190px}
 body[data-tab="home"]{--u-accent:#1e3a64;--u-accent2:#e6ebf3;--u-acct:#1e3a64;--u-on:#ffffff;--u-bg:#eef0f3;--u-line:#d9dde4;--u-soft:#e9ecf0;--r-m:4px;--r-l:6px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body[data-tab="home"]{--u-accent:#9db8e0;--u-accent2:#1c2634;--u-acct:#b6cbea;--u-on:#0d1626;--u-bg:#0e1014;--u-line:#2a2f38;--u-soft:#20242b}}
 :root[data-theme="dark"] body[data-tab="home"]{--u-accent:#9db8e0;--u-accent2:#1c2634;--u-acct:#b6cbea;--u-on:#0d1626;--u-bg:#0e1014;--u-line:#2a2f38;--u-soft:#20242b}
-body[data-tab="home"] .kb .fab{background:var(--u-accent);box-shadow:0 8px 20px rgba(0,0,0,.18)}
 body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter-spacing:.08em}
 body[data-tab="home"] .pay .pk{border-top:3px solid var(--u-accent)}
 body[data-tab="home"] .pay .pk-c .lb,body[data-tab="home"] .pay .v2 .ptable th{text-transform:uppercase;letter-spacing:.1em}
@@ -2448,11 +2444,9 @@ body[data-tab="list"] .kb #list .it{min-height:48px;padding-block:6px}
 body[data-tab="list"] .kb #list .day{border-radius:12px;margin:6px -8px 2px;border:0;background:var(--u-chip);min-height:34px}
 body[data-tab="list"] .kb #list .day:first-child{margin-top:4px}
 body[data-tab="list"] .kb #list .day.today{background:var(--u-accent2)}
-body[data-tab="list"] .kb #list .day.today .dadd{background:var(--u-accent);color:var(--u-on);border-radius:50%;width:28px;height:28px}
 body[data-tab="list"] .kb #list .day.empty{background:none;min-height:24px;margin-block:0}
 body[data-tab="list"] .kb #list .day .tdy{background:var(--u-accent)}
 body[data-tab="list"] .kb .sum .total{font-weight:800}
-body[data-tab="list"] .kb .fab,body[data-tab="graph"] .kb .fab{background:linear-gradient(135deg,#ff6b4a,#ff9a3c);box-shadow:0 10px 24px rgba(255,107,74,.38)}
 /* 今日の記録・記録カレンダー */
 .kb .streak{padding:14px 16px 12px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(160deg,color-mix(in srgb,var(--g-b) 16%,var(--u-surface)),var(--u-surface) 60%)}
 .kb .st-top{display:flex;align-items:center;gap:14px}
@@ -2487,7 +2481,6 @@ body[data-tab="list"] .kb .fab,body[data-tab="graph"] .kb .fab{background:linear
 :root[data-theme="dark"] .pay .dn-home{--dn-c:#9db8e0} :root[data-theme="dark"] .pay .dn-list{--dn-c:#ff8a6e}
 .pay .dn-list .dn-h b{font-family:"M PLUS Rounded 1c",var(--u-f)}
 /* ホームには追加ボタンを出さない（追加は各ページで） */
-body[data-tab="dash"] .kb .fab{display:none!important}
 /* 段階の目標（口座ごとに順番に完済） */
 .pay .g-ttl{font-size:30px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
 .pay .g-when b{font-size:var(--fs-base)}
@@ -2511,7 +2504,7 @@ body[data-tab="dash"] .kb .fab{display:none!important}
    家計簿の入力シート：スマホは下から、PCは真ん中。電卓はシートの中（入力欄に重ならない）
    ====================================================================== */
 html.esopen,html.esopen body{overflow:hidden}
-html.esopen .kb .fab,html.esopen .kb .totop{display:none!important}
+html.esopen .kb .totop{display:none!important}
 .kbsheet{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;font-family:var(--u-f)}
 .kbsheet[hidden]{display:none}
 .kbsheet .es-scrim{position:absolute;inset:0;background:var(--u-scrim);animation:esf .15s}
@@ -2684,7 +2677,7 @@ body[data-tab="list"] .kb .hcur .mic,body[data-tab="graph"] .kb .hcur .mic{color
 /* ホーム：近いうちの支払い（スマホ）：日付は細く、金額と支払うは右に縦に */
 @media (max-width:639px){
   .pay .td-row{grid-template-columns:5.2em minmax(0,1fr) auto;grid-template-areas:"d n a" "d n b";row-gap:4px;align-items:center}
-  .pay .td-d{grid-area:d}.pay .td-n{grid-area:n}.pay .td-a{grid-area:a;text-align:right}.pay .td-row>button.primary{grid-area:b;justify-self:end}
+  .pay .td-d{grid-area:d}.pay .td-n{grid-area:n}.pay .td-a{grid-area:a;text-align:right}.pay .td-row>.paybtn{grid-area:b;justify-self:end}
   .pay .td-d b{font-size:var(--fs-xs)}
 }
 /* 支払い（スマホ）：一覧の上は「週ごと／日付ごと・件数」の1行と「すべて・未払・前月延滞分」の1行に */
@@ -3060,7 +3053,6 @@ body[data-tab="plan"] .kb .hcur .mic{color:#1e3a64}
 .pay .bp-t span{font-size:var(--fs-s);color:var(--u-sub)}
 .pay .bp-go{font-size:var(--fs-xl);color:var(--u-sub)}
 body[data-tab="plan"] .pay .psegw{display:block!important}
-body[data-tab="plan"] .kb .fab{display:none!important}
 .plsheet .pls-q button{white-space:nowrap;padding:0 2px}
 
 /* ======================================================================
@@ -3304,7 +3296,6 @@ body[data-tab="home"]{--u-accent:#3b5bdb;--u-accent2:#e9eefc;--u-acct:#2c47b5;--
 :root[data-theme="dark"] body[data-tab="home"]{--u-accent:#8aa2ff;--u-accent2:#232b45;--u-acct:#a9bbff;--u-on:#0e1530;--u-bg:#111317;--u-line:#2c3038;--u-soft:#22262d}
 body[data-tab="home"] .pay .pk{border-top:0}
 body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter-spacing:.02em}
-body[data-tab="home"] .kb .fab{background:linear-gradient(135deg,var(--g-a),color-mix(in srgb,var(--g-a) 55%,var(--g-b)))}
 /* いちばん上のカード */
 .pay #v-home #cKpi{display:block!important;order:0;background:none;border:0;padding:0;overflow:visible}
 .pay .ph{color:#fff;border-radius:12px;padding:16px 18px 12px;background:linear-gradient(125deg,var(--g-a),color-mix(in srgb,var(--g-a) 45%,var(--g-b)));display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden}
@@ -3511,7 +3502,7 @@ body[data-tab="home"] .kb .fab{background:linear-gradient(135deg,var(--g-a),colo
 /* スマホの支払い・編集シート：画面いっぱい、上の見出しと下のボタンは固定、欄は2列でそろえる */
 @media (max-width:639px){
   .pay .scrim:has(#e-money),.pay .scrim:has(#p-tot),.pay .scrim:has(#p-amt){align-items:stretch!important;padding:0!important}
-  .pay .sheet:has(#e-money),.pay .sheet:has(#p-tot),.pay .sheet:has(#p-amt){max-height:100dvh!important;height:100dvh;border-radius:0!important;padding:0 14px calc(10px + env(safe-area-inset-bottom,0px))!important;gap:10px}
+  .pay .sheet:has(#e-money),.pay .sheet:has(#p-tot),.pay .sheet:has(#p-amt){max-height:calc(100dvh - var(--sheetcut,0px))!important;height:calc(100dvh - var(--sheetcut,0px));border-radius:0!important;padding:0 14px calc(10px + env(safe-area-inset-bottom,0px))!important;gap:10px}
   .pay .sheet:has(#e-money) .ad-top,.pay .sheet:has(#p-tot) .ad-top,.pay .sheet:has(#p-amt) .ad-top{position:sticky;top:0;z-index:3;background:var(--u-surface);padding:12px 0 8px;margin:0;border-bottom:1px solid var(--u-soft)}
   .pay .sheet:has(#e-money)>.actions:last-child,.pay .sheet:has(#p-tot) .act-pay{position:sticky;bottom:0;z-index:3;background:var(--u-surface);padding:10px 0 4px;margin:0;border-top:1px solid var(--u-soft)}
   .pay .sheet .form{gap:8px 10px!important}
@@ -3633,7 +3624,7 @@ body[data-tab="home"] .kb .fab{background:linear-gradient(135deg,var(--g-a),colo
 }
 @media (max-width:639px){
   body .pay .sheet .actions.act-pay{display:grid!important;grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr)!important;gap:8px!important;width:100%}
-  body .pay .sheet .actions.act-pay>button{width:100%;min-width:0;height:42px!important;margin:0!important;order:0!important;grid-column:auto!important;white-space:nowrap;padding:0 10px}
+  body .pay .sheet .actions.act-pay>button{width:100%;min-width:0;height:44px!important;margin:0!important;order:0!important;grid-column:auto!important;white-space:nowrap;padding:0 10px}
   body .pay .sheet .actions.act-pay #p-defer{width:auto}
   .pay .sheet .act-del{padding-top:8px}
 }
@@ -3658,6 +3649,11 @@ body[data-tab="home"] .kb .fab{background:linear-gradient(135deg,var(--g-a),colo
 .pay .pc2-pct{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
 .pay .pc2-pct b{font-size:var(--fs-xl);color:var(--u-ok);font-weight:700}
 .pay .pc2-pct small{font-size:var(--fs-xs);color:var(--u-sub);white-space:nowrap}
+.pay .pc2-fx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:520px}
+.pay .pc2-fx>div{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 8px;min-width:0;padding:6px 10px;border-radius:var(--r-m);background:var(--u-soft)}
+.pay .pc2-fx .fxt{justify-self:start}
+.pay .pc2-fx small{justify-self:end;font-size:var(--fs-xs);color:var(--u-sub);white-space:nowrap}
+.pay .pc2-fx b{grid-column:1/-1;font-size:var(--fs-l);font-weight:600;white-space:nowrap;line-height:1.2}
 .pay .pc2-bar{display:block;height:6px;border-radius:999px;background:var(--u-soft);overflow:hidden}
 .pay .pc2-bar i{display:block;height:100%;background:var(--u-ok);border-radius:inherit;min-width:2px}
 .pay .pc2-warn{font-size:var(--fs-s);font-weight:700;color:var(--u-danger)}
@@ -3741,7 +3737,7 @@ body[data-tab="home"] .kb .fab{background:linear-gradient(135deg,var(--g-a),colo
 /* 支払い・編集シート：ボタン・入力・プルダウン・×の大きさと文字をそろえる */
 .pay .sheet button,.pay .sheet input,.pay .sheet select{font-family:var(--u-f)}
 .pay .sheet input.num,.pay .sheet input[type=number]{font-family:var(--u-num)}
-.pay .sheet .actions button,.pay .sheet .act-pay button,.pay .sheet .act-del button{height:40px!important;font-size:var(--fs-base)!important;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;line-height:1;border-radius:10px}
+.pay .sheet .actions button,.pay .sheet .act-pay button,.pay .sheet .act-del button{height:44px!important;font-size:var(--fs-base)!important;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;line-height:1;border-radius:10px}
 .pay .sheet select{font-size:var(--fs-base)!important;line-height:1.2;padding-top:0;padding-bottom:0;display:flex;align-items:center}
 .pay .sheet input:not([type=checkbox]):not([type=range]){font-size:var(--fs-base)!important;line-height:1.2}
 .pay .sheet .totin input{font-size:20px!important}

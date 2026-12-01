@@ -322,7 +322,6 @@ function renderList(mi) {
     const last = [pe, today()].sort()[0];
     for (let d = ps; d <= last; d = FIN.ds(new Date(FIN.pd(d).getTime() + 864e5))) days.add(d);
   }
-  if (ledger.dayAdd && inPeriod(ledger.dayAdd.date, view.month)) days.add(ledger.dayAdd.date);
   const by = {};
   fl.forEach(i => (by[i.date] = by[i.date] || []).push(i));
   const td = today();
@@ -330,10 +329,8 @@ function renderList(mi) {
   [...days].sort().reverse().forEach(d => {
     const l = by[d] || [],
       w = dow(d),
-      adding = ledger.dayAdd && ledger.dayAdd.date === d,
-      fold = l.length && dayFold.has(d) && !adding;
-    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${d === td ? " today" : ""}"><button type="button" class="dtog" data-dfold="${d}"${l.length ? ` aria-expanded="${!fold}"` : ""}>${l.length ? FOLD_IC : '<i class="fic-sp"></i>'}<span class="dd">${d.slice(5).replace("-", "/")} <small>（${"日月火水木金土"[w]}）</small>${d === td ? '<em class="tdy">今日</em>' : ""}</span>${l.length ? `<span class="dn">${l.length}件</span>` : ""}</button><span class="dsum">${l.length ? yen(sumOf(l)) : "0件"}</span></div>`;
-    if (adding) html += addForm(d);
+      fold = l.length && dayFold.has(d);
+    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${d === td ? " today" : ""}"><button type="button" class="dtog" data-dfold="${d}"${l.length ? ` aria-expanded="${!fold}"` : ""}>${l.length ? FOLD_IC : '<i class="fic-sp"></i>'}<span class="dd">${d.slice(5).replace("-", "/")} <small>（${"日月火水木金土"[w]}）</small>${d === td ? '<em class="tdy">今日</em>' : ""}</span>${l.length ? `<span class="dn">${l.length}件</span>` : ""}</button><span class="dsum">${l.length ? yen(sumOf(l)) : "0件"}</span><button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加">＋</button></div>`;
     if (fold) return;
     l.forEach(i => {
       html +=
@@ -343,17 +340,6 @@ function renderList(mi) {
     });
   });
   $("list").innerHTML = html || `<div class="mu empty">${fon ? "条件に合う明細はありません" : "この月度はまだ始まっていません"}</div>`;
-}
-/* 日付の行の＋で開く入力欄（日付はその日） */
-function addForm(d) {
-  const x = ledger.dayAdd.draft;
-  return `<div class="rv addf" data-a="${d}">
-  <label class="fl">日付<input type="date" data-af="date" value="${esc(x.date)}"></label>
-  <label class="fl">金額<span class="yen"><input type="number" data-af="amount" value="${x.amount || ""}" placeholder="0" inputmode="numeric"></span></label>
-  <label class="fl">分類<select data-af="category">${opts(CATS, x.category)}</select></label>
-  <label class="fl">支払い方法<select data-af="method">${opts(METHODS, x.method)}</select></label>
-  ${memoChips(x.category, x.memo)}<label class="fl full">メモ<input type="text" data-af="memo" list="memos" value="${esc(x.memo)}" placeholder="上の候補から選ぶか入力"></label>
-  <div class="row sp full"><span></span><div class="row"><button class="ghost" data-acancel="1">キャンセル</button><button class="pri" data-asave="1">追加</button></div></div></div>`;
 }
 function editForm(i) {
   return `<div class="rv" data-e="${i.id}">

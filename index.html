@@ -16,7 +16,6 @@
 <div class="kb u-app u-btns">
 <aside class="sb" aria-label="メニュー">
   <div class="sb-top"><button type="button" class="sb-ham" id="sbtog" aria-label="メニューを折りたたむ" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><svg class="sb-logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--u-accent)"/><rect x="7.5" y="6.5" width="17" height="19" rx="2.6" fill="#fff"/><rect x="7.5" y="6.5" width="3.2" height="19" rx="1.2" fill="var(--u-accent)" opacity=".22"/><path d="M13.6 10.6 17.6 15.6 21.6 10.6M17.6 15.6v6.4M14.6 17h6M14.6 19.8h6" fill="none" stroke="var(--u-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b class="lbl">おかね手帳</b></div>
-  <button type="button" class="sb-add" id="sbAdd" aria-label="追加">＋<span class="lbl"> 追加</span></button>
   <div class="sb-sec lbl">メニュー</div>
   <nav class="sbn" aria-label="画面">
     <button type="button" class="sb-it" data-tab="dash" title="ホーム"><i aria-hidden="true" class="mic dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5 12 4l8.5 6.5V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z"/></svg></i><span class="lbl">ホーム</span></button>
@@ -32,7 +31,6 @@
   <span class="hcur" id="hcur"></span>
   <div class="brand"><svg class="u-mark sb-logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--u-accent)"/><rect x="7.5" y="6.5" width="17" height="19" rx="2.6" fill="#fff"/><rect x="7.5" y="6.5" width="3.2" height="19" rx="1.2" fill="var(--u-accent)" opacity=".22"/><path d="M13.6 10.6 17.6 15.6 21.6 10.6M17.6 15.6v6.4M14.6 17h6M14.6 19.8h6" fill="none" stroke="var(--u-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b class="bname">おかね手帳</b><span id="saveSt" class="savest wait" role="status" aria-live="polite">接続中…</span></div>
   <button type="button" class="u-btn icon soft hthm" id="hTheme" aria-label="表示の切り替え"></button>
-  <button type="button" class="u-btn icon pri hact hadd" id="hAdd" aria-label="追加"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <button type="button" class="u-btn icon soft hact" id="gear" aria-label="設定" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div></header>
 <!-- 支払い／返済の切り替え：月度の切り替えより上に置き、返済（月度なし）に切り替えても位置がずれないように -->
@@ -125,7 +123,7 @@
     <div class="pgrid">
       <div class="pmain">
         <div class="panel bacc">
-          <div class="panel-h"><h2>借入先</h2></div>
+          <div class="panel-h"><h2>借入先</h2><button type="button" class="u-btn sm padd" id="mAdd">＋ 借入先を追加</button></div>
           <div id="bGroups"></div>
         </div>
         <button type="button" class="panel bplan" data-tab="plan"><span class="bp-i" aria-hidden="true">＋</span><span class="bp-t"><b>補填したらどうなる？</b><span>月ごと・借入先ごとに上乗せして、完済の早まり方と減る利息を「計画」で試せます</span></span><span class="bp-go" aria-hidden="true">›</span></button>
@@ -165,7 +163,6 @@
 </div></div>
 <div id="kbSheet" class="kbsheet" hidden></div>
 <div id="planSheet" class="plsheet" hidden></div>
-<button type="button" id="fab" class="fab" aria-label="追加"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="fab-l">追加</span></button>
 <button type="button" id="toTop" class="totop hide" aria-label="ページの先頭に戻る" tabindex="-1" aria-hidden="true"><span aria-hidden="true">↑</span>トップへ</button>
 <datalist id="memos"></datalist>
 <div id="rbk" hidden></div>

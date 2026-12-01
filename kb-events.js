@@ -402,15 +402,6 @@ function mAdd() {
 
 /* ===================== イベント ===================== */
 /* ---------- クリック：画面ごとの処理に振り分ける。各処理は、受け持ったら true を返す ---------- */
-/* ---------- 追加（右上の＋・左メニューの＋）：今の画面に合わせて、明細・支払・口座を追加 ---------- */
-function doAdd() {
-  if (view.tab === "home" || view.tab === "balance") {
-    if (FIN.pay.add) FIN.pay.add(view.tab === "home" ? "pay" : "acc");
-    return;
-  }
-  /* 家計簿：入力シートを開く（日付は今日） */
-  openEntry(today());
-}
 function paintTheme() {
   markCurrent("[data-theme]", "theme", U.theme());
 }
@@ -449,9 +440,7 @@ function clickListCheck(e) {
 }
 /* ヘッダー・下部メニュー・設定の開閉・通知 */
 function clickHeader(t, d) {
-  if (t.id === "hAdd" || t.id === "sbAdd" || t.id === "fab" || t.id === "kbRec") {
-    doAdd();
-  } else if (d.stcal) {
+  if (d.stcal) {
     $("kbStreak").classList.toggle("cal");
   } else if (d.jump) {
     /* 記録カレンダーの日付：その日の明細へ（いまの月度の一覧に移る） */
@@ -511,37 +500,6 @@ function clickHeader(t, d) {
   return true;
 }
 /* 明細：絞り込みの解除・その場の編集・削除・メモ候補 */
-function openDayAdd(date) {
-  const last = items.length ? [...items].sort((a, b) => (a.date < b.date ? 1 : -1))[0] : null;
-  ledger.dayAdd = { date, draft: { ...blank(), date, method: last && METHODS.includes(last.method) ? last.method : METHODS[0] } };
-  ledger.editId = null;
-  ledger.draft = null;
-  dayFold.delete(date);
-  saveDayFold();
-  render();
-  const f = document.querySelector(`.addf[data-a="${date}"]`);
-  if (f) {
-    const hd = (document.querySelector(".appbar")?.offsetHeight || 56) + ($("lhead")?.offsetHeight || 0) + 8;
-    const day = f.previousElementSibling || f;
-    scrollBy(0, day.getBoundingClientRect().top - hd);
-    f.querySelector('[data-af="amount"]')?.focus({ preventScroll: true });
-  }
-}
-function saveDayAdd() {
-  const x = ledger.dayAdd && ledger.dayAdd.draft;
-  if (!x || !(x.amount > 0) || !x.date) {
-    toast("金額と日付を入れてください");
-    return;
-  }
-  const nw = runRules([{ ...x, id: uid() }]);
-  items = items.concat(nw.out);
-  nw.out.forEach(learn);
-  save();
-  if (!inPeriod(x.date, view.month)) view.month = FIN.periodOf(x.date);
-  ledger.dayAdd = null;
-  toast(`${md(x.date)} に ${yen(x.amount)} を追加しました${nw.changed ? "（ルールで変更）" : ""}`);
-  render();
-}
 function clickLedger(t, d) {
   if (d.kbm) {
     view.month = d.kbm === "now" ? thisPeriod() : shiftM(view.month, d.kbm === "prev" ? -1 : 1);
@@ -578,11 +536,6 @@ function clickLedger(t, d) {
       saveDayFold();
     } else return true;
     render();
-  } else if (d.asave) {
-    saveDayAdd();
-  } else if (d.acancel) {
-    ledger.dayAdd = null;
-    render();
   } else if (d.del) {
     if (!arm(d.del, t, "もう一度押すと削除")) deleteItem(d.del);
   } else if (ledger.sel.size && d.day) {
@@ -592,10 +545,7 @@ function clickLedger(t, d) {
     render();
   } else if (d.memo !== undefined) {
     const row = t.closest(".rv");
-    if (row && row.dataset.a && ledger.dayAdd) {
-      ledger.dayAdd.draft.memo = d.memo;
-      render();
-    } else if (row && row.dataset.e && ledger.draft) {
+    if (row && row.dataset.e && ledger.draft) {
       ledger.draft.memo = d.memo;
       render();
     }
@@ -722,9 +672,6 @@ document.addEventListener("change", e => {
     v = t.value;
   if (t.id === "month") {
     setBarMonth(v);
-  } else if (d.af === "category" && ledger.dayAdd) {
-    ledger.dayAdd.draft.category = v;
-    render();
   } else if (t.id === "qc") {
     quickSet("category", v);
   } else if (t.id === "qm") {
@@ -771,13 +718,10 @@ document.addEventListener("input", e => {
   } else if (d.ef && ledger.draft) {
     /* 明細の編集フォーム */
     ledger.draft[d.ef] = val(d.ef);
-  } else if (d.af && ledger.dayAdd) {
-    /* 日付の行の＋で開いた入力欄 */
-    ledger.dayAdd.draft[d.af] = val(d.af);
   }
 });
 
-/* ---------- Enter：マスタの名前・アイコンは確定、追加欄は追加、明細の編集フォームは保存 ---------- */
+/* ---------- Enter：マスタの名前・アイコンは確定、明細の編集フォームは保存 ---------- */
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
   if (e.target.closest && e.target.closest(".pay, #st-pay")) return;
@@ -789,12 +733,6 @@ document.addEventListener("keydown", e => {
   } else if (t.id === "maddn") {
     e.preventDefault();
     mAdd();
-  } else if (d.af) {
-    const b = document.querySelector("[data-asave]");
-    if (b) {
-      e.preventDefault();
-      b.click();
-    }
   } else if (d.ef) {
     const b = document.querySelector("[data-esave]");
     if (b) {
