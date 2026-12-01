@@ -468,7 +468,11 @@ function clickHeader(t, d) {
       paintSetEdit("paym", setting.edit.paym);
     }
   } else if (d.logout) {
-    U.store().then(s => (s.logout ? s.logout() : toast("この環境ではログアウトできません")));
+    U.store().then(s => {
+      if (!s.logout) return toast("この環境ではログアウトできません");
+      FIN.payCacheClear && FIN.payCacheClear(); // 端末に控えた支払いのデータも消す
+      s.logout();
+    });
   } else if (d.tab) {
     setTab(d.tab);
     window.scrollTo(0, 0);

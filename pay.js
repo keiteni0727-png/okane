@@ -40,6 +40,7 @@
     db: null,
     dbFail: false,
     loaded: { a: false, m: false },
+    cached: false, // 前回の控えで表示している（クラウドにつながるまで）
   };
   /* 表示中の月度は家計簿とは別（FIN.payPeriod）。まだ決まっていなければ、いまの月度 */
   Object.defineProperty(S, "period", { get: () => FIN.payPeriod || FIN.currentPeriod(), set: v => (FIN.payPeriod = v) });
@@ -778,6 +779,7 @@
   /* ===================== 描画 ===================== */
   /* ---------- 全体・ヘッダー・画面の切り替え ---------- */
   function render() {
+    if (waiting()) return renderWait();
     computeSched();
     const view = {
       plan: () => FIN.plan && FIN.plan.render(),
@@ -791,6 +793,23 @@
     }[S.view];
     if (view) view();
     if (FIN.kb.settingsOpen && FIN.kb.settingsOpen("pay")) renderMaster();
+  }
+  /* データが届くまで：数字の欄に「読み込み中」を出す（¥0 や「すべて済み」と見まちがえないように） */
+  function renderWait() {
+    const ids = { dash: ["dToday", "dMoney"], home: ["cKpi", "cList"], balance: ["bStats", "bGroups"] }[S.view] || [];
+    ids.forEach(id => $(id) && ($(id).innerHTML = WAIT));
+    if (S.view === "dash") {
+      /* 日付と家計簿（端末にある）はそのまま出す */
+      const t = today();
+      $("dHello").innerHTML = `<b class="dh-date">${md(t)}（${wd(t)}）</b>`;
+      $("dNav").innerHTML = "";
+      $("dGoal").innerHTML = "";
+      $("dSpend").innerHTML = FIN.kb.dashSpend ? FIN.kb.dashSpend() : "";
+    }
+    if (S.view === "home") {
+      renderPyMon();
+      $("cFbar").innerHTML = "";
+    }
   }
   /* 家計簿のタブから呼ぶ：支払い（home）・残高と計画（balance）、それ以外は none */
   function show(v) {
@@ -2936,6 +2955,11 @@
   /* ---------- クリック ---------- */
   document.addEventListener("click", e => {
     if (!e.target.closest(".pay, #st-pay")) return; // 家計簿の部品は kb.js が受け持つ
+    if (!S.db && e.target.closest(ACT_SEL)) {
+      e.stopPropagation();
+      toast(S.dbFail ? "データに接続できないため、いまは変更できません" : "接続中です。少し待ってからもう一度押してください");
+      return;
+    }
     const h = e.target.closest(".fold-h");
     if (h && !e.target.closest("button,input,a")) toggleFold(h.dataset.fold);
     if (e.target.id === "scrim") closeSheet(); // シートの外側
@@ -3151,8 +3175,43 @@
     plan: { S, accList, schedule, saveCfg, nextStart, interestFor, incomeOf, CAT, toast, putItem, saveMonth, uid, render, isDebt },
   });
 
+  /* ===================== 前回のデータの控え =====================
+     開いた直後はクラウドにつながるまで時間がかかるので、前回の借入先・支払・設定を端末に控えておき、まずそれで表示する。
+     つながったらクラウドのデータに入れ替える。つながるまでは保存する操作はできない（押すと知らせる） */
+  const KCACHE = "okane.paycache";
+  let cacheT = 0;
+  function saveCache() {
+    clearTimeout(cacheT);
+    cacheT = setTimeout(() => {
+      try {
+        localStorage.setItem(KCACHE, JSON.stringify({ a: S.accounts, m: S.months, c: S.cfg }));
+      } catch (_) {}
+    }, 800);
+  }
+  function loadCache() {
+    try {
+      const x = JSON.parse(localStorage.getItem(KCACHE) || "null");
+      if (!x || !x.m) return;
+      S.accounts = x.a || {};
+      S.months = x.m;
+      S.cfg = { ...S.cfg, ...(x.c || {}) };
+      S.cached = true;
+    } catch (_) {}
+  }
+  /* クラウドのデータがまだ1度も届いていない（控えもない）ときは「読み込み中」 */
+  const waiting = () => !S.loaded.m && !S.cached;
+  const WAIT = `<div class="pwait" role="status"><span class="pw-dot" aria-hidden="true"></span>読み込み中…</div>`;
+  /* つながるまで押せない操作（支払う・確定・追加・編集など） */
+  const ACT_SEL = "[data-pay],[data-fix],[data-unfix],[data-edit],[data-add],#mAdd,[data-editacc],[data-acc],[data-inc],[data-edetail],[data-adplan]";
+  FIN.payCacheClear = () => {
+    try {
+      localStorage.removeItem(KCACHE);
+    } catch (_) {}
+  };
+
   /* ===================== 起動 ===================== */
   S.fold = loadFold();
+  loadCache();
   paintSave();
   /* クラウドに接続して、借入先・支払・設定を読み込む（他の端末の変更もここで届く） */
   (async () => {
@@ -3171,6 +3230,8 @@
         s.docs.forEach(d => (o[d.id] = d.data()));
         S.accounts = o;
         S._base = null;
+        S.loaded.a = true;
+        saveCache();
         render();
       },
       () => status("借入先データを読み込めませんでした。", true),
@@ -3183,6 +3244,8 @@
         S._base = null;
         const first = !S.loaded.m;
         S.loaded.m = true;
+        S.cached = false;
+        saveCache();
         if (first && (S.view === "home" || S.view === "balance")) enter();
         paintSave();
         FIN.renderAll(); // 月度の選択肢に支払いの月も入れる
@@ -3194,6 +3257,7 @@
         const c = s.data();
         const before = FIN.currentPeriod();
         S.cfg = { ...S.cfg, ...c, methods: Array.isArray(c.methods) ? [...c.methods] : S.cfg.methods };
+        saveCache();
         FIN.paydayChanged(before);
         FIN.renderAll();
       }

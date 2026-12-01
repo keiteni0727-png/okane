@@ -199,7 +199,7 @@ function renderSummary(mi, pi) {
     (sum
       ? `<div class="stack" role="img" aria-label="分類の内訳">${top.map(([c, v]) => `<span title="${esc(c)} ${yen(v)}（${Math.round((v / sum) * 100)}%）" style="flex:${v};background:${bcol(c)}"></span>`).join("")}</div>
     <div class="legend">${top.map(([c, v]) => `<span><i style="background:${bcol(c)}"></i>${emo(c)} ${esc(c)} <b class="num">${Math.round((v / sum) * 100)}%</b></span>`).join("")}</div>`
-      : `<div class="mu mt10">この月度の明細はまだありません。${isWide() ? "左上の「＋ 追加」" : "右上の＋"}から追加してください。</div>`) +
+      : `<div class="mu mt10">この月度の明細はまだありません。明細の日付の行の＋から追加してください。</div>`) +
     `<div class="kpis"><div><span>件数</span><b>${mi.length}件</b></div><div><span>1日平均</span><b>${yen(Math.round(sum / days))}</b></div><div><span>前月</span><b>${yen(psum)}</b></div></div>` +
     (meths.length
       ? `<div class="meths">${meths.map(([k, v]) => `<span class="chip out" style="${hs(k)}">${emo(k)} ${esc(k)} <b class="num">${yen(v)}</b></span>`).join("")}</div>`
@@ -264,7 +264,7 @@ function dashSpendHTML() {
     .slice(0, 4);
   const mx = top.length ? top[0][1] : 1;
   const d = sum - pSame;
-  if (!mi.length) return `<div class="ds-empty">この月度の明細はまだありません。右上の＋から記録できます。</div>`;
+  if (!mi.length) return `<div class="ds-empty">この月度の明細はまだありません。家計簿の日付の行の＋から記録できます。</div>`;
   return `<div class="ds-top"><div><span class="lb">${FIN.periodLabel(m)}の支出</span><b class="num">${yen(sum)}</b></div>
     <div class="ds-cmp ${d > 0 ? "up" : "down"}"><span class="lb">前の月度の同じ日まで</span><b class="num">${d > 0 ? "＋" : "−"}${yen(Math.abs(d))}</b><span class="s">${pps ? yen(pSame) : ""}</span></div></div>
     <div class="ds-cats">${top.map(([c, v]) => `<div class="ds-c"><span class="ds-n">${emo(c)} ${esc(c)}</span><span class="ds-b"><i style="width:${(v / mx) * 100}%;background:${bcol(c)}"></i></span><b class="num">${yen(v)}</b></div>`).join("")}</div>

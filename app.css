@@ -3848,3 +3848,8 @@ body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter
   .pay .vplan .pv-res>div{border:0!important;padding:0!important;flex-direction:row!important}
   .pay .vplan .pv-res>div>*{display:inline!important;margin:0!important}
 }
+/* 支払いのデータが届くまでの「読み込み中」 */
+.pay .pwait{display:flex;align-items:center;justify-content:center;gap:8px;min-height:72px;padding:16px;color:var(--u-sub);font-size:var(--fs-m);font-weight:600}
+.pay .pw-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--u-line);border-top-color:var(--u-accent);animation:pwspin .8s linear infinite}
+@keyframes pwspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pay .pw-dot{animation:none}}
