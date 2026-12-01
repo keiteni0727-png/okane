@@ -1521,7 +1521,6 @@ html.fshopen,html.fshopen body{overflow:hidden}
 #calc .c-lab{flex:1;min-width:0;font-size:var(--fs-m);font-weight:700;color:var(--u-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #calc .c-nav{width:38px;height:32px;border:1px solid var(--u-line);background:var(--u-surface);border-radius:var(--r-m);font:inherit;font-size:var(--fs-xl);line-height:1;color:var(--u-ink);padding:0;cursor:pointer}
 #calc .c-nav:disabled{opacity:.3}
-#calc .c-done{height:32px;padding:0 14px;border:0;border-radius:var(--r-m);background:var(--u-ink);color:var(--u-surface);font:inherit;font-weight:700;cursor:pointer}
 #calc .c-disp{background:var(--u-bg);border-radius:var(--r-l);padding:6px 12px;text-align:right;min-height:56px;display:flex;flex-direction:column;justify-content:center}
 #calc .c-expr{font-family:var(--u-num);font-size:var(--fs-2xl);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 #calc .c-res{font-family:var(--u-num);font-size:var(--fs-m);font-weight:600;color:var(--u-acct);min-height:17px}

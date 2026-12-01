@@ -1216,7 +1216,7 @@ const UI = {};
     b.setAttribute("role", "group");
     b.setAttribute("aria-label", "電卓");
     const k = (v, l, c) => `<button type="button" tabindex="-1" class="cky${c ? " " + c : ""}" data-cky="${v}">${l}</button>`;
-    b.innerHTML = `<div class="c-h"><span class="c-lab" id="calcLab"></span><button type="button" tabindex="-1" class="c-nav" data-cnav="-1" aria-label="前の欄">‹</button><button type="button" tabindex="-1" class="c-nav" data-cnav="1" aria-label="次の欄">›</button><button type="button" tabindex="-1" class="c-done" data-cky="ok">完了</button></div>
+    b.innerHTML = `<div class="c-h"><span class="c-lab" id="calcLab"></span><button type="button" tabindex="-1" class="c-nav" data-cnav="-1" aria-label="前の欄">‹</button><button type="button" tabindex="-1" class="c-nav" data-cnav="1" aria-label="次の欄">›</button></div>
       <div class="c-disp"><div class="c-expr" id="calcExpr"></div><div class="c-res" id="calcRes"></div></div>
       <div class="c-keys">${[
         k("C", "C", "fn"), k("bs", "⌫", "fn"), k("/", "÷", "op"), k("*", "×", "op"),
