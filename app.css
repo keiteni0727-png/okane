@@ -513,14 +513,12 @@ body.sel .kb .layout{padding-bottom:190px}
 /* ===== PC（幅900px以上） ===== */
 @media (min-width:900px){
   .kb .brand{margin-right:12px}
-  
   .kb #v-list{max-width:780px;margin:0 auto}
   .kb #v-graph{padding:22px 24px}
   .kb .gctl{grid-template-columns:200px 200px minmax(0,320px)}
   .kb .gctl #gsel{grid-column:auto}
   .kb .gbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:28px;align-items:start}
   .kb .gbody .chart{height:240px}
-  
 }
 
 /* 動きを減らす設定のとき */
@@ -643,7 +641,6 @@ body.sel .kb .layout{padding-bottom:190px}
 /* 通知 *//* ===== ヘッダー：家計簿・エンタメ管理と同じ1行のバー ===== */
 /* 保存の状態 */
 
-  
 @media (prefers-reduced-motion:no-preference){@keyframes svp{50%{opacity:.25}}}
 /* 画面の切り替え（PCはヘッダーの中、スマホは画面下に浮いたバー） */
 
@@ -918,34 +915,19 @@ body.sel .kb .layout{padding-bottom:190px}
 
 /* ===== スマホ（幅640px以下） ===== */
 @media (max-width:640px){
-  
   .pay .wrap{padding-block:0 24px}
   .pay section{gap:12px;padding-top:12px}
   .pay .bar-row{gap:8px}
   /* 入力欄：文字は16px（iPhoneで入力時に拡大されないため） */
   .pay input,.pay select,.pay textarea{font-size:var(--fs-l);padding:9px 10px}
   /* ヘッダー */
-  
-  
-  
-  
-  
-  
-  
   /* 下部メニュー：家計簿と同じ、画面下に浮いた角丸のバー */
-  
-  
-  
-  
-  
   /* 支払い */
   .pay .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pay .stat{padding:10px 12px}
   .pay .stat .v{font-size:var(--fs-l)}
   .pay .stat .label{font-size:var(--fs-xs)}
   .pay .stat .s{font-size:var(--fs-xs)}
-  
-  
   .pay .listbar .seg{flex:1}
   .pay .listbar .seg button{flex:1;padding:8px 4px}
   .pay .alert-h{padding:10px 12px;gap:10px}
@@ -968,8 +950,6 @@ body.sel .kb .layout{padding-bottom:190px}
   .pay .ms .when{font-size:var(--fs-xs)}
   .pay .ol-head{grid-template-columns:minmax(0,1fr);padding:12px 14px 8px}
   .pay .ol-next{padding:8px 14px 12px}
-  
-  
   .pay .grp-h h2{font-size:var(--fs-base)}
   .pay .acc-grid{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--u-line);overflow:hidden}
   .pay .acc{border:0;border-top:1px solid var(--u-soft)}
@@ -1130,7 +1110,6 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .kb .totop{font-size:var(--fs-l)}
   .kb .totop span{font-size:var(--fs-l)}
   .kb .brand{font-size:var(--fs-xl)}
-  
   .kb button.mcur{font-size:var(--fs-l)}
   .kb .eyebrow{font-size:var(--fs-base)}
   .kb .delta{font-size:var(--fs-base)}
@@ -1158,16 +1137,10 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .kb .pnote{font-size:var(--fs-l)}
   .kb .pnote .dl{font-size:var(--fs-l)}
   .kb .wdr{font-size:var(--fs-base)}
-  
-  
-  
   .kb .sv .t b{font-size:var(--fs-l)}
   .kb .sv .save{font-size:var(--fs-l)}
   .kb .sv p{font-size:var(--fs-l)}
   .kb .sv ul{font-size:var(--fs-l)}
-  
-  
-  
   .kb .ptitle{font-size:var(--fs-xl)}
   .kb .kind{font-size:var(--fs-m)}
   .kb .rdesc{font-size:var(--fs-l)}
@@ -1231,19 +1204,6 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .pay .ol-kpi b{font-size:var(--fs-l)}
   .pay .ol-kpi small{font-size:var(--fs-m)}
   .pay .ms{font-size:var(--fs-l)}
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
   .pay .acc .ac-n b{font-size:var(--fs-l)}
   .pay .acc .ac-b{font-size:var(--fs-l)}
   .pay .acc .ac-m{font-size:var(--fs-m)}
@@ -1261,7 +1221,6 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .pay .nobal .note{font-size:var(--fs-m)}
   .pay .sumline{font-size:var(--fs-l)}
   .pay .sumline b{font-size:var(--fs-xl)}
-  
   .pay .after{font-size:var(--fs-base)}
   .pay .after b.ok{font-size:var(--fs-l)}
   .pay .after .big2{font-size:var(--fs-xl)}
@@ -1282,12 +1241,6 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .kb .tabbar button{font-size:var(--fs-s)}
   .kb .pmr .mi{font-size:var(--fs-m)}
   .kb .pmr .mv{font-size:var(--fs-l)}
-  
-  
-  
-  
-  
-  
   .kb input[type=month]{font-size:var(--fs-xl)}
   .pay .pbox .prange b{font-size:var(--fs-l)}
   .pay .pbox .stat .v{font-size:var(--fs-2xl)}
@@ -1311,21 +1264,14 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
 @media (max-width:899px){
   body{--u-toast-b:86px}
   body.sel{--u-toast-b:200px}
-  
-  
   .kb .hcur{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;color:var(--u-acct);margin-right:auto}
   .kb .hcur svg{width:24px;height:24px}
   .kb .totop{right:auto;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(28px + env(safe-area-inset-bottom,0px))}
   body.drawer{overflow:hidden}
-  
-  
   .u-app .sb{position:fixed;left:0;top:0;bottom:0;background:var(--u-surface);flex-direction:column;padding:calc(14px + env(safe-area-inset-top,0px)) 12px calc(14px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));gap:4px;z-index:60;overflow-y:auto;overscroll-behavior:contain;transform:translateX(-105%);transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s linear .25s;box-shadow:var(--u-shadow);visibility:hidden}
   body.drawer .u-app .sb{transform:none;visibility:visible;transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s}
   .u-app .sb-top{display:flex;align-items:center;gap:8px;padding:2px 4px 12px;border-bottom:1px solid var(--u-line);margin-bottom:10px}
-  
   .u-app .sb-top b{font-weight:900;white-space:nowrap}
-  
-  
   .u-app .sb-sec{font-size:var(--fs-xs);font-weight:700;color:var(--u-sub);letter-spacing:.08em;padding:8px 8px 4px}
   .kb .sb button.sb-it{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:11px 10px;border-radius:var(--r-m);font-size:var(--fs-l);font-weight:700;color:var(--u-sub);white-space:nowrap;height:auto;box-shadow:none}
   .kb .sb button.sb-it[aria-current="page"]{background:var(--u-accent2);color:var(--u-acct)}
@@ -1364,7 +1310,6 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .kb .rv .yen input{font-size:var(--fs-xl)}
   .pay .field label{font-size:var(--fs-m)}
   /* 一覧の検索・絞り込みは1行に */
-  
   /* 明細の1行を詰める（メモと分類・支払い方法を横に並べる） */
   .kb #list .it{padding:7px 0}
   .kb #list .it.on{padding:7px 16px}
@@ -1381,7 +1326,6 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .kb #v-list>.card{grid-column:1;grid-row:1;margin:0}
   .kb .kbside{grid-column:2;grid-row:1;position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--abh) + 14px);max-height:calc(100vh - var(--abh) - 28px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:flex;flex-direction:column;gap:12px}
   .kb .kbside>*{margin:0;flex-shrink:0}
-  
   .kb .kbside .total{font-size:var(--fs-2xl)}
   .kb .kbside .kpis b{font-size:var(--fs-l)}
 
@@ -1600,7 +1544,7 @@ html.fshopen,html.fshopen body{overflow:hidden}
 input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--u-accent) 35%,transparent)!important}
 @media (max-width:899px){
   html.calcopen{--sheetcut:var(--calch,360px)}
-  html.calcopen body{padding-bottom:calc(var(--calch,360px) + 24px)!important}
+  html.calcopen body,html.ieopen body{padding-bottom:calc(var(--calch,360px) + 24px)!important} /* 明細の入力欄を開いている間は、電卓を閉じても下の余白を残す（押した所がずれないように） */
   html.calcopen #sheetHost .scrim{padding-bottom:var(--calch,360px)!important;align-items:flex-end!important}
   html.calcopen #sheetHost .sheet{border-radius:var(--r-l) var(--r-l) 0 0}
   html.calcopen .totop{display:none!important}
@@ -2501,84 +2445,35 @@ body[data-tab="list"] .kb .sum .total{font-weight:800}
 .pay .g-steps li.now .gs-m{box-shadow:0 0 0 4px color-mix(in srgb,var(--u-on) 30%,transparent)}
 
 /* ======================================================================
-   家計簿の入力シート：スマホは下から、PCは真ん中。電卓はシートの中（入力欄に重ならない）
+   家計簿の明細の入力欄：日付の行の＋で、その行のすぐ下に開く（明細を押すと、その行の場所で編集）
+   金額は共通の電卓キー。分類・支払い方法は横に並べた札（44pxの押しやすさ）。保存したら閉じる
    ====================================================================== */
-html.esopen,html.esopen body{overflow:hidden}
-html.esopen .kb .totop{display:none!important}
-.kbsheet{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;font-family:var(--u-f)}
-.kbsheet[hidden]{display:none}
-.kbsheet .es-scrim{position:absolute;inset:0;background:var(--u-scrim);animation:esf .15s}
-.kbsheet .es{position:relative;width:100%;max-width:560px;max-height:calc(100% - env(safe-area-inset-top,0px) - 24px);display:flex;flex-direction:column;background:var(--u-surface);color:var(--u-ink);border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.18);animation:esu .2s cubic-bezier(.2,.8,.2,1)}
-@keyframes esu{from{transform:translateY(40px);opacity:.4}}
-@keyframes esf{from{opacity:0}}
-.kbsheet .es-h{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 4px}
-.kbsheet .es-h b{font-size:var(--fs-l);font-weight:800}
-.kbsheet .es-x{width:34px;height:34px;border:0;border-radius:50%;background:var(--u-chip);color:var(--u-sub);font-size:20px;line-height:1;cursor:pointer}
-.kbsheet .es-body{overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 8px;display:flex;flex-direction:column;gap:12px}
-/* 金額と電卓 */
-.kbsheet .es-amt{display:flex;align-items:baseline;gap:6px;padding:10px 14px;border-radius:18px;background:var(--u-accent2);min-height:62px;flex-wrap:wrap}
-.kbsheet .es-ae{font-size:22px;align-self:center}
-.kbsheet .es-y{font-size:var(--fs-l);font-weight:700;color:var(--u-acct)}
-.kbsheet .es-amt b{font-size:36px;font-weight:800;line-height:1.1;color:var(--u-ink);font-family:var(--u-num)}
-.kbsheet .es-amt b.zero{color:var(--u-strong)}
-.kbsheet .es-ex{flex-basis:100%;font-size:var(--fs-s);color:var(--u-sub);text-align:right;margin-top:-4px}
-.kbsheet .es-pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
-.kbsheet .es-k{height:46px;border:0;border-radius:14px;background:var(--u-chip);color:var(--u-ink);font:inherit;font-size:20px;font-weight:700;cursor:pointer;font-family:var(--u-num)}
-.kbsheet .es-k.fn{background:var(--u-soft);color:var(--u-sub);font-size:var(--fs-base)}
-.kbsheet .es-k.op{background:color-mix(in srgb,var(--u-accent) 14%,var(--u-surface));color:var(--u-acct)}
-.kbsheet .es-k[data-ek="="]{grid-row:span 2}
-.kbsheet .es-k:active{transform:scale(.96)}
-/* 分類・支払い方法・日付・メモ */
-.kbsheet .es-sec{display:flex;flex-direction:column;gap:6px}
-.kbsheet .es-lb{font-size:var(--fs-xs);font-weight:800;color:var(--u-sub);letter-spacing:.04em}
-.kbsheet .es-cats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.kbsheet .es-c{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 6px;border:2px solid transparent;border-radius:14px;background:hsl(var(--h) var(--s,75%) 95%);color:var(--u-ink);font:inherit;cursor:pointer;min-width:0}
-.kbsheet .es-ce{font-size:22px;line-height:1.1}
-.kbsheet .es-cn{font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.kbsheet .es-c.on{border-color:hsl(var(--h) var(--s,60%) 45%);background:hsl(var(--h) var(--s,75%) 88%);box-shadow:0 3px 8px hsl(var(--h) 60% 45% / .25)}
-.kbsheet .es-mets,.kbsheet .es-days{display:flex;flex-wrap:wrap;gap:6px}
-.kbsheet .es-m{position:relative;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 14px;border:1.5px solid var(--u-line);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:var(--fs-m);font-weight:700;cursor:pointer;white-space:nowrap}
-.kbsheet .es-m small{font-size:10.5px;color:var(--u-sub);font-weight:600}
-.kbsheet .es-m.on{border-color:var(--u-accent);background:var(--u-accent2);color:var(--u-acct)}
-.kbsheet .es-m.on small{color:var(--u-acct)}
-.kbsheet .es-other input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
-.kbsheet .es-memo{height:42px;border:1.5px solid var(--u-line);border-radius:14px;padding:0 12px;font:inherit;font-size:16px;background:var(--u-surface);color:var(--u-ink);width:100%;box-sizing:border-box}
-.kbsheet .es-memo:focus{outline:none;border-color:var(--u-accent);box-shadow:0 0 0 3px var(--u-accent2)}
-.kbsheet .es-mcs{display:flex;flex-wrap:wrap;gap:6px}
-.kbsheet .es-mc{height:30px;padding:0 12px;border:0;border-radius:var(--r-full);background:var(--u-chip);color:var(--u-ink);font:inherit;font-size:var(--fs-s);font-weight:600;cursor:pointer}
-.kbsheet .es-mc.on{background:var(--u-accent);color:var(--u-on)}
-/* 下のボタン */
-.kbsheet .es-f{display:flex;gap:8px;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--u-soft)}
-.kbsheet .es-save{flex:1;height:52px;border:0;border-radius:var(--r-full);background:linear-gradient(135deg,var(--g-a,#ff6b4a),var(--g-b,#ff9a3c));color:#fff;font:inherit;font-size:var(--fs-l);font-weight:800;cursor:pointer;box-shadow:0 6px 14px rgba(255,107,74,.3)}
-.kbsheet .es-save:disabled{background:var(--u-chip);color:var(--u-sub);box-shadow:none;cursor:default}
-.kbsheet .es-del{height:52px;padding:0 18px;border:1.5px solid var(--u-line);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-danger);font:inherit;font-weight:700;cursor:pointer}
-.kbsheet .es-del.armed{background:var(--u-danger);color:#fff;border-color:var(--u-danger)}
-/* PC：真ん中に出す。左に金額と電卓、右に分類など */
-@media (min-width:900px){
-  .kbsheet{align-items:center;padding:24px}
-  .kbsheet .es{max-width:860px;border-radius:24px;animation:esp .18s ease-out}
-  @keyframes esp{from{transform:scale(.97);opacity:.5}}
-  .kbsheet .es-body{flex-direction:row;align-items:flex-start;gap:18px;padding:8px 20px 12px}
-  .kbsheet .es-l{flex:0 0 300px;position:sticky;top:0}
-  .kbsheet .es-r{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
-  .kbsheet .es-f{padding:12px 20px 16px}
-  .kbsheet .es-save{flex:0 1 320px;margin-left:auto}
-}
-@media (max-width:899px){.kbsheet .es-l{display:flex;flex-direction:column}.kbsheet .es-r{display:flex;flex-direction:column;gap:12px}}
-@media (max-width:380px){.kbsheet .es-k{height:42px}.kbsheet .es-cats{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .kbsheet .es-c{background:hsl(var(--h) var(--s,35%) 20%)}:root:not([data-theme="light"]) .kbsheet .es-c.on{background:hsl(var(--h) var(--s,40%) 28%);border-color:hsl(var(--h) 60% 60%)}}
-:root[data-theme="dark"] .kbsheet .es-c{background:hsl(var(--h) var(--s,35%) 20%)}:root[data-theme="dark"] .kbsheet .es-c.on{background:hsl(var(--h) var(--s,40%) 28%);border-color:hsl(var(--h) 60% 60%)}
-.kbsheet .es-k[data-ek="="]{height:auto}
-@media (max-width:899px){
-  .kbsheet .es-h{padding:10px 16px 2px}
-  .kbsheet .es-body{gap:10px}
-  .kbsheet .es-amt{min-height:52px;padding:6px 14px}
-  .kbsheet .es-amt b{font-size:32px}
-  .kbsheet .es-pad{gap:5px;margin-top:6px}
-  .kbsheet .es-k{height:40px;font-size:18px;border-radius:12px}
-  .kbsheet .es-c{padding:5px 2px 4px}
-  .kbsheet .es-ce{font-size:19px}
-}
+.kb #list .ie{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px;padding:10px;border:1.5px solid var(--u-accent);border-radius:var(--r-l);background:var(--u-surface);box-shadow:var(--u-shadow)}
+.kb #list .ie-top{display:flex;align-items:center;gap:8px}
+.kb #list .ie-ico{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:var(--r-m);background:var(--u-chip);font-size:20px;line-height:1}
+.kb #list .ie-amt{flex:1;min-width:0;display:flex;align-items:center;gap:4px;height:var(--h-l);padding:0 12px;border:1.5px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);cursor:text}
+.kb #list .ie-amt:focus-within{border-color:var(--u-accent)}
+.kb #list .ie-y{font-family:var(--u-num);font-size:var(--fs-l);font-weight:700;color:var(--u-sub)}
+.kb #list .ie-amt input{flex:1;min-width:0;width:100%;height:100%;border:0;background:none;padding:0;margin:0;font-family:var(--u-num);font-size:24px;font-weight:700;color:var(--u-ink);text-align:right;outline:none;box-shadow:none;-moz-appearance:textfield}
+.kb #list .ie-amt input::-webkit-inner-spin-button,.kb #list .ie-amt input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.kb #list .ie-amt input.calcon{border:0!important;box-shadow:none!important}
+.kb #list .ie-save{flex:none;height:var(--h-l);min-width:80px;font-size:var(--fs-base);font-weight:700}
+.kb #list .ie-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:0 10px;scroll-padding:0 10px}
+.kb #list .ie-row::-webkit-scrollbar{display:none}
+.kb #list .ie-c{position:relative;flex:none;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 12px;border:1px solid var(--u-line);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:var(--fs-m);font-weight:600;white-space:nowrap;cursor:pointer}
+.kb #list .ie-c::after,.kb #list .ie-mc::after{content:"";position:absolute;inset:-4px 0}
+.kb #list .ie-c.on{background:var(--u-accent2);border-color:var(--u-accent);color:var(--u-acct);font-weight:700}
+.kb #list .ie-memo{display:flex;align-items:center;gap:8px}
+.kb #list .ie-memo input{flex:1;min-width:0;height:var(--h-m);padding:0 12px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:16px}
+.kb #list .ie-x{flex:none;width:var(--h-m);height:var(--h-m)}
+.kb #list .ie-mcs:empty{display:none}
+.kb #list .ie-mc{position:relative;flex:none;height:30px;padding:0 10px;border:0;border-radius:var(--r-full);background:var(--u-chip);color:var(--u-ink);font:inherit;font-size:var(--fs-s);font-weight:600;white-space:nowrap;max-width:14em;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.kb #list .ie-mc::after{inset:-7px 0}
+.kb #list .ie-mc.on{background:var(--u-accent2);color:var(--u-acct)}
+.kb #list .ie-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--u-soft)}
+.kb #list .ie-date{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:var(--fs-s);font-weight:600;color:var(--u-sub)}
+.kb #list .ie-date input{height:var(--h-m);padding:0 10px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:16px}
+.kb #list .ie-del{height:var(--h-m)}
 
 /* ======================================================================
    家計簿B：明細の一覧を整理（メモが主役・日付の行は淡く・選択の丸は「選択」のときだけ）
@@ -2661,8 +2556,6 @@ body[data-tab="list"] .kb .hcur .mic,body[data-tab="graph"] .kb .hcur .mic{color
 .u-app .totop,.kb .totop{left:50%!important;right:auto!important;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 24px)!important}
 .u-app .totop.hide,.kb .totop.hide{transform:translate(-50%,10px)}
 @media (max-width:639px){.kb .tiles small{font-size:10px}.kb .tiles div{padding:8px 10px}}
-.kbsheet .es-date{height:36px;border:1.5px solid var(--u-accent);border-radius:var(--r-full);padding:0 12px;font:inherit;font-size:16px;background:var(--u-surface);color:var(--u-ink)}
-.kbsheet .es-date[hidden]{display:none}
 /* 左メニューをなくしたので、その幅（--sbw）で右にずらしていたもの（選択のバー・設定など）を戻す */
 :root,body,body.sbc{--sbw:0px!important}
 @media (min-width:900px){.kb #selbar:not([hidden]){left:50%!important;right:auto!important;transform:translateX(-50%);width:min(780px,calc(100% - 32px));bottom:16px!important;border:1px solid var(--u-line);border-radius:var(--r-l);padding:12px 16px}}
@@ -2709,9 +2602,6 @@ body[data-tab="list"] .kb .hcur .mic,body[data-tab="graph"] .kb .hcur .mic{color
 body[data-tab="list"] .kb #list .day.sat small,body[data-tab="list"] .kb #list .day.sat .dd{color:#2f6fd6}
 body[data-tab="list"] .kb #list .day.sun small{color:var(--u-danger)}
 body[data-tab="list"] .kb #list .day.today .dd{color:var(--u-acct)}
-/* 入力シート：画面が低いと中身がはみ出して、保存ボタンにメモの候補が重なる → 中だけスクロール */
-.kbsheet .es-body{flex:1 1 auto;min-height:0}
-.kbsheet .es-h,.kbsheet .es-f{flex:none}
 /* 支払い（PC）の表：「内訳」の列はなくす（金額にマウスを乗せると出る）。情報を減らして見やすく */
 .pay .v2 .ptable thead th:nth-child(4),.pay .v2 .ptable tr.trow td.bd,.pay .v2 .ptable tfoot td.bd{display:none}
 .pay .v2 .ptable .tname{width:100%}
@@ -2734,52 +2624,6 @@ body[data-tab="list"] .kb #list .day:first-child{border-radius:10px 10px 0 0}
 /* カレンダーのボタン：絵文字が枠からはみ出す → 線のアイコンに */
 .kb .st-calbtn{color:var(--u-acct);font-size:0}
 
-/* 入力シート：スワイプしなくても1画面に収まるように詰める（画面の高さに合わせて電卓の高さを変える） */
-@media (max-width:899px){
-  .kbsheet .es{max-height:calc(100dvh - env(safe-area-inset-top,0px) - 8px);border-radius:20px 20px 0 0}
-  .kbsheet .es-h{padding:8px 14px 0}
-  .kbsheet .es-h b{font-size:var(--fs-base)}
-  .kbsheet .es-x{width:30px;height:30px;font-size:17px}
-  .kbsheet .es-body{overflow:hidden;gap:7px;padding:4px 14px 6px}
-  .kbsheet .es-amt{min-height:0;padding:4px 12px;border-radius:14px}
-  .kbsheet .es-amt b{font-size:26px}
-  .kbsheet .es-ae{font-size:18px}
-  .kbsheet .es-pad{gap:4px;margin-top:5px}
-  .kbsheet .es-k{height:clamp(30px,4.4dvh,42px);font-size:17px;border-radius:10px}
-  .kbsheet .es-r{gap:7px}
-  .kbsheet .es-lb{font-size:10.5px}
-  .kbsheet .es-sc{gap:4px}
-  .kbsheet .es-cats{gap:4px}
-  .kbsheet .es-c{padding:3px 1px 2px;border-radius:10px;border-width:1.5px}
-  .kbsheet .es-ce{font-size:16px}
-  .kbsheet .es-cn{font-size:9.5px}
-  /* 支払い・日付は「見出し＋ボタン」を1行に、ボタンは横にスクロール */
-  .kbsheet .es-row{flex-direction:row;align-items:center;gap:8px}
-  .kbsheet .es-row .es-lb{flex:none;width:3em}
-  .kbsheet .es-row .es-mets,.kbsheet .es-row .es-days{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:5px;min-width:0}
-  .kbsheet .es-m{height:30px;padding:0 10px;font-size:var(--fs-s);flex:none}
-  .kbsheet .es-date{height:30px;font-size:var(--fs-s)!important}
-  /* メモ：欄と候補を詰める（候補は1行で横にスクロール） */
-  .kbsheet .es-mm{display:grid;grid-template-columns:3em minmax(0,1fr);align-items:center;gap:5px 8px}
-  .kbsheet .es-memo{height:34px;font-size:var(--fs-base)!important;border-radius:10px}
-  .kbsheet .es-mcs{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:5px}
-  .kbsheet .es-mc{height:26px;font-size:var(--fs-xs);flex:none}
-  .kbsheet .es-f{padding:6px 14px calc(8px + env(safe-area-inset-bottom,0px))}
-  .kbsheet .es-save,.kbsheet .es-del{height:44px;font-size:var(--fs-base)}
-}
-@media (max-width:899px){.kbsheet .es-lb{white-space:nowrap}}
-/* 画面が低い端末（小さいiPhoneなど）：分類の名前を出さず絵文字だけ、電卓をさらに低く */
-@media (max-width:899px) and (max-height:640px){
-  .kbsheet .es-cn{display:none}
-  .kbsheet .es-c{padding:4px 1px}
-  .kbsheet .es-ce{font-size:18px}
-  .kbsheet .es-k{height:clamp(28px,4.6dvh,36px)}
-  .kbsheet .es-h{padding-top:6px}
-  .kbsheet .es-lb:not(.es-row .es-lb):not(.es-mm .es-lb){display:none}
-}
-@media (max-width:899px) and (max-height:640px){.kbsheet .es-body{gap:5px}.kbsheet .es-r{gap:5px}}
-.kbsheet .es-k{display:grid;place-items:center;line-height:1;padding:0}
-@media (max-width:380px){.kbsheet .es-cats{grid-template-columns:repeat(5,minmax(0,1fr))}}
 /* カレンダーのボタン：アイコンが上にずれて枠からはみ出す → 真ん中に */
 .kb .streak .st-calbtn{display:flex!important;align-items:center;justify-content:center;width:42px;height:42px;padding:0!important;line-height:0;align-self:flex-start;flex:none}
 .kb .streak .st-calbtn svg{display:block;width:20px;height:20px;margin:0}
@@ -3277,7 +3121,6 @@ body[data-tab="list"] .kb .layout,body[data-tab="graph"] .kb .layout{padding-top
   .kb #list .amt{font-size:var(--fs-l)!important}
   .pay .dn-v{font-size:24px}
   .pay .g-ttl{font-size:34px}
-  .kbsheet .es{max-width:960px}
   .pay .hrow2{padding:11px 14px}
   .pay .ht2{font-size:var(--fs-l)}
 }

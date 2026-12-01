@@ -1,178 +1,121 @@
-/* ===================== 家計簿：明細の入力シート（追加・編集） =====================
-  画面の下から出るシート（PCは真ん中）。金額は中の電卓で打つ（入力欄に重ならない）。
-  分類・支払い方法はボタンで1回で選ぶ。日付は「今日／昨日／ほかの日」。メモは直近の候補から選べる。
+/* ===================== 家計簿：明細の入力欄（追加・編集） =====================
+  日付の行の＋を押すと、その日付の行のすぐ下に開く小さな入力欄。明細を押すと、その行の場所で同じ欄を開いて編集する。
+  ・金額は共通の電卓キー（UI.calc）で打つ。スマホは画面の下に電卓が出るので、入力欄が電卓の上に収まるように動かす
+  ・分類はよく使う順に横に並べる。支払い方法は前回の方法を選んだ状態。メモは直近の候補から選べる（分類も合わせる）
+  ・追加は日付を選ばない（その行の日付）。編集だけ日付を変えられる。保存したら閉じる
   kb.js / kb-view.js / kb-events.js の関数（items・save・render など）をそのまま使う */
-const entry = { open: false, mode: "add", id: null, d: null, expr: "", catTouched: false };
+/* 入力欄の状態 entry は kb.js にある（一覧の描画が先に使うため） */
 
 /* ---------- 開く・閉じる ---------- */
 function openEntry(date, id) {
-  UI.calcClose && UI.calcClose();
   if (id) {
     const src = items.find(i => i.id === id);
     if (!src) return;
-    Object.assign(entry, { mode: "edit", id, d: { ...src }, expr: String(src.amount || ""), catTouched: true });
+    Object.assign(entry, { open: true, mode: "edit", id, d: { ...src }, catTouched: true });
   } else {
     const last = items.length ? [...items].sort((a, b) => (a.date < b.date ? 1 : -1))[0] : null;
     Object.assign(entry, {
+      open: true,
       mode: "add",
       id: null,
-      d: { ...blank(), date: date || today(), method: last && METHODS.includes(last.method) ? last.method : METHODS[0] },
-      expr: "",
+      d: { ...blank(), date: date || today(), amount: 0, category: catOrder()[0], method: last && METHODS.includes(last.method) ? last.method : METHODS[0] },
       catTouched: false,
     });
+    dayFold.delete(entry.d.date);
+    saveDayFold();
   }
-  entry.open = true;
   view.armed = null;
-  document.documentElement.classList.add("esopen");
-  renderEntry();
+  document.documentElement.classList.add("ieopen");
+  if (!inPeriod(entry.d.date, view.month)) view.month = FIN.periodOf(entry.d.date);
+  render();
+  const f = $("ie");
+  if (!f) return;
+  /* 開いた欄を見える位置に動かしてから、金額の欄に入る（スマホは電卓が出る） */
+  const top = entryTop();
+  scrollBy(0, entryAnchor(f).getBoundingClientRect().top - top);
+  $("ieAmt")?.focus({ preventScroll: true });
 }
-function closeEntry() {
+function closeEntry(rerender = true) {
+  if (!entry.open) return;
   entry.open = false;
-  document.documentElement.classList.remove("esopen");
-  $("kbSheet").hidden = true;
-  $("kbSheet").innerHTML = "";
+  document.documentElement.classList.remove("ieopen");
+  UI.calcClose && UI.calcClose();
+  if (rerender) render();
 }
 
-/* ---------- 金額の式（＋−×÷）：かけ算・わり算を先に計算する ---------- */
-function evalExpr(s) {
-  const t = String(s || "").match(/\d+|[+\-×÷]/g);
-  if (!t) return 0;
-  const nums = [],
-    ops = [];
-  let cur = null;
-  t.forEach(x => {
-    if (/\d/.test(x)) cur = Number(x);
-    else if (cur != null) {
-      nums.push(cur);
-      ops.push(x);
-      cur = null;
-    }
-  });
-  if (cur != null) nums.push(cur);
-  else ops.pop(); // 最後が記号なら無視
-  if (!nums.length) return 0;
-  const n2 = [nums[0]],
-    o2 = [];
-  ops.forEach((o, i) => {
-    const b = nums[i + 1];
-    if (o === "×") n2[n2.length - 1] *= b;
-    else if (o === "÷") n2[n2.length - 1] = b ? n2[n2.length - 1] / b : 0;
-    else {
-      n2.push(b);
-      o2.push(o);
-    }
-  });
-  let v = n2[0];
-  o2.forEach((o, i) => (v = o === "+" ? v + n2[i + 1] : v - n2[i + 1]));
-  return Math.max(0, Math.round(v));
+/* 画面の上に貼りついている部分（上のバー・明細の絞り込み）の下端。入力欄はここより下に出す */
+/* 追加のときは日付の行から見せる（どの日に入れているかわかるように） */
+const entryAnchor = f => (entry.mode === "add" && f.previousElementSibling) || f;
+function entryTop() {
+  const a = document.querySelector(".appbar")?.getBoundingClientRect().bottom || 56;
+  /* 絞り込みの行は、動かすと上に貼りつくので高さを足す */
+  return a + ($("lhead")?.offsetHeight || 0) + 8;
 }
-const entryAmt = () => evalExpr(entry.expr);
-function entryKey(k) {
-  let e = entry.expr;
-  if (k === "C") e = "";
-  else if (k === "⌫") e = e.slice(0, -1);
-  else if (k === "=") e = String(evalExpr(e) || "");
-  else if (/[+\-×÷]/.test(k)) {
-    if (!e) return;
-    e = /[+\-×÷]$/.test(e) ? e.slice(0, -1) + k : e + k;
-  } else {
-    if (e.replace(/.*[+\-×÷]/, "").length >= 9) return; // 1つの数は9桁まで
-    if ((k === "00" || k === "000") && !/\d$/.test(e)) return;
-    e += k;
-  }
-  entry.expr = e;
-  paintEntryAmt();
+/* 分類の並び：最近90日によく使った順（同じ回数ならマスタの順） */
+function catOrder() {
+  const from = FIN.ds(new Date(FIN.pd(today()).getTime() - 90 * 864e5));
+  const n = {};
+  items.forEach(i => i.date >= from && (n[i.category] = (n[i.category] || 0) + 1));
+  return CATS.map((c, k) => [c, n[c] || 0, k])
+    .sort((a, b) => b[1] - a[1] || a[2] - b[2])
+    .map(x => x[0]);
 }
 
-/* ---------- 描画 ---------- */
-function renderEntry() {
-  const el = $("kbSheet");
-  /* すでに開いているときは、全体を作り直さずに中身だけ書きかえる（ちらつかないように） */
-  if (!el.hidden && el.querySelector(".es")) return paintEntry();
+/* ---------- 描画（kb-view.js の一覧から呼ぶ） ---------- */
+function entryHTML() {
   const x = entry.d;
-  const td = today(),
-    yd = FIN.ds(new Date(FIN.pd(td).getTime() - 864e5));
-  const other = x.date !== td && x.date !== yd;
-  const memos = recentMemos(x.category, 8);
-  const key = (k, cls = "") => `<button type="button" class="es-k ${cls}" data-ek="${k}">${k === "⌫" ? '<span aria-label="1文字消す">⌫</span>' : k}</button>`;
-  el.innerHTML = `<div class="es-scrim" data-ex="1"></div>
-  <div class="es" role="dialog" aria-modal="true" aria-label="${entry.mode === "add" ? "支出を記録" : "明細を編集"}">
-    <div class="es-h"><b>${entry.mode === "add" ? "支出を記録" : "明細を編集"}</b><button type="button" class="es-x" data-ex="1" aria-label="閉じる">×</button></div>
-    <div class="es-body">
-      <div class="es-l">
-        <div class="es-amt" id="esAmt"></div>
-        <div class="es-pad">${["C", "⌫", "÷", "×", "7", "8", "9", "−", "4", "5", "6", "+", "1", "2", "3", "=", "0", "00", "000"]
-          .map(k => key(k === "−" ? "-" : k, /[C⌫]/.test(k) ? "fn" : /[÷×−+=]/.test(k) ? "op" : ""))
-          .join("")
-          .replace('data-ek="-">-', 'data-ek="-">−')}</div>
-      </div>
-      <div class="es-r">
-        <div class="es-sec es-sc"><span class="es-lb">分類</span><div class="es-cats">${CATS.map(
-          c => `<button type="button" class="es-c${x.category === c ? " on" : ""}" data-ecat="${esc(c)}" style="${hs(c)}"><span class="es-ce">${emo(c)}</span><span class="es-cn">${esc(c)}</span></button>`,
-        ).join("")}</div></div>
-        <div class="es-sec es-row"><span class="es-lb">支払</span><div class="es-mets">${METHODS.map(
-          m => `<button type="button" class="es-m${x.method === m ? " on" : ""}" data-emet="${esc(m)}">${emo(m)} ${esc(m)}</button>`,
-        ).join("")}</div></div>
-        <div class="es-sec es-row"><span class="es-lb">日付</span><div class="es-days">
-          <button type="button" class="es-m${x.date === td ? " on" : ""}" data-edate="${td}">今日 <small>${md(td)}</small></button>
-          <button type="button" class="es-m${x.date === yd ? " on" : ""}" data-edate="${yd}">昨日 <small>${md(yd)}</small></button>
-          <button type="button" class="es-m es-other${other ? " on" : ""}" data-eother="1">${other ? `${md(x.date)}（${"日月火水木金土"[FIN.pd(x.date).getDay()]}）` : "ほかの日"}</button>
-          <input type="date" id="esDate" class="es-date" value="${esc(x.date)}" max="${td}" aria-label="日付を選ぶ" hidden>
-        </div></div>
-        <div class="es-sec es-mm"><span class="es-lb">メモ</span><input type="text" id="esMemo" class="es-memo" value="${esc(x.memo || "")}" placeholder="何に使った？（お店・品物など）" autocomplete="off" enterkeyhint="done">
-          ${memos.length ? `<div class="es-mcs">${memos.map(m => `<button type="button" class="es-mc${m === x.memo ? " on" : ""}" data-ememo="${esc(m)}">${esc(m)}</button>`).join("")}</div>` : ""}</div>
-      </div>
-    </div>
-    <div class="es-f">${entry.mode === "edit" ? `<button type="button" class="es-del" data-edel="1">削除</button>` : ""}<button type="button" class="es-save" id="esSave" data-esave2="1"></button></div>
-  </div>`;
-  el.hidden = false;
-  paintEntryAmt();
+  const ed = entry.mode === "edit";
+  return `<div class="ie${ed ? " ie-ed" : ""}" id="ie" data-calcside="1" role="group" aria-label="${ed ? "明細を編集" : `${md(x.date)}の支出を記録`}">
+  <div class="ie-top">
+    <span class="ie-ico" id="ieIco" aria-hidden="true">${emo(x.category)}</span>
+    <label class="ie-amt"><span class="ie-y" aria-hidden="true">¥</span><input type="number" id="ieAmt" class="num" inputmode="numeric" value="${x.amount || ""}" placeholder="0" aria-label="金額" autocomplete="off"></label>
+    <button type="button" class="u-btn pri ie-save" id="ieSave" data-iesave="1">${ed ? "保存" : "追加"}</button>
+  </div>
+  <div class="ie-row ie-cats" role="group" aria-label="分類">${catOrder()
+    .map(c => `<button type="button" class="ie-c${x.category === c ? " on" : ""}" data-iecat="${esc(c)}" aria-pressed="${x.category === c}"><span aria-hidden="true">${emo(c)}</span>${esc(c)}</button>`)
+    .join("")}</div>
+  <div class="ie-row ie-mets" role="group" aria-label="支払い方法">${METHODS.map(
+    m => `<button type="button" class="ie-c${x.method === m ? " on" : ""}" data-iemet="${esc(m)}" aria-pressed="${x.method === m}"><span aria-hidden="true">${emo(m)}</span>${esc(m)}</button>`,
+  ).join("")}</div>
+  <div class="ie-memo"><input type="text" id="ieMemo" value="${esc(x.memo || "")}" placeholder="メモ（お店・品物など）" aria-label="メモ" autocomplete="off" enterkeyhint="done"><button type="button" class="u-btn icon soft ie-x" data-iex="1" aria-label="閉じる">×</button></div>
+  <div class="ie-row ie-mcs" id="ieMcs" role="group" aria-label="直近のメモ">${memoChipsHTML()}</div>
+  ${ed ? `<div class="ie-ft"><label class="ie-date">日付<input type="date" id="ieDate" value="${esc(x.date)}" max="${today()}"></label><button type="button" class="u-btn txt danger ie-del" data-iedel="1">削除</button></div>` : ""}
+</div>`;
 }
-/* 開いたままの書きかえ：選んだボタンの印・日付・メモの候補・金額の絵文字だけ */
+function memoChipsHTML() {
+  return recentMemos(entry.d.category, MEMO_CHIPS)
+    .map(m => `<button type="button" class="ie-mc${m === entry.d.memo ? " on" : ""}" data-iememo="${esc(m)}">${esc(m)}</button>`)
+    .join("");
+}
+/* 開いたままの書きかえ（全体を描き直すと入力中の欄から外れるので、変わったところだけ） */
 function paintEntry() {
+  const f = $("ie");
+  if (!f) return;
   const x = entry.d;
-  const el = $("kbSheet");
-  el.querySelectorAll("[data-ecat]").forEach(b => b.classList.toggle("on", b.dataset.ecat === x.category));
-  el.querySelectorAll("[data-emet]").forEach(b => b.classList.toggle("on", b.dataset.emet === x.method));
-  let hit = false;
-  el.querySelectorAll("[data-edate]").forEach(b => {
-    const on = b.dataset.edate === x.date;
-    hit = hit || on;
+  f.querySelectorAll("[data-iecat]").forEach(b => {
+    const on = b.dataset.iecat === x.category;
     b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
   });
-  const ob = el.querySelector("[data-eother]");
-  ob.classList.toggle("on", !hit);
-  ob.textContent = hit ? "ほかの日" : `${md(x.date)}（${"日月火水木金土"[FIN.pd(x.date).getDay()]}）`;
-  $("esDate").value = x.date;
-  const memo = $("esMemo");
-  if (memo.value !== (x.memo || "")) memo.value = x.memo || "";
-  const memos = recentMemos(x.category, 8);
-  let box = el.querySelector(".es-mcs");
-  if (!box) {
-    box = document.createElement("div");
-    box.className = "es-mcs";
-    memo.after(box);
-  }
-  box.innerHTML = memos.map(m => `<button type="button" class="es-mc${m === x.memo ? " on" : ""}" data-ememo="${esc(m)}">${esc(m)}</button>`).join("");
-  box.hidden = !memos.length;
-  paintEntryAmt();
-}
-/* 金額の表示と、保存ボタンの文字（キーを押すたびに、ここだけ描き直す） */
-function paintEntryAmt() {
-  const a = entryAmt();
-  const hasOp = /[+\-×÷]/.test(entry.expr);
-  $("esAmt").innerHTML = `<span class="es-ae" aria-hidden="true">${emo(entry.d.category)}</span><span class="es-y">¥</span><b class="num${a ? "" : " zero"}">${a.toLocaleString("ja-JP")}</b>${hasOp ? `<small class="es-ex">${esc(entry.expr)}</small>` : ""}`;
-  const b = $("esSave");
-  b.disabled = !a;
-  b.textContent = a ? `${entry.mode === "add" ? "記録する" : "保存する"}　${yen(a)}` : "金額を入れてください";
+  f.querySelectorAll("[data-iemet]").forEach(b => {
+    const on = b.dataset.iemet === x.method;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  });
+  $("ieIco").textContent = emo(x.category);
+  if ($("ieMemo").value !== (x.memo || "")) $("ieMemo").value = x.memo || "";
+  $("ieMcs").innerHTML = memoChipsHTML();
 }
 
 /* ---------- 保存・削除 ---------- */
 function entrySave() {
-  const a = entryAmt();
-  if (!a || !entry.d.date) return;
-  const memo = ($("esMemo")?.value || "").trim();
-  const x = { ...entry.d, amount: a, memo };
+  const a = Math.round(Number($("ieAmt")?.value) || 0);
+  if (!(a > 0)) {
+    toast("金額を入れてください");
+    $("ieAmt")?.focus();
+    return;
+  }
+  const x = { ...entry.d, amount: a, memo: ($("ieMemo")?.value || "").trim() };
   if (entry.mode === "edit") {
     const k = items.findIndex(i => i.id === entry.id);
     if (k >= 0) {
@@ -191,80 +134,70 @@ function entrySave() {
   }
   if (!inPeriod(x.date, view.month)) view.month = FIN.periodOf(x.date);
   closeEntry();
-  render();
 }
 
 /* ---------- 操作 ---------- */
 document.addEventListener("click", e => {
-  const host = e.target.closest("#kbSheet");
-  if (!host) return;
-  const b = e.target.closest("[data-ek],[data-ex],[data-ecat],[data-emet],[data-edate],[data-ememo],[data-esave2],[data-edel],[data-eother]");
+  const f = e.target.closest("#ie");
+  if (!f) return;
+  const b = e.target.closest("[data-iesave],[data-iex],[data-iecat],[data-iemet],[data-iememo],[data-iedel]");
   if (!b) return;
   const d = b.dataset;
   e.stopPropagation();
-  if (d.ek) entryKey(d.ek);
-  else if (d.ex) closeEntry();
-  else if (d.eother) {
-    /* ほかの日：日付を選ぶ画面を開く（開けない端末では、日付の欄をそのまま出す） */
-    const inp = $("esDate");
-    inp.hidden = false;
-    try {
-      inp.showPicker();
-    } catch (_) {
-      inp.focus();
-    }
-  }
-  else if (d.esave2) entrySave();
-  else if (d.edel) {
-    if (!arm("es-del", b, "もう一度押すと削除")) {
+  if (d.iesave) entrySave();
+  else if (d.iex) closeEntry();
+  else if (d.iedel) {
+    if (!arm("ie-del", b, "もう一度押すと削除")) {
       const id = entry.id;
-      closeEntry();
+      closeEntry(false);
       deleteItem(id);
     }
   } else {
-    entry.d.memo = ($("esMemo")?.value || "").trim();
-    if (d.ecat) {
-      entry.d.category = d.ecat;
+    entry.d.memo = ($("ieMemo")?.value || "").trim();
+    if (d.iecat) {
+      entry.d.category = d.iecat;
       entry.catTouched = true;
-    } else if (d.emet) entry.d.method = d.emet;
-    else if (d.edate) entry.d.date = d.edate;
-    else if (d.ememo) {
-      entry.d.memo = d.ememo;
+    } else if (d.iemet) entry.d.method = d.iemet;
+    else if (d.iememo) {
+      entry.d.memo = d.iememo;
       /* メモの候補を選んだら、そのメモで前に使った分類にそろえる（自分で分類を選んでいなければ） */
-      const prev = [...items].sort((a, c) => (a.date < c.date ? 1 : -1)).find(i => i.memo === d.ememo);
+      const prev = [...items].sort((a, c) => (a.date < c.date ? 1 : -1)).find(i => i.memo === d.iememo);
       if (prev && !entry.catTouched) entry.d.category = prev.category;
     }
-    renderEntry();
-  }
-});
-document.addEventListener("change", e => {
-  if (e.target.id === "esDate" && e.target.value) {
-    entry.d.memo = ($("esMemo")?.value || "").trim();
-    entry.d.date = e.target.value;
-    e.target.hidden = true;
     paintEntry();
   }
 });
 document.addEventListener("input", e => {
-  if (e.target.id === "esMemo") entry.d.memo = e.target.value;
-});
-/* PC：キーボードでも金額を打てる（メモを書いているときは文字入力のまま） */
-document.addEventListener("keydown", e => {
   if (!entry.open) return;
-  if (e.key === "Escape") return closeEntry();
-  const inMemo = e.target.id === "esMemo";
-  if (e.key === "Enter") {
-    if (inMemo) e.target.blur();
-    else if (/[+\-×÷]/.test(entry.expr)) entryKey("=");
-    else entrySave();
+  if (e.target.id === "ieAmt") entry.d.amount = Math.round(Number(e.target.value) || 0);
+  else if (e.target.id === "ieMemo") entry.d.memo = e.target.value;
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "ieDate" && e.target.value) entry.d.date = e.target.value;
+});
+/* スマホ：電卓が出たら、入力欄ぜんぶ（金額・分類・支払い方法）が電卓の上に見えるように動かす */
+function entryFit() {
+  const f = $("ie"),
+    c = document.getElementById("calc");
+  if (!f || !c || !c.classList.contains("sheet-m") || c.hidden) return;
+  const lim = c.getBoundingClientRect().top - 8,
+    top = entryTop(),
+    r = entryAnchor(f).getBoundingClientRect(),
+    mets = f.querySelector(".ie-mets").getBoundingClientRect();
+  /* 支払い方法まで電卓の上に入れる。入りきらないときは欄の上端を貼りついた部分のすぐ下に */
+  const d = mets.bottom > lim ? Math.min(mets.bottom - lim, r.top - top) : r.top < top ? r.top - top : 0;
+  if (d) scrollBy(0, d);
+}
+/* 電卓が出て位置が決まってから合わせる（電卓の位置決めのあと） */
+document.addEventListener("focusin", e => {
+  if (e.target.id === "ieAmt") setTimeout(entryFit, 300);
+});
+/* Enter：メモの欄は保存、Esc は閉じる */
+document.addEventListener("keydown", e => {
+  if (!entry.open || e.isComposing || e.keyCode === 229) return;
+  if (e.key === "Escape" && e.target.closest("#ie")) return closeEntry();
+  if (e.key === "Enter" && (e.target.id === "ieMemo" || e.target.id === "ieDate")) {
     e.preventDefault();
-    return;
-  }
-  if (inMemo || e.target.matches("input,textarea,select")) return;
-  const map = { "*": "×", "/": "÷", Backspace: "⌫", Delete: "C" };
-  const k = map[e.key] || e.key;
-  if (/^[0-9]$/.test(k) || ["+", "-", "×", "÷", "⌫", "C", "="].includes(k)) {
-    entryKey(k);
-    e.preventDefault();
+    entrySave();
   }
 });

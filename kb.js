@@ -188,9 +188,9 @@ const ledger = {
   filter: { q: "", c: "", m: "" }, // 検索・分類・支払い方法の絞り込み
   shown: [], // 絞り込み後に一覧に出ている明細
   sel: new Set(), // チェックした明細のID
-  editId: null, // その場で編集中の明細のID
-  draft: null, // 編集中の内容
 };
+/* 明細の入力欄（kb-entry.js）：開いているか・追加か編集か・編集中の明細ID・中身 d・分類を自分で選んだか */
+const entry = { open: false, mode: "add", id: null, d: null, catTouched: false };
 /* 日ごとの折りたたみ（この端末に覚える）。たたんでいる日付の一覧 */
 const KDF = "okane.dayfold";
 const dayFold = new Set(lsGet(KDF, []) || []);

@@ -977,7 +977,7 @@ U.pick = (() => {
 /* ===================== おかね手帳の画面部品（エンタメ管理と同じ形にそろえたもの） =====================
   ・プルダウンの一覧・表示の切り替え・後ろの画面を止める処理は、エンタメ管理と共通の shared/u-ui.js
   ・UI.filter … 「絞り込み」ボタンと、ボタンのすぐ下に出る絞り込みパネル・条件のラベル
-  ・UI.calc   … 金額欄の電卓キーボード。スマホは画面の下に、PCは欄のすぐ下に出る（PCはキーボードでも式を打てる）
+  ・UI.calc   … 金額欄の電卓キーボード。スマホは画面の下に、PCは欄のすぐ下（data-calcside の枠の中なら枠の右横）に出る（PCはキーボードでも式を打てる）
   家計簿（kb.js）・支払い（pay.js）より先に読み込む */
 const UI = {};
 (() => {
@@ -1315,6 +1315,16 @@ const UI = {};
       b.className = "pop-m";
       const w = b.offsetWidth,
         h = b.offsetHeight;
+      /* data-calcside の枠（家計簿の明細の入力欄など）：下の選ぶボタンを隠さないよう、枠の右横に出す（入らなければいつもどおり） */
+      const side = el.closest("[data-calcside]");
+      if (side) {
+        const sr = side.getBoundingClientRect();
+        if (sr.right + w + 12 <= innerWidth - 8) {
+          b.style.left = sr.right + 12 + "px";
+          b.style.top = Math.max(8, Math.min(sr.top, innerHeight - h - 8)) + "px";
+          return;
+        }
+      }
       let r = el.getBoundingClientRect();
       /* 上にも下にも入らないときは、欄の下に入るように画面を動かす */
       if (innerHeight - r.bottom - 12 < h && r.top - 12 < h && !cs.moved) {

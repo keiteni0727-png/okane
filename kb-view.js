@@ -322,6 +322,8 @@ function renderList(mi) {
     const last = [pe, today()].sort()[0];
     for (let d = ps; d <= last; d = FIN.ds(new Date(FIN.pd(d).getTime() + 864e5))) days.add(d);
   }
+  const adding = entry.open && entry.mode === "add" ? entry.d.date : null;
+  if (adding && inPeriod(adding, view.month)) days.add(adding);
   const by = {};
   fl.forEach(i => (by[i.date] = by[i.date] || []).push(i));
   const td = today();
@@ -329,37 +331,23 @@ function renderList(mi) {
   [...days].sort().reverse().forEach(d => {
     const l = by[d] || [],
       w = dow(d),
-      fold = l.length && dayFold.has(d);
-    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${d === td ? " today" : ""}"><button type="button" class="dtog" data-dfold="${d}"${l.length ? ` aria-expanded="${!fold}"` : ""}>${l.length ? FOLD_IC : '<i class="fic-sp"></i>'}<span class="dd">${d.slice(5).replace("-", "/")} <small>（${"日月火水木金土"[w]}）</small>${d === td ? '<em class="tdy">今日</em>' : ""}</span>${l.length ? `<span class="dn">${l.length}件</span>` : ""}</button><span class="dsum">${l.length ? yen(sumOf(l)) : "0件"}</span><button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加">＋</button></div>`;
+      fold = l.length && dayFold.has(d) && adding !== d;
+    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${d === td ? " today" : ""}"><button type="button" class="dtog" data-dfold="${d}"${l.length ? ` aria-expanded="${!fold}"` : ""}>${l.length ? FOLD_IC : '<i class="fic-sp"></i>'}<span class="dd">${d.slice(5).replace("-", "/")} <small>（${"日月火水木金土"[w]}）</small>${d === td ? '<em class="tdy">今日</em>' : ""}</span>${l.length ? `<span class="dn">${l.length}件</span>` : ""}</button><span class="dsum">${l.length ? yen(sumOf(l)) : "0件"}</span><button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
+    if (adding === d) html += entryHTML();
     if (fold) return;
     l.forEach(i => {
       html +=
-        i.id === ledger.editId
-          ? editForm(i)
+        entry.open && entry.mode === "edit" && i.id === entry.id
+          ? entryHTML()
           : `<div class="it it3${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(i.memo && i.memo !== i.category ? i.memo : i.category)}</b><span class="i-s">${i.memo && i.memo !== i.category ? `<span class="i-c" style="${hs(i.category)}">${esc(i.category)}</span>` : ""}<span class="i-m">${emo(i.method)} ${esc(i.method)}</span></span></div><span class="amt">${yen(i.amount)}</span></div>`;
     });
   });
   $("list").innerHTML = html || `<div class="mu empty">${fon ? "条件に合う明細はありません" : "この月度はまだ始まっていません"}</div>`;
 }
-function editForm(i) {
-  return `<div class="rv" data-e="${i.id}">
-  <label class="fl">日付<input type="date" data-ef="date" value="${esc(ledger.draft.date)}"></label>
-  <label class="fl">金額<span class="yen"><input type="number" data-ef="amount" value="${ledger.draft.amount || ""}" placeholder="0" inputmode="numeric"></span></label>
-  <label class="fl">分類<select data-ef="category">${opts(CATS, ledger.draft.category)}</select></label>
-  <label class="fl">支払い方法<select data-ef="method">${opts(METHODS, ledger.draft.method)}</select></label>
-  ${memoChips(ledger.draft.category, ledger.draft.memo)}<label class="fl full">メモ<input type="text" data-ef="memo" list="memos" value="${esc(ledger.draft.memo)}" placeholder="上の候補から選ぶか入力"></label>
-  <div class="row sp full"><button class="ghost" data-del="${i.id}">削除</button><div class="row"><button class="ghost" data-ecancel="1">キャンセル</button><button class="pri" data-esave="1">保存</button></div></div></div>`;
-}
 function fillMemos() {
   $("memos").innerHTML = recentMemos("", MEMO_LIST)
     .map(m => `<option value="${esc(m)}">`)
     .join("");
-}
-function memoChips(cat, cur) {
-  const a = recentMemos(cat, MEMO_CHIPS);
-  return a.length
-    ? `<div class="mcs" role="group" aria-label="直近のメモ"><span class="lb">直近</span>${a.map(m => `<button type="button" class="mc${m === cur ? " on" : ""}" data-memo="${esc(m)}">${esc(m)}</button>`).join("")}</div>`
-    : "";
 }
 function selItems() {
   return items.filter(i => ledger.sel.has(i.id));

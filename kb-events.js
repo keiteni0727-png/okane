@@ -15,28 +15,10 @@ function arm(key, btn, label) {
 function blank() {
   return { date: today(), amount: 0, category: CATS[0], method: METHODS[0], memo: "" };
 }
-/* ---------- 明細の編集・削除 ---------- */
-function saveEdit() {
-  if (!ledger.draft || !(ledger.draft.amount > 0) || !ledger.draft.date) {
-    setMsg("金額と日付を確認してください", 1);
-    return;
-  }
-  const k = items.findIndex(i => i.id === ledger.editId);
-  if (k >= 0) {
-    items[k] = { ...ledger.draft, id: ledger.editId };
-    learn(items[k]);
-    view.month = FIN.periodOf(ledger.draft.date);
-    save();
-  }
-  ledger.editId = null;
-  ledger.draft = null;
-  render();
-}
+/* ---------- 明細の削除 ---------- */
 function deleteItem(id) {
   snap();
   items = items.filter(i => i.id !== id);
-  ledger.editId = null;
-  ledger.draft = null;
   save();
   toast("削除しました", true);
   render();
@@ -316,7 +298,7 @@ function mRenameApply(kind, old, nn) {
   if (kind === "cats" && ledger.filter.c === old) ledger.filter.c = nn;
   if (kind === "mets" && ledger.filter.m === old) ledger.filter.m = nn;
   if (graph.sel === old) graph.sel = nn;
-  if (ledger.draft && ledger.draft[f] === old) ledger.draft[f] = nn;
+  if (entry.open && entry.d[f] === old) entry.d[f] = nn;
   applyMaster();
   saveMasterLocal();
   saveRulesLocal();
@@ -407,7 +389,7 @@ function paintTheme() {
 }
 document.addEventListener("u-theme", paintTheme);
 document.addEventListener("click", e => {
-  if (e.target.closest(".pay, #st-pay, #kbSheet")) return; // 支払いの部品は pay.js、入力シートは kb-entry.js が受け持つ
+  if (e.target.closest(".pay, #st-pay, #ie")) return; // 支払いの部品は pay.js、明細の入力欄は kb-entry.js が受け持つ
   if (clickListCheck(e)) return;
   const t = e.target.closest("button,[data-edit],[data-day],[data-memo],[data-gm],[data-g],.pvr") || e.target;
   /* 画面全体（body）へのクリックは無視する（body の data-tab を画面の切り替えと取り違えないように） */
@@ -424,8 +406,7 @@ function clickListCheck(e) {
   if (ck) {
     const id = ck.dataset.ck;
     ck.checked ? ledger.sel.add(id) : ledger.sel.delete(id);
-    ledger.editId = null;
-    ledger.draft = null;
+    closeEntry(false);
     render();
     return true;
   }
@@ -529,7 +510,9 @@ function clickLedger(t, d) {
     if (!ledger.selMode) ledger.sel.clear();
     render();
   } else if (d.dadd) {
-    openEntry(d.dadd);
+    /* 開いている日の＋をもう一度押したら閉じる */
+    if (entry.open && entry.mode === "add" && entry.d.date === d.dadd) closeEntry();
+    else openEntry(d.dadd);
   } else if (d.dfold) {
     if (ledger.sel.size) {
       const ids = ledger.shown.filter(i => i.date === d.dfold),
@@ -540,25 +523,10 @@ function clickLedger(t, d) {
       saveDayFold();
     } else return true;
     render();
-  } else if (d.del) {
-    if (!arm(d.del, t, "もう一度押すと削除")) deleteItem(d.del);
   } else if (ledger.sel.size && d.day) {
     const ids = ledger.shown.filter(i => i.date === d.day),
       all = ids.every(i => ledger.sel.has(i.id));
     ids.forEach(i => (all ? ledger.sel.delete(i.id) : ledger.sel.add(i.id)));
-    render();
-  } else if (d.memo !== undefined) {
-    const row = t.closest(".rv");
-    if (row && row.dataset.e && ledger.draft) {
-      ledger.draft.memo = d.memo;
-      render();
-    }
-  } else if (d.esave) {
-    saveEdit();
-  } else if (d.ecancel) {
-    ledger.editId = null;
-    ledger.draft = null;
-    view.armed = null;
     render();
   } else if (d.edit) {
     openEntry(null, d.edit);
@@ -715,17 +683,13 @@ document.addEventListener("input", e => {
   if (e.target.closest(".pay, #st-pay")) return;
   const t = e.target,
     d = t.dataset || {};
-  const val = f => (f === "amount" ? Math.round(Number(t.value) || 0) : t.value);
   if (t.id === "fq") {
     ledger.filter.q = t.value;
     render();
-  } else if (d.ef && ledger.draft) {
-    /* 明細の編集フォーム */
-    ledger.draft[d.ef] = val(d.ef);
   }
 });
 
-/* ---------- Enter：マスタの名前・アイコンは確定、明細の編集フォームは保存 ---------- */
+/* ---------- Enter：マスタの名前・アイコンは確定 ---------- */
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
   if (e.target.closest && e.target.closest(".pay, #st-pay")) return;
@@ -737,12 +701,6 @@ document.addEventListener("keydown", e => {
   } else if (t.id === "maddn") {
     e.preventDefault();
     mAdd();
-  } else if (d.ef) {
-    const b = document.querySelector("[data-esave]");
-    if (b) {
-      e.preventDefault();
-      b.click();
-    }
   }
 });
 
