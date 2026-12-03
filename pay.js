@@ -214,15 +214,18 @@
     if (!a || !a.balance || a.balance <= 0 || !a.repayType || a.repayType === "none")
       return { rows: [], stalled: false };
     // 今期までに登録済みの未払と延滞分を先に反映し、次の給料日以降は残高・年利・借入先の設定の条件で計算する
+    // 延滞分（元金がわかるもの）は、払えばその分だけ残高が減るので、期日に返済として入れる
     const from = nextStart();
     const ev = allItems().filter(
       i =>
         i.accountId === a.id &&
         i.status === "planned" &&
         i.id !== opt.skip &&
-        i.kind !== "late" &&
-        (i.date < from || i.manual),
+        !i.noBal && // 残高に反映しない支払（管理を始める前の延滞分など）は残高を減らさない
+        (i.date < from || i.manual || i.kind === "late"),
     );
+    // 次の給料日以降に手で直した（確定した）支払がある月は、その支払がその月の返済。同じ月の返済を二重に数えない
+    const evBM = new Set(ev.filter(i => i.kind !== "late" && i.date >= from).map(bmOf));
     const slot = ym => {
       const [y, m] = ym.split("-").map(Number);
       return bizDay(`${ym}-${pad(Math.min(a.payDay || DEFAULT_ACC_DAY, daysIn(y, m)))}`);
@@ -258,15 +261,19 @@
       const d = slot(ym);
       while (e < ev.length && ev[e].date <= d) applyEv(ev[e++]);
       if (bal <= 0) break;
+      if (evBM.has(ym)) {
+        ym = addMonths(ym, 1);
+        continue;
+      }
       const interest = interestFor(bal, a.rate, d);
       const sv = stepVal(a, ym);
       let pr = a.repayType === "principal" ? sv : sv - interest;
+      /* 計画（plan.js）・「もしも」の上乗せ：その月だけ・その月から毎月、元金に上乗せする */
+      if (opt.extra) pr += opt.extra(ym) || 0;
       if (pr <= 0) {
         stalled = true;
         break;
       }
-      /* 計画（plan.js）の補填：その月だけ・その月から毎月、元金に上乗せする */
-      if (opt.extra) pr += opt.extra(ym) || 0;
       pr = Math.min(pr, bal);
       rows.push({ date: d, bm: ym, before: bal, interest, principal: pr, payment: pr + interest, after: bal - pr });
       bal -= pr;
@@ -275,6 +282,8 @@
     while (e < ev.length && bal > 0) applyEv(ev[e++]);
     return { rows, stalled };
   }
+  /* 返済予定表の月数（同じ月に延滞分と通常の返済があっても1か月と数える） */
+  const monthsOf = rows => new Set(rows.map(r => r.bm || ymOf(r.date))).size;
   function computeSched() {
     S.sched = {};
     debtAccs().forEach(a => (S.sched[a.id] = schedule(a)));
@@ -284,14 +293,14 @@
     const r = s.rows;
     if (!r.length) return null;
     const last = r[r.length - 1];
-    return { months: r.length, end: last.date, interest: r.reduce((t, x) => t + x.interest, 0), stalled: s.stalled };
+    return { months: monthsOf(r), end: last.date, interest: r.reduce((t, x) => t + x.interest, 0), stalled: s.stalled };
   }
   function monthsLeftAfter(a, principalPaid, skip) {
     const fake = { ...a, balance: Math.max(0, (a.balance || 0) - (principalPaid || 0)) };
     if (fake.balance <= 0) return { months: 0, end: null };
     const s = schedule(fake, { skip });
     const r = s.rows;
-    return { months: r.length, end: r.length ? r[r.length - 1].date : null, stalled: s.stalled };
+    return { months: monthsOf(r), end: r.length ? r[r.length - 1].date : null, stalled: s.stalled };
   }
   // 次の給料日以降の支払予定を、借入先ごとの返済予定表から作り直す（延滞分・支払済・手入力の借入先なしの支払はそのまま）
   function regenFuture(ids, months = REGEN_MONTHS) {
@@ -398,7 +407,7 @@
     return {
       a,
       x,
-      months: base.months - r.length,
+      months: base.months - monthsOf(r),
       interest: base.interest - int,
       end: r.length ? r[r.length - 1].date : null,
       base,
@@ -421,7 +430,7 @@
         return;
       }
       n++;
-      t += i.amount || 0;
+      t += amtOf(i); // 払った支払は実際に払った額で数える（予定額と違っても、未払がずれないように）
       if (i.status === "paid") {
         paid += (i.paidAmount ?? i.amount) || 0;
         np++;
@@ -440,7 +449,7 @@
         a,
         r,
         end: r.length && r[r.length - 1].after === 0 ? ymOf(r[r.length - 1].date) : null,
-        months: r.length,
+        months: monthsOf(r),
         pay: first ? first.payment : 0,
         int: first ? first.interest : 0,
         stalled: !!S.sched[a.id]?.stalled,
@@ -500,7 +509,7 @@
     const now = payoffInfo(a);
     const s = schedule({ ...a, balance: (a.balance || 0) + pre });
     const int = s.rows.reduce((t, x) => t + x.interest, 0);
-    return { int: Math.max(0, int - (now ? now.interest : 0)), months: Math.max(0, s.rows.length - (now ? now.months : 0)) };
+    return { int: Math.max(0, int - (now ? now.interest : 0)), months: Math.max(0, monthsOf(s.rows) - (now ? now.months : 0)) };
   }
   /* 全体：総残高に入る借入先（個人からの借入は除く）の合計と、いちばん遅い完済日までの日数 */
   function goalData() {
@@ -537,79 +546,64 @@
     const d = pd(s);
     return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
   };
+  /* 毎月 extra 円ふやして、決めた順（strat）に返した場合。いまのまま（simulateBase）と同じ返済予定表の計算を使い、
+     返済額をふやす計画・今月度の未払・延滞分も同じように入れて比べる。
+     ふやした分は順番の先頭の借入先に回し、完済したら、その借入先に払うはずだった額も次の借入先に回す */
   function simulate(extra, strat) {
-    const accs = debtAccs()
-      .filter(a => a.balance > 0)
-      .map(a => ({
-        id: a.id,
-        name: a.name,
-        rate: a.rate || 0,
-        type: a.repayType,
-        pp: a.principalPay || 0,
-        pay: a.payment || 0,
-        bal: a.balance,
-        pri: a.priority ?? 99,
-        start: a.balance,
-      }));
-    const order = [...accs].sort(
+    const accs = debtAccs().filter(a => a.balance > 0);
+    // いまのままの返済予定。その月にその借入先へ払っていた額は、完済して浮いた分として次へ回す
+    const base = {},
+      stuck = {};
+    accs.forEach(a => {
+      const sc = schedule(a);
+      base[a.id] = sc.rows;
+      stuck[a.id] = sc.stalled;
+    });
+    // いまのままでは返済が進まない（返済額が利息より少ない）借入先は、ふやした分を先に回す
+    const by =
       strat === "rate"
-        ? (x, y) => y.rate - x.rate || x.bal - y.bal
+        ? (x, y) => (y.rate || 0) - (x.rate || 0) || x.balance - y.balance
         : strat === "small"
-          ? (x, y) => x.bal - y.bal
-          : (x, y) => x.pri - y.pri,
-    );
-    const minPay = (a, int) => (a.type === "principal" ? Math.min(a.pp, a.bal) + int : Math.min(a.pay, a.bal + int));
-    // 予算 = 最初の月の最低返済合計 + 追加
-    const t0 = today();
-    let ym = addMonths(ymOf(t0), 1);
-    const budget0 = accs.reduce((s, a) => s + minPay(a, Math.floor((((a.bal * a.rate) / 100) * 30) / 365)), 0) + extra;
-    const series = [],
-      done = {};
-    let totalInt = 0;
-    for (let k = 0; k < 480; k++) {
-      const live = order.filter(a => a.bal > 0);
-      if (!live.length) break;
-      const [y, m] = ym.split("-").map(Number);
-      const days = daysIn(m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1);
-      let budget = budget0;
-      // 最低返済
-      for (const a of live) {
-        const int = Math.floor((((a.bal * a.rate) / 100) * days) / 365);
-        totalInt += int;
-        let p = Math.min(minPay(a, int), Math.max(0, budget));
-        const pr = Math.max(0, Math.min(a.bal, p - int));
-        a.bal -= pr;
-        budget -= p;
-      }
-      // 余り（完済した借入先の分＋追加返済）を優先借入先へ
-      for (const a of order) {
-        if (budget <= 0) break;
-        if (a.bal <= 0) continue;
-        const pr = Math.min(a.bal, budget);
-        a.bal -= pr;
-        budget -= pr;
-      }
-      order.forEach(a => {
-        if (a.bal <= 0 && !done[a.id]) done[a.id] = ym;
-      });
-      series.push({ ym, bal: order.reduce((s, a) => s + a.bal, 0) });
-      ym = addMonths(ym, 1);
+          ? (x, y) => x.balance - y.balance
+          : (x, y) => (x.priority ?? 99) - (y.priority ?? 99);
+    const order = [...accs].sort((x, y) => stuck[y.id] - stuck[x.id] || by(x, y));
+    const payAt = (id, ym) => base[id].reduce((t, r) => t + (!r.fixed && r.bm === ym ? r.payment : 0), 0);
+    const done = {},
+      prev = [];
+    let totalInt = 0,
+      end = null,
+      stalled = false;
+    for (const a of order) {
+      const before = [...prev];
+      // 先の借入先がすべて完済した月からは、ふやした分＋先の借入先の浮いた分を上乗せ
+      const ex = ym => (before.every(p => p.end && p.end < ym) ? extra + before.reduce((t, p) => t + payAt(p.id, ym), 0) : 0);
+      const s = schedule(a, { extra: ex });
+      totalInt += s.rows.reduce((t, r) => t + r.interest, 0);
+      const last = s.rows[s.rows.length - 1];
+      const fin = !s.stalled && last && last.after === 0 ? last.bm || ymOf(last.date) : null;
+      if (fin) {
+        done[a.id] = fin;
+        if (!end || fin > end) end = fin;
+      } else stalled = true;
+      prev.push({ id: a.id, end: fin });
     }
-    return { series, done, totalInt, end: series.length ? series[series.length - 1].ym : null, order, budget: budget0 };
+    return { done, totalInt, end: stalled ? null : end, stalled, order };
   }
   function simulateBase() {
     // 借入先ごとに今の条件のまま（計画は使わない、繰上げなし）
     const accs = debtAccs().filter(a => a.balance > 0);
     let totalInt = 0,
-      end = null;
+      end = null,
+      stalled = false;
     const done = {};
     const sch = accs.map(a => {
       const s = schedule(a);
       s.rows.forEach(r => (totalInt += r.interest));
-      if (s.rows.length) {
-        done[a.id] = ymOf(s.rows[s.rows.length - 1].date);
+      const last = s.rows[s.rows.length - 1];
+      if (!s.stalled && last && last.after === 0) {
+        done[a.id] = last.bm || ymOf(last.date);
         if (!end || done[a.id] > end) end = done[a.id];
-      } else if (s.stalled) end = "2066-12";
+      } else stalled = true;
       return { a, rows: s.rows };
     });
     // 残高系列（月ごとの合計）
@@ -632,7 +626,7 @@
         ym = addMonths(ym, 1);
       }
     }
-    return { series, done, totalInt, end };
+    return { series, done, totalInt, end: stalled ? null : end, stalled };
   }
 
   /* ---------- 金額の内訳（リボ支払額／それ以外） ---------- */
@@ -1251,7 +1245,7 @@
   const FLOW_ROWS = [["late", "前月延滞分"], ...COLS.map(c => [c, CAT[c].l])];
   function flowHTML(st) {
     const live = st.its.filter(i => i.status !== "deferred");
-    const by = c => live.filter(i => (i.kind === "late" ? "late" : colOf(i)) === c).reduce((s, i) => s + (i.amount || 0), 0);
+    const by = c => live.filter(i => (i.kind === "late" ? "late" : colOf(i)) === c).reduce((s, i) => s + amtOf(i), 0);
     const { inc, cash, rest, real } = moneyOf(st);
     return `<button class="kv kvbtn" data-inc="${st.p}"><span>手取り（${md(st.s)}）${real ? '<span class="pill done">実績</span>' : '<span class="note">標準</span>'}</span><span class="num">${yen(inc)} <span class="edit">✎</span></span></button>
   ${FLOW_ROWS.map(([c, l]) => `<div class="kv${c === "late" ? " kv-late" : ""}"><span>− ${l}</span><span class="num">${yen(by(c))}</span></div>`).join("")}
@@ -1534,8 +1528,14 @@
         [c1, d1] = e.split("-").map(Number);
       return (c1 - a1) * 12 + (d1 - b1);
     };
-    $("sResult").innerHTML =
-      `金利の高い借入先から返し、完済した借入先の分も次に回すと：すべての完済 <b class="num">${plan.end ? ymLabel(plan.end) : "—"}</b>（${Math.max(0, ml(base.end) - ml(plan.end))}ヶ月早く）、利息 <b class="num t-ok">${yen(Math.max(0, base.totalInt - plan.totalInt))}</b> 減`;
+    const lead = "金利の高い借入先から返し、完済した借入先の分も次に回すと：";
+    if (plan.stalled) {
+      $("sResult").innerHTML = `${lead}まだ完済の見込みが立たない借入先があります（毎月の返済が利息より少ない）。もう少しふやすか、借入先の返済額を見直してください`;
+      return;
+    }
+    $("sResult").innerHTML = base.stalled
+      ? `${lead}すべての完済 <b class="num">${ymLabel(plan.end)}</b>（いまのままでは完済の見込みが立たない借入先があります）`
+      : `${lead}すべての完済 <b class="num">${plan.end ? ymLabel(plan.end) : "—"}</b>（${Math.max(0, ml(base.end) - ml(plan.end))}ヶ月早く）、利息 <b class="num t-ok">${yen(Math.max(0, base.totalInt - plan.totalInt))}</b> 減`;
   }
 
   /* ---------- 借入先の画面：履歴・今後の予定・返済計画 ---------- */
@@ -1951,6 +1951,19 @@
           }),
       );
       if (debt) payAfter(ctx);
+      /* 支払日を変えていなければ、支払済にしたときの払った日は今日。変えたら（予定日に戻しても）その日で記録する */
+      const dnote = () => {
+        const el = $("p-date"),
+          v = el.value,
+          t = today();
+        const d = !v ? t : el.dataset.touched || v !== it.date ? (v > t ? t : v) : t;
+        $("p-dnote").textContent = `支払済にすると、払った日は ${md(d)}${d === t ? "（今日）" : ""} で記録します`;
+      };
+      $("p-date").addEventListener("change", e => {
+        e.target.dataset.touched = "1";
+        dnote();
+      });
+      dnote();
       $("p-save").onclick = e => moneyOk("p", e.currentTarget) && paySave(ctx);
       $("p-ok").onclick = e => moneyOk("p", e.currentTarget) && payDone(ctx);
       $("p-defer").onclick = () => openDefer(id);
@@ -2041,7 +2054,8 @@
     }
     if (accChanged && isDebt(a)) {
       const int = interestFor(a.balance || 0, a.rate, it.date);
-      const pr = Math.max(0, a.repayType === "principal" ? a.principalPay || 0 : (a.payment || 0) - int);
+      const sv = stepVal(a, ymOf(it.date));
+      const pr = Math.max(0, Math.min(a.balance || 0, a.repayType === "principal" ? sv : sv - int)); // 残高より多く返さない
       n.principal = pr;
       n.interest = int;
       n.other = a.extra || 0;
@@ -2069,7 +2083,7 @@
   function payHTML({ it, a, debt }) {
     return `<div class="ad-top"><div><h3>${esc(it.name)}${it.kind === "late" ? ' <span class="chip late">⚠ 延滞分</span>' : ""}</h3><div class="note fxnote">予定 ${md(it.date)}（${wd(it.date)}）・${yen(it.amount)}${fxTag(it)}${it.status === "planned" && it.fixed ? `<button type="button" class="u-btn txt sm" data-unfix="${it.id}">仮に戻す</button>` : ""}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
   <div class="form">
-    <div class="field"><label for="p-date">支払日</label><input type="date" id="p-date" value="${esc(it.date)}"></div>
+    <div class="field"><label for="p-date">支払日</label><input type="date" id="p-date" value="${esc(it.date)}"><span class="note pdnote" id="p-dnote"></span></div>
     <div class="field"><label for="p-me">支払方法</label><select id="p-me">${mopt(it.method)}</select></div>
     ${moneyHTML("p", moneyInit(it, a), "支払額")}
     <div class="field full"><label for="p-memo">メモ</label><input id="p-memo" value="${esc(it.memo)}" placeholder="メモ"></div>
@@ -2160,7 +2174,7 @@
     const pr = debt ? mv.principal : it.principal;
     const sn = snapOf([f.ym], [it.accountId]);
     const pdRaw = $("p-date").value;
-    const pdIn = !pdRaw || pdRaw === it.date ? today() : pdRaw;
+    const pdIn = !pdRaw ? today() : $("p-date").dataset.touched || pdRaw !== it.date ? pdRaw : today();
     const nit = {
       ...it,
       status: "paid",
@@ -2457,7 +2471,8 @@
         let m;
         if (isDebt(a)) {
           const int = interestFor(a.balance || 0, a.rate, $("e-date").value || today());
-          const pr = Math.max(0, a.repayType === "principal" ? a.principalPay || 0 : (a.payment || 0) - int);
+          const sv = stepVal(a, ymOf($("e-date").value || today()));
+          const pr = Math.max(0, Math.min(a.balance || 0, a.repayType === "principal" ? sv : sv - int)); // 残高より多く返さない
           m = {
             debt: true,
             total: cur.amount && !$("e-tot") ? cur.amount : pr + int + (a.extra || 0),
@@ -2876,13 +2891,19 @@
             applied: false,
             source: "app",
           };
-        const int = debt ? interestFor(a.balance, a.rate, date) : null;
-        const pr =
-          a.repayType === "principal"
-            ? Math.min(a.principalPay, a.balance)
+        // 返済予定表にその月の行があれば、その月の残高・利息・元金を使う（返済額をふやす計画・それまでの返済も入る）
+        const row = debt ? schedule(a).rows.find(r => !r.fixed && r.bm === ym) : null;
+        const bal = row ? row.before : a.balance;
+        const sv = stepVal(a, ym);
+        let int = row ? row.interest : debt ? interestFor(bal, a.rate, date) : null;
+        let pr = row
+          ? row.principal
+          : a.repayType === "principal"
+            ? Math.min(sv, bal)
             : a.repayType === "level"
-              ? Math.min(a.balance, (a.payment || 0) - int)
+              ? Math.max(0, Math.min(bal, sv - int))
               : null;
+        if (!row && a.repayType === "level") int = Math.min(int, sv); // 返済額が利息より少ないときも、マイナスにしない
         return {
           id: uid(),
           name: a.name,
@@ -2893,7 +2914,7 @@
           principal: pr,
           interest: int,
           other: debt ? a.extra || 0 : null,
-          balanceBefore: debt ? a.balance : null,
+          balanceBefore: debt ? bal : null,
           date,
           method: a.method || "",
           status: "planned",

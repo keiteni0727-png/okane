@@ -543,6 +543,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay h3{margin:0;font-size:var(--fs-base)}
 .pay .label{font-size:var(--fs-xs);color:var(--u-sub);letter-spacing:.08em}
 .pay .note{font-size:var(--fs-s);color:var(--u-sub)}
+.pdnote{display:block;margin-top:4px;font-size:var(--fs-xs);color:var(--u-sub)}
 .pay .num{font-family:var(--u-num);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 
 /* ボタン：塗り＝主な操作、枠線＝そのほかの操作、ghost＝控えめな文字 */
