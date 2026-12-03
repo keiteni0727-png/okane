@@ -940,7 +940,7 @@
           <div><span>支払済</span><b class="num ok">${yen(st.paid)}</b></div>
           <div><span>手元に残る</span><b class="num ${m.rest < 0 ? "ng" : ""}">${yen(m.rest)}</b></div>
         </div>
-        <div class="pc2-pct"><b class="num">${pct}%</b><small>${st.np}/${st.n}件</small></div>
+        <div class="pc2-pct"><small>支払済（金額）</small><b class="num">${pct}%</b><small>${st.n}件中 ${st.np}件</small></div>
       </div>
       ${fxSumHTML(st)}
       <span class="pc2-bar"><i style="width:${pct}%"></i></span>
@@ -1070,23 +1070,33 @@
     let its = [...st.its].sort(byDateAmt).filter(FILTER_FN[S.filter] || Boolean);
     S.shownN = its.length;
     const wkm = false; // 日付ごとだけ（週ごとはなくした）
-    $("cFbar").innerHTML = `<div class="fline fchips">${[["all", "すべて"], ["unpaid", "未払"], ["late", "前月延滞分"], ["deferred", "翌月延滞分"]].map(([v, l]) => `<button type="button" class="fchip3${S.filter === v ? " on" : ""}" data-f="${v}">${l}</button>`).join("")}<span class="fcnt">${its.length}件<b class="num">${yen(its.filter(i => S.filter === "deferred" || i.status !== "deferred").reduce((s, i) => s + amtOf(i), 0))}</b></span></div>${its.length || S.filter !== "all" ? `<button type="button" class="u-btn sm padd" data-add="1" aria-label="支払を追加">＋<span class="lbl"> 支払を追加</span></button>` : ""}<div class="stlg"><span><i style="background:#3b5bdb"></i>未払</span><span><i style="background:#d0453a"></i>前月延滞分・期日超過</span><span><i style="background:#2e9a5e"></i>支払済</span><span><i style="background:#d98a1c"></i>翌月へ延滞</span></div>`;
+    $("cFbar").innerHTML = `<div class="fline fchips">${[["all", "すべて"], ["unpaid", "未払"], ["late", "延滞"]].map(([v, l]) => `<button type="button" class="fchip3${S.filter === v ? " on" : ""}" data-f="${v}">${l}</button>`).join("")}<span class="fcnt">${its.length}件<b class="num">${yen(its.filter(i => i.status !== "deferred").reduce((s, i) => s + amtOf(i), 0))}</b></span></div>${its.length || S.filter !== "all" ? `<button type="button" class="u-btn sm padd" data-add="1" aria-label="支払を追加">＋<span class="lbl">支払を追加</span><span class="lbs">追加</span></button>` : ""}<div class="stlg"><span><i style="background:#3b5bdb"></i>未払</span><span><i style="background:#d0453a"></i>前月延滞分・期日超過</span><span><i style="background:#2e9a5e"></i>支払済</span><span><i style="background:#d98a1c"></i>翌月へ延滞</span></div>`;
     if (!its.length)
       $("cList").innerHTML =
         S.filter !== "all"
           ? `<div class="empty">条件に合う支払はありません</div>`
           : `<div class="empty">この期間の支払はまだありません<button data-add="1" class="primary">支払を追加</button></div>`;
     else {
-      let h = "",
+      /* 済んだ支払い（支払済・翌月へ延滞）は、すべて表示のとき上に1行でたたむ */
+      const { done, rest } = splitDone(its);
+      let h = done.length ? doneHeadHTML(done) : "",
         cur = null;
-      its.forEach(i => {
-        const k = wkm ? weekOf(i.date) : i.date;
-        if (k !== cur) {
-          cur = k;
-          h += wkm ? weekHeadHTML(its, k) : dayHeadHTML(its, cur);
+      if (done.length && isF(DONE_KEY)) h += done.map(i => rowHTML(i, true)).join("");
+      const perDay = {};
+      rest.forEach(i => (perDay[i.date] = (perDay[i.date] || 0) + 1));
+      rest.forEach(i => {
+        /* 1件だけの日は見出しを出さず、行に日付を入れる */
+        if (perDay[i.date] === 1) {
+          cur = null;
+          h += rowHTML(i, true);
+          return;
         }
-        if (!wkm && isF("pay:" + i.date)) return; // たたんだ日の支払は出さない
-        h += rowHTML(i, wkm);
+        if (i.date !== cur) {
+          cur = i.date;
+          h += dayHeadHTML(rest, cur);
+        }
+        if (isF("pay:" + i.date)) return; // たたんだ日の支払は出さない
+        h += rowHTML(i, false);
       });
       $("cList").innerHTML = h;
     }
@@ -1094,6 +1104,19 @@
     /* PC向け：支払一覧は表で出す（スマホはカード） */
     $("cTable").innerHTML = tableHTML(its, wkm);
     applyFold();
+  }
+  /* 済んだ支払い（支払済・翌月へ延滞）をまとめる行。開いているときだけ DONE_KEY が入っている（最初はたたむ） */
+  const DONE_KEY = "pay:done-open";
+  function splitDone(its) {
+    if (S.filter !== "all") return { done: [], rest: its };
+    const isDone = i => i.status === "paid" || i.status === "deferred";
+    return { done: its.filter(isDone), rest: its.filter(i => !isDone(i)) };
+  }
+  function doneHeadHTML(done) {
+    const open = isF(DONE_KEY),
+      paid = done.filter(i => i.status === "paid"),
+      def = done.length - paid.length;
+    return `<div class="dayhead donehead fh" data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}">${FIC(!open)}<span class="dh-d">✓ 済んだ支払い ${done.length}件</span><span class="dh-m"><span class="dh-done">${paid.length ? `支払済 ${paid.length}件` : ""}${paid.length && def ? "・" : ""}${def ? `翌月へ ${def}件` : ""}</span></span><span class="dh-t num">${yen(paid.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
   }
   /* ---------- 週ごとの管理（月曜はじまり） ---------- */
   const weekOf = d => {
@@ -1135,9 +1158,16 @@
     const head = `<thead><tr><th>支払い</th><th>支払方法</th><th class="r">金額</th><th>内訳</th><th>状況</th><th></th></tr></thead>`;
     if (!its.length)
       return head + `<tbody><tr><td colspan="6" class="tempty">${S.filter !== "all" ? "条件に合う支払はありません" : "この期間の支払はまだありません"}</td></tr></tbody>`;
+    const { done, rest } = splitDone(its);
     let h = head + "<tbody>",
       cur = null;
-    its.forEach(i => {
+    if (done.length) {
+      const open = isF(DONE_KEY),
+        paid = done.filter(i => i.status === "paid");
+      h += `<tr class="grp donegrp" data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}"><td colspan="2">${FIC(!open)} ✓ 済んだ支払い ${done.length}件</td><td class="r">${yen(paid.reduce((t, i) => t + amtOf(i), 0))}</td><td class="gnote" colspan="3">${open ? "" : "押すと開きます"}</td></tr>`;
+      if (open) done.forEach(i => (h += trowHTML(i, true)));
+    }
+    rest.forEach(i => {
       if (wkm) {
         const k = weekOf(i.date);
         if (k !== cur) {
@@ -1169,7 +1199,7 @@
     const tO = live.reduce((s, i) => s + (i.accountId ? i.other || 0 : 0), 0);
     const bd = tP || tI || tO ? [`元金 ${yen(tP)}`, `利息 ${yen(tI)}`, ...(tO ? [`その他 ${yen(tO)}`] : [])].join(" ・ ") : "—";
     const un = its.filter(i => i.status === "planned").reduce((s, i) => s + amtOf(i), 0);
-    if (S.filter === "deferred") return h + "</tbody>"; // 翌月へ回した分だけのときは、合計の行を出さない
+
     h += `</tbody><tfoot><tr><td colspan="2">合計（${live.length}件）</td><td class="r">${yen(tA)}</td><td class="bd">${bd}</td><td class="tunpaid">未払 ${yen(un)}</td><td></td></tr></tfoot>`;
     return h;
   }
@@ -1190,7 +1220,8 @@
   }
   /* 一覧の絞り込み：状態（未払・前月延滞分）。ボタンは一覧の上に常時表示（data-f で切り替え）
      前月延滞分＝前の月から回ってきた延滞分だけ。この月に払わず翌月へ回した分（deferred）は出さない */
-  const FILTER_FN = { unpaid: i => i.status === "planned", late: i => i.kind === "late" && i.status !== "deferred", deferred: i => i.status === "deferred" };
+  /* 延滞＝前の月から回ってきた延滞分と、この月に払わず翌月へ回した分（deferred）の両方 */
+  const FILTER_FN = { unpaid: i => i.status === "planned", late: i => i.kind === "late" || i.status === "deferred" };
   /* 最初に出す月度：いまの月度の支払を全部処理し終えていたら（未払が残っていなければ）翌月度 */
   function autoPeriod() {
     const cur = periodOf(today());
@@ -1791,44 +1822,77 @@
   /* 支払総額の大きな欄：ラベル・¥・数字を1つの枠にまとめ、シートの中でいちばん目立たせる */
   const totHTML = (id, label, val, sub) =>
     `<div class="field full totbox"><label for="${id}">${label}</label><div class="totin"><span class="yen" aria-hidden="true">¥</span><input type="number" id="${id}" class="num" inputmode="numeric" value="${val ?? ""}" placeholder="0"></div>${sub ? `<span class="totsub">${sub}</span>` : ""}</div>`;
-  function moneyHTML(P, m, amtLabel) {
+  function moneyHTML(P, m, amtLabel, opt = {}) {
     if (!m.debt)
       return m.late
-        ? `<div class="field"><label for="${P}-amt">延滞している額</label><input type="number" id="${P}-amt" inputmode="numeric" value="${m.amount ?? ""}"></div>${feeHTML(P, m)}<div class="sumline full sumtot"><span>支払総額</span><b class="num" id="${P}-sum"></b></div>`
+        ? `<div class="field"><label for="${P}-amt">延滞している額</label><input type="number" id="${P}-amt" inputmode="numeric" value="${m.amount ?? ""}"></div>${feeHTML(P, m)}<div class="sumline full sumtot"><span>支払総額</span><b class="num" id="${P}-sum"></b></div><div class="feemsg full" id="${P}-feemsg" hidden></div>`
         : totHTML(`${P}-amt`, amtLabel || "支払額", m.amount);
     // 支払総額（カード会社の確定額）を先に入れ、内訳（元金・利息・それ以外・延滞手数料）を合わせていく
-    return `${totHTML(`${P}-tot`, "支払総額", m.total, m.late ? "延滞利息こみ" : "")}
-  <div class="bdh full">内訳</div>
+    /* 確定済みの支払いは内訳をたたんで、支払総額だけ見せる（opt.fold） */
+    const bdSum = `元金 ${yen(m.principal || 0)}・利息 ${yen(m.interest || 0)}${m.other ? `・当月利用分など ${yen(m.other)}` : ""}${m.late && m.lateFee ? `・延滞利息 ${yen(m.lateFee)}` : ""}`;
+    return `${totHTML(`${P}-tot`, "支払総額", m.total, `${m.late ? "延滞利息こみ・" : ""}元金は残りの額で自動計算`)}
+  ${opt.fold ? `<button type="button" class="bdtog full" id="${P}-bdtog" aria-expanded="false" aria-controls="${P}-bd"><span>内訳</span><span class="bdsum num">${bdSum}</span><span class="sf-ic" aria-hidden="true">▸</span></button>` : `<div class="bdh full">内訳</div>`}
+  <div class="bdwrap" id="${P}-bd" ${opt.fold ? "hidden" : ""}>
   <div class="field"><label for="${P}-pr">元金</label><input type="number" id="${P}-pr" inputmode="numeric" value="${m.principal ?? ""}"></div>
   <div class="field"><label for="${P}-in">利息<small class="lauto">自動</small></label><input type="number" id="${P}-in" inputmode="numeric" value="${m.interest ?? ""}"></div>
   <div class="sumline full"><span>リボ支払額（元金＋利息）</span><b class="num" id="${P}-revo"></b></div>
   <div class="field"><label for="${P}-oth">当月利用分</label><input type="number" id="${P}-oth" inputmode="numeric" value="${(m.otherKind === "家賃" ? m.otherUse : m.other) || ""}" placeholder="0"></div>
   ${m.otherKind === "家賃" ? `<div class="field"><label for="${P}-rent">家賃</label><input type="number" id="${P}-rent" inputmode="numeric" value="${m.otherRent || ""}" placeholder="0"></div>` : ""}
   ${feeHTML(P, m)}
-  <div class="diffbox full" id="${P}-diff" hidden></div>`;
+  </div>
+  <div class="diffbox full" id="${P}-diff" hidden></div>
+  <div class="feemsg full" id="${P}-feemsg" hidden></div>`;
   }
   /* ctx: acc / date（利息の基準日）/ bal / onChange / dateEl、延滞分は due（元の期日）/ payDate / payDateEl / feeManual */
   function moneyWire(P, ctx) {
     const debt = !!$(P + "-tot"),
       feeEl = $(P + "-fee");
+    fmtWire(P);
     if (!debt && !feeEl) return;
     let feeManual = !!(ctx.feeManual && feeEl && feeEl.value !== "");
+    let prManual = false; // 元金を手で直したら、支払総額から自動で合わせるのをやめる
+    const fee0 = feeEl && feeEl.value !== "" ? Number(feeEl.value) || 0 : null; // 開いたときの延滞利息（保存してある額）
     const num = k => Number($(P + k)?.value) || 0;
     // 延滞手数料の基準になる額（延滞手数料を除いた分）
     const base = () => (debt ? num("-pr") + num("-in") + num("-oth") + num("-rent") : num("-amt"));
+    /* 内訳をたたんでいるときの1行の内訳 */
+    const bdLine = () => {
+      const s = $(P + "-bdtog")?.querySelector(".bdsum");
+      if (!s) return;
+      const o = num("-oth") + num("-rent");
+      s.textContent = `元金 ${yen(num("-pr"))}・利息 ${yen(num("-in"))}${o ? `・当月利用分など ${yen(o)}` : ""}${feeEl && num("-fee") ? `・延滞利息 ${yen(num("-fee"))}` : ""}`;
+    };
+    /* 延滞利息：手で直していなければ、払う日までの日数で計算し直す。変わった分は支払総額にも足して、理由を出す */
     const fee = () => {
       if (!feeEl) return;
       const a = ctx.acc(),
         rate = a?.lateRate,
         due = ctx.due ? ctx.due() : null,
         pdt = (ctx.payDate ? ctx.payDate() : ctx.date()) || today();
-      if (!feeManual && rate && due) feeEl.value = lateFeeFor(base(), rate, due, pdt);
+      if (!feeManual && rate && due) {
+        const before = Number(feeEl.value) || 0,
+          v = lateFeeFor(base(), rate, due, pdt);
+        feeEl.value = v;
+        if (debt && v !== before && $(P + "-tot").value !== "") $(P + "-tot").value = num("-tot") + v - before;
+        const msg = $(P + "-feemsg");
+        if (msg) {
+          const d = fee0 == null ? 0 : v - fee0;
+          msg.hidden = !d;
+          if (d) msg.innerHTML = `延滞利息を、払う日（${md(pdt)}）までの${daysBetween(due, pdt)}日分で計算し直しました：${yen(fee0)} → <b class="num">${yen(v)}</b>（${d > 0 ? "+" : "−"}${yen(Math.abs(d))}）。支払総額も合わせています`;
+        }
+      }
       feeEl.dataset.manual = feeManual ? "1" : "";
       $(P + "-feenote").innerHTML = !due
         ? "延滞利息：元の期日がわからないため、カード会社の請求額を入れてください"
         : !rate
           ? `延滞利息：借入先の設定で「遅延損害金（年率）」を入れると自動計算します`
           : `延滞利息の計算：${md(due)}の期日から${daysBetween(due, pdt)}日 × ${yen(base())} × 年${rate}%${feeManual ? "（手入力中・空にすると自動）" : ""}`;
+    };
+    /* 支払総額を入れたら、元金を「支払総額 − 利息 − 当月利用分など − 延滞利息」で自動で合わせる */
+    const autoPr = () => {
+      if (!debt || prManual || $(P + "-tot").value === "") return;
+      const v = num("-tot") - num("-in") - num("-oth") - num("-rent") - (feeEl ? num("-fee") : 0);
+      if (v >= 0) $(P + "-pr").value = v;
     };
     /* 内訳の合計と支払総額の差を出し、ボタン1回で合わせられるようにする */
     const ps = () => {
@@ -1839,6 +1903,9 @@
           d = tot == null ? 0 : tot - (base() + (feeEl ? num("-fee") : 0));
         box.hidden = !d;
         if (d) {
+          /* 差があるときは、たたんだ内訳を開く */
+          const bd = $(P + "-bd");
+          if (bd && bd.hidden) toggleBd(true);
           const btn = (k, l) => `<button type="button" data-fix="${k}">${l}に入れる</button>`;
           box.innerHTML = `<div class="dmsg">内訳が支払総額より <b class="num">${yen(Math.abs(d))}</b> ${d > 0 ? "足りません" : "多いです"}</div>
             <div class="dbtns">${btn("-in", "利息")}${btn("-pr", "元金")}${btn("-oth", "当月利用分")}${$(P + "-rent") ? btn("-rent", "家賃") : ""}${feeEl ? btn("-fee", "延滞利息") : ""}</div>`;
@@ -1850,6 +1917,7 @@
                 if (v < 0) return toast("その欄だけでは合わせられません（マイナスになります）");
                 $(P + k).value = v;
                 if (k === "-in") $(P + "-in").dataset.manual = "1";
+                if (k === "-pr") prManual = true;
                 if (k === "-fee") {
                   feeManual = true; // 手で合わせた延滞利息は、自動計算で上書きしない
                   feeEl.dataset.manual = "1";
@@ -1858,38 +1926,82 @@
               }),
           );
         }
-      } else
-        $(P + "-sum").innerHTML = yen(base() + (feeEl ? num("-fee") : 0));
+        bdLine();
+      } else $(P + "-sum").innerHTML = yen(base() + (feeEl ? num("-fee") : 0));
+      fmtPaint(P);
       ctx.onChange && ctx.onChange();
     };
+    const toggleBd = open => {
+      const bd = $(P + "-bd"),
+        tg = $(P + "-bdtog");
+      if (!bd || !tg) return;
+      bd.hidden = !open;
+      tg.setAttribute("aria-expanded", String(open));
+      fmtPaint(P);
+    };
+    $(P + "-bdtog") && ($(P + "-bdtog").onclick = () => toggleBd($(P + "-bd").hidden));
     const feePs = () => {
       fee();
       ps();
     };
+    /* 金額を手で変えたとき：元金を合わせてから計算しなおす */
+    const userPs = () => {
+      autoPr();
+      feePs();
+    };
     /* 日付が変わったとき：利息を手で直していなければ計算しなおす */
     const calc = () => {
       const a = ctx.acc();
-      if (debt && a && !$(P + "-in").dataset.manual)
-        $(P + "-in").value = interestFor(ctx.bal() || 0, a.rate, ctx.date() || today());
+      if (debt && a && !$(P + "-in").dataset.manual) $(P + "-in").value = interestFor(ctx.bal() || 0, a.rate, ctx.date() || today());
+      autoPr();
       feePs();
     };
     if (debt) {
-      ["-tot", "-pr", "-oth"].forEach(k => $(P + k).addEventListener("input", feePs));
-      $(P + "-rent") && $(P + "-rent").addEventListener("input", feePs);
+      ["-tot", "-oth"].forEach(k => $(P + k).addEventListener("input", userPs));
+      $(P + "-rent") && $(P + "-rent").addEventListener("input", userPs);
+      $(P + "-pr").addEventListener("input", () => {
+        prManual = true;
+        feePs();
+      });
       $(P + "-in").addEventListener("input", () => {
         $(P + "-in").dataset.manual = "1";
-        feePs();
+        userPs();
       });
     } else $(P + "-amt").addEventListener("input", feePs);
     if (feeEl)
       feeEl.addEventListener("input", () => {
         feeManual = feeEl.value !== "";
+        autoPr();
         ps();
       });
     ctx.dateEl && ctx.dateEl.addEventListener("change", calc);
     ctx.payDateEl && ctx.payDateEl.addEventListener("change", feePs);
     if (debt && $(P + "-in").value === "") calc();
     else feePs();
+  }
+  /* 金額の欄：入力していないときは「16,000」のように3けた区切りで見せる（欄は数字のまま。電卓もそのまま使える） */
+  const FMT_KEYS = ["-tot", "-pr", "-in", "-oth", "-rent", "-fee", "-amt"];
+  function fmtWire(P) {
+    FMT_KEYS.forEach(k => {
+      const el = $(P + k);
+      if (!el || el.parentNode.classList.contains("yfmt")) return;
+      const w = document.createElement("span");
+      w.className = "yfmt";
+      el.replaceWith(w);
+      w.appendChild(el);
+      const c = getComputedStyle(el);
+      [["--yl", c.paddingLeft], ["--yr", c.paddingRight], ["--ya", c.textAlign === "right" || c.textAlign === "end" ? "flex-end" : "flex-start"], ["--yf", c.fontSize], ["--yw", c.fontWeight], ["--yff", c.fontFamily], ["--yb", c.borderLeftWidth]].forEach(([k, v]) => w.style.setProperty(k, v));
+      el.addEventListener("input", () => fmtPaint(P));
+      el.addEventListener("blur", () => fmtPaint(P));
+    });
+    fmtPaint(P);
+  }
+  function fmtPaint(P) {
+    FMT_KEYS.forEach(k => {
+      const el = $(P + k);
+      if (!el || !el.parentNode.classList.contains("yfmt")) return;
+      el.parentNode.dataset.v = el.value === "" || isNaN(el.value) ? "" : Number(el.value).toLocaleString("ja-JP");
+    });
   }
   /* 保存前の確認：内訳が支払総額と合わなければ、1回目はボタンの文字を変えて止める */
   function moneyOk(P, btn) {
@@ -1951,19 +2063,6 @@
           }),
       );
       if (debt) payAfter(ctx);
-      /* 支払日を変えていなければ、支払済にしたときの払った日は今日。変えたら（予定日に戻しても）その日で記録する */
-      const dnote = () => {
-        const el = $("p-date"),
-          v = el.value,
-          t = today();
-        const d = !v ? t : el.dataset.touched || v !== it.date ? (v > t ? t : v) : t;
-        $("p-dnote").textContent = `支払済にすると、払った日は ${md(d)}${d === t ? "（今日）" : ""} で記録します`;
-      };
-      $("p-date").addEventListener("change", e => {
-        e.target.dataset.touched = "1";
-        dnote();
-      });
-      dnote();
       $("p-save").onclick = e => moneyOk("p", e.currentTarget) && paySave(ctx);
       $("p-ok").onclick = e => moneyOk("p", e.currentTarget) && payDone(ctx);
       $("p-defer").onclick = () => openDefer(id);
@@ -1994,10 +2093,12 @@
       `<div class="ad-top"><div><h3>${esc(it.name)}${it.kind === "late" ? ' <span class="chip late">⚠ 延滞分</span>' : ""}</h3><div class="note fxnote">予定 ${md(it.date)}（${wd(it.date)}）・${yen(it.amount)}${fxTag(it)}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
   <p class="note fxhelp">明細（請求）の金額と合わせて、確定してください</p>
   <div class="form">${moneyHTML("p", moneyInit(it, a), "確定する金額")}</div>
-  <div class="actions act-fix"><button type="button" data-close="1">やめる</button><button type="button" class="primary" id="x-ok">この金額で確定</button></div>`,
+  <div class="actions act-fix"><button type="button" id="x-pay">確定して支払済にする</button><button type="button" class="primary" id="x-ok">この金額で確定</button></div>
+  <p class="note fxhelp2">今日払った（払う）なら「確定して支払済にする」で1回で済みます</p>`,
       () => {
         moneyWire("p", { acc: () => a, date: () => it.date, bal: () => it.balanceBefore ?? a?.balance, due: () => dueOf(it), payDate: () => it.date, feeManual: !!it.lateFeeManual || it.lateFee != null });
         $("x-ok").onclick = e => moneyOk("p", e.currentTarget) && fixSave(ctx);
+        $("x-pay").onclick = e => moneyOk("p", e.currentTarget) && payDone(ctx);
       },
     );
   }
@@ -2080,30 +2181,46 @@
     );
     await saveMonth(ym);
   }
+  /* 支払うシート：いちばん下の大きいボタンは「支払済にする」だけ。予定の変更・延滞・項目の設定・削除は「その他の操作」にまとめる */
   function payHTML({ it, a, debt }) {
+    const t = today();
     return `<div class="ad-top"><div><h3>${esc(it.name)}${it.kind === "late" ? ' <span class="chip late">⚠ 延滞分</span>' : ""}</h3><div class="note fxnote">予定 ${md(it.date)}（${wd(it.date)}）・${yen(it.amount)}${fxTag(it)}${it.status === "planned" && it.fixed ? `<button type="button" class="u-btn txt sm" data-unfix="${it.id}">仮に戻す</button>` : ""}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
   <div class="form">
-    <div class="field"><label for="p-date">支払日</label><input type="date" id="p-date" value="${esc(it.date)}"><span class="note pdnote" id="p-dnote"></span></div>
+    ${moneyHTML("p", moneyInit(it, a), "支払額", { fold: debt && it.fixed })}
+    <div class="field"><label for="p-date">払った日</label><input type="date" id="p-date" value="${t}" max="${t}"></div>
     <div class="field"><label for="p-me">支払方法</label><select id="p-me">${mopt(it.method)}</select></div>
-    ${moneyHTML("p", moneyInit(it, a), "支払額")}
     <div class="field full"><label for="p-memo">メモ</label><input id="p-memo" value="${esc(it.memo)}" placeholder="メモ"></div>
   </div>
   ${bankHTML(it, a)}
   ${debt ? `<div class="after" id="p-after"></div>` : ""}
-  <div class="actions act-pay"><button class="warn" id="p-defer">延滞にする</button><button id="p-save">変更を保存</button><button class="primary" id="p-ok">支払済にする</button></div>
-  <button type="button" class="sheetfold-btn" data-sheetfold="p-set" aria-expanded="false"><b>項目の設定</b><span class="note">借入先・表示名・延滞分の印</span><span class="sf-ic" aria-hidden="true">▸</span></button>
-  <div id="p-set" class="sfbox" hidden>
-    <div class="form">
-      <div class="field"><label for="u-acc">借入先</label><select id="u-acc">${opt([["", "（借入先なし）"], ...accList().map(x => [x.id, x.name])], it.accountId || "")}</select></div>
-      <div class="field"><label for="u-name">表示名</label><input id="u-name" value="${esc(it.name)}"></div>
-      <div class="field" id="u-catf" ${it.accountId ? "hidden" : ""}><label for="u-cat">区分</label><select id="u-cat">${opt(["card", "loan", "other"].map(c => [c, CAT[c].l]), it.category || "other")}</select></div>
-      <label class="cb"><input type="checkbox" id="u-late" ${it.kind === "late" ? "checked" : ""}>延滞分</label>
-      <label class="cb full nobal"><input type="checkbox" id="u-nobal" ${it.noBal ? "checked" : ""}>残高に反映しない<span class="note">（管理を始める前の延滞分など）</span></label>
-      <div class="full recalc-note" id="u-note" hidden></div>
+  <button type="button" class="sheetfold-btn" data-sheetfold="p-more" aria-expanded="false"><b>その他の操作</b><span class="note">予定の変更・延滞・項目の設定・削除</span><span class="sf-ic" aria-hidden="true">▸</span></button>
+  <div id="p-more" class="sfbox" hidden>
+    <div class="msec">
+      <b class="msec-h">予定を変える（まだ払わない）</b>
+      <div class="form"><div class="field"><label for="p-plan">予定日</label><input type="date" id="p-plan" value="${esc(it.date)}"></div></div>
+      <p class="note">上の金額・支払方法・メモも、この予定に保存します</p>
+      <div class="actions"><div></div><div><button type="button" id="p-save">予定を保存</button></div></div>
     </div>
-    <div class="actions"><div></div><div><button class="primary" id="u-save">項目の設定を保存</button></div></div>
+    <div class="msec">
+      <b class="msec-h">今回は払えない</b>
+      <p class="note">翌月の支払に「延滞分」として回します</p>
+      <div class="actions"><div></div><div><button type="button" class="warn" id="p-defer">延滞にして翌月へ</button></div></div>
+    </div>
+    <div class="msec">
+      <b class="msec-h">項目の設定</b>
+      <div class="form">
+        <div class="field"><label for="u-acc">借入先</label><select id="u-acc">${opt([["", "（借入先なし）"], ...accList().map(x => [x.id, x.name])], it.accountId || "")}</select></div>
+        <div class="field"><label for="u-name">表示名</label><input id="u-name" value="${esc(it.name)}"></div>
+        <div class="field" id="u-catf" ${it.accountId ? "hidden" : ""}><label for="u-cat">区分</label><select id="u-cat">${opt(["card", "loan", "other"].map(c => [c, CAT[c].l]), it.category || "other")}</select></div>
+        <label class="cb"><input type="checkbox" id="u-late" ${it.kind === "late" ? "checked" : ""}>延滞分</label>
+        <label class="cb full nobal"><input type="checkbox" id="u-nobal" ${it.noBal ? "checked" : ""}>残高に反映しない<span class="note">（管理を始める前の延滞分など）</span></label>
+        <div class="full recalc-note" id="u-note" hidden></div>
+      </div>
+      <div class="actions"><div></div><div><button type="button" id="u-save">項目の設定を保存</button></div></div>
+    </div>
+    <div class="actions act-del"><button type="button" class="u-btn danger" id="u-del">この支払を削除</button></div>
   </div>
-  <div class="actions act-del"><button class="u-btn danger" id="u-del">この支払を削除</button></div>`;
+  <div class="actions act-pay"><button type="button" class="primary" id="p-ok">支払済にする</button></div>`;
   }
   /* 延滞分の振込先（借入先の設定で登録）。項目ごとにコピーできる */
   function bankHTML(it, a) {
@@ -2134,7 +2251,7 @@
     const before = a.balance || 0;
     const after = Math.max(0, before - pr);
     const left = monthsLeftAfter({ id: it.accountId, ...a }, pr, it.id);
-    const bal = `<div class="balrow"><span><small>支払前の残高</small><b>${yen(before)}</b></span><span class="arr" aria-hidden="true">→</span><span><small>支払後の残高</small><b>${yen(after)}</b></span></div><span class="note">元金 ${yen(pr)} 減</span>`;
+    const bal = `<div class="balrow"><span><small>支払前の残高</small><b>${yen(before)}</b></span><span class="arr" aria-hidden="true">→</span><span><small>支払後の残高</small><b>${yen(after)}</b></span></div><span class="note bdec">元金 ${yen(pr)} 減</span>`;
     $("p-after").innerHTML =
       after <= 0
         ? `${bal}<span class="big2">🎉 この支払で完済です！</span>`
@@ -2143,7 +2260,7 @@
   /* 「変更を保存」：未払のまま、日付・金額・支払方法・メモを変える */
   async function paySave({ f, it, debt }) {
     const mv = moneyRead("p");
-    const date = $("p-date").value || it.date;
+    const date = $("p-plan").value || it.date;
     const sn = snapOf([f.ym, ymOf(date)]);
     const n = {
       ...it,
@@ -2173,8 +2290,7 @@
     const mv = moneyRead("p");
     const pr = debt ? mv.principal : it.principal;
     const sn = snapOf([f.ym], [it.accountId]);
-    const pdRaw = $("p-date").value;
-    const pdIn = !pdRaw ? today() : $("p-date").dataset.touched || pdRaw !== it.date ? pdRaw : today();
+    const pdIn = $("p-date")?.value || today();
     const nit = {
       ...it,
       status: "paid",
@@ -2188,8 +2304,8 @@
       otherRent: debt ? mv.otherRent : it.otherRent,
       otherUse: debt ? mv.otherUse : it.otherUse,
       ...lateOf(mv),
-      method: $("p-me").value,
-      memo: $("p-memo").value,
+      method: $("p-me") ? $("p-me").value : it.method,
+      memo: $("p-memo") ? $("p-memo").value : it.memo,
     };
     delete nit._m;
     let accChanged = false;

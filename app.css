@@ -543,7 +543,6 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay h3{margin:0;font-size:var(--fs-base)}
 .pay .label{font-size:var(--fs-xs);color:var(--u-sub);letter-spacing:.08em}
 .pay .note{font-size:var(--fs-s);color:var(--u-sub)}
-.pdnote{display:block;margin-top:4px;font-size:var(--fs-xs);color:var(--u-sub)}
 .pay .num{font-family:var(--u-num);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 
 /* ボタン：塗り＝主な操作、枠線＝そのほかの操作、ghost＝控えめな文字 */
@@ -857,9 +856,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .actions{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
 .pay .actions div{display:flex;gap:8px;flex-wrap:wrap}
 .pay .actions button{white-space:nowrap}
-.pay .act-pay{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center}
 .pay .act-fix{display:grid;grid-template-columns:1fr 2fr;gap:8px}
-.pay .act-pay #p-defer{grid-column:1}.pay .act-pay #p-save{grid-column:3}.pay .act-pay #p-ok{grid-column:4}
 .pay .subacts{display:flex;justify-content:space-between;gap:8px;margin-top:-4px}
 .pay .subacts .dangertxt{color:var(--u-danger)}
 /* 口座の画面：残高・タブ・履歴・返済計画 */
@@ -990,9 +987,6 @@ body.sel .kb .layout{padding-bottom:190px}
   .pay .actions:not(.act-pay)>div{flex-wrap:nowrap}
   .pay .actions button{padding:10px 12px}
   .pay .sheet .actions button{padding:8px 12px}
-  .pay .act-pay{grid-template-columns:1fr 1fr;row-gap:8px}
-  .pay .act-pay #p-save{grid-column:1;grid-row:1}.pay .act-pay #p-ok{grid-column:2;grid-row:1}
-  .pay .act-pay #p-defer{grid-column:1/-1;grid-row:2;border-style:dashed}
   .pay .act-pay button{width:100%}
   .pay .sheet .act-pay button{padding:9px 8px}
 }
@@ -3354,12 +3348,9 @@ body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter
   .pay .sheet .totbox{padding:8px 10px!important}
   .pay .sheet .totin{height:46px!important}
   .pay .sheet .totin input{font-size:22px!important}
-  .pay .sheet .totsub{display:none}
   .pay .sheet .bdh{margin:2px 0 -4px;padding-top:6px}
   .pay .sheet .sumline{padding:8px 10px!important;font-size:var(--fs-s)}
   .pay .sheet .stbar{padding:8px 10px;font-size:var(--fs-s)}
-  .pay .sheet .act-pay{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
-  .pay .sheet .act-pay #p-defer{grid-column:1/-1;order:3}
 }
 
 /* ===== 表示の統一（2026-11-27）: 枠の余白・角丸・ボタン高さ・計画タブのはみ出し ===== */
@@ -3457,21 +3448,14 @@ body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter
 @media (max-width:639px){
   body .pay #v-home .row .sub .slbl,body .pay #v-home .row.st-paid .sub .slbl,body .pay #v-home .row.st-planned:not(.over) .sub .slbl{background:none!important;color:var(--st-c)!important;padding:0!important;box-shadow:none!important}
   /* 支払うシート：支払前後の残高の箱は出さない（支払済にした後のお知らせで出る）、振込先は1行に */
-  .pay .sheet .after{display:none!important}
   .pay .sheet .bank.empty{padding:6px 10px!important;font-size:var(--fs-xs)}
   .pay .sheet .bank.empty button{min-height:30px;padding:2px 10px;font-size:var(--fs-xs)}
   .pay .sheet .field:has(#p-memo) label,.pay .sheet .field:has(#e-memo) label{display:none}
   .pay .sheet #p-memo,.pay .sheet #e-memo{height:34px!important}
-  .pay .sheet .act-pay{grid-template-columns:auto 1fr 1fr!important}
-  .pay .sheet .act-pay #p-defer{grid-column:auto!important;order:0!important;padding:0 10px;font-size:var(--fs-s)}
 }
 @media (max-width:639px){
-  body .pay .sheet .actions.act-pay{display:grid!important;grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr)!important;gap:8px!important;width:100%}
-  body .pay .sheet .actions.act-pay>button{width:100%;min-width:0;height:44px!important;margin:0!important;order:0!important;grid-column:auto!important;white-space:nowrap;padding:0 10px}
-  body .pay .sheet .actions.act-pay #p-defer{width:auto}
   .pay .sheet .act-del{padding-top:8px}
 }
-@media (max-width:639px){body .pay .sheet .actions.act-pay>#p-defer,body .pay .sheet .actions.act-pay>#p-save,body .pay .sheet .actions.act-pay>#p-ok{grid-row:1!important;grid-column:auto!important}}
 
 /* ======================================================================
    支払い：上のカードとお金の流れを1枚に（のこり・予定・済・手元に残る・進み具合、流れは開いて見る）。支払うボタンはなくし、行を押す
@@ -3586,7 +3570,6 @@ body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter
 .pay .sheet .totin input{font-size:20px!important}
 .pay .sheet .xbtn{width:34px!important;height:34px!important;padding:0!important;display:grid!important;place-items:center;font-size:18px!important;line-height:1!important}
 .pay .sheet .ad-top{align-items:center}
-@media (max-width:639px){.pay .sheet .actions.act-pay #p-defer{border-style:solid}}
 @media (max-width:639px){.pay .h1b .h1arr{display:none}}
 
 /* ======================================================================
@@ -3696,3 +3679,61 @@ body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter
 .pay .pw-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--u-line);border-top-color:var(--u-accent);animation:pwspin .8s linear infinite}
 @keyframes pwspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.pay .pw-dot{animation:none}}
+
+/* ======================================================================
+   支払うシート・一覧（2026-12 整理）：この下の指定だけで形が決まるようにまとめる
+   ・いちばん下のボタンは「支払済にする」1つ（スマホは画面の下に固定）
+   ・予定の変更・延滞・項目の設定・削除は「その他の操作」の中
+   ====================================================================== */
+.pay .sheet .actions.act-pay{display:flex!important;gap:8px;margin:0}
+.pay .sheet .actions.act-pay #p-ok{flex:1;width:100%;height:48px!important;font-size:var(--fs-l)!important}
+.pay .sheet .actions.act-fix{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
+.pay .sheet .actions.act-fix button{width:100%;white-space:nowrap;min-width:0;padding:0 8px}
+.pay .sheet .fxhelp2{margin:-4px 0 0;font-size:var(--fs-xs)}
+@media (max-width:639px){
+  .pay .sheet .actions.act-pay{position:sticky;bottom:0;z-index:3;background:var(--u-surface);padding:10px 0 4px!important;border-top:1px solid var(--u-soft)}
+  /* 支払前後の残高と完済までの月数は、短い2行で出す（払う励みになるので隠さない） */
+  .pay .sheet .after{display:flex!important;padding:6px 10px!important;gap:0;font-size:var(--fs-xs)}
+  .pay .sheet .after .balrow{gap:6px}
+  .pay .sheet .after .balrow>span:not(.arr){flex-direction:row;align-items:baseline;gap:4px}
+  .pay .sheet .after .balrow small{font-size:var(--fs-xs)}
+  .pay .sheet .after .balrow b{font-size:var(--fs-base)!important}
+  .pay .sheet .after .balrow .arr{font-size:var(--fs-base)}
+  .pay .sheet .after .bdec{display:none}
+  .pay .sheet .after .big2{font-size:var(--fs-base)}
+  .pay .sheet .feenote{display:block!important}
+}
+/* 支払総額の下の小さな説明（元金は残りで自動） */
+.pay .sheet .totsub{display:block!important;font-size:var(--fs-xs);color:var(--u-sub)}
+/* 内訳：確定済みはたたんで1行（押すと開く） */
+.pay .bdwrap{display:contents}
+.pay .bdtog{grid-column:1/-1;display:flex;align-items:center;gap:8px;width:100%;min-height:40px;border:1px solid var(--u-line);background:var(--u-surface);border-radius:var(--r-m);padding:6px 12px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.pay .bdtog>span:first-child{font-weight:700;font-size:var(--fs-s);flex:none}
+.pay .bdtog .bdsum{flex:1;min-width:0;font-size:var(--fs-xs);color:var(--u-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pay .bdtog .sf-ic{flex:none;transition:transform .15s}
+.pay .bdtog[aria-expanded="true"] .sf-ic{transform:rotate(90deg)}
+/* 延滞利息を計算し直したときの説明 */
+.pay .feemsg{grid-column:1/-1;font-size:var(--fs-xs);line-height:1.5;color:var(--u-ink);background:var(--u-accent2);border-radius:var(--r-m);padding:6px 10px}
+.pay .feemsg b{font-family:var(--u-num)}
+/* 金額の欄：入力していないときは 16,000 のように見せる（中身は数字のまま） */
+.pay .yfmt{position:relative;display:block;width:100%;min-width:0}
+.pay .totin .yfmt{flex:1}
+.pay .yfmt>input{width:100%}
+.pay .yfmt[data-v]:not([data-v=""]):not(:focus-within)>input{color:transparent}
+.pay .yfmt:not(:focus-within)::after{content:attr(data-v);position:absolute;inset:0;display:flex;align-items:center;justify-content:var(--ya,flex-start);padding:0 calc(var(--yr,12px) + var(--yb,1px)) 0 calc(var(--yl,12px) + var(--yb,1px));font-size:var(--yf);font-weight:var(--yw);font-family:var(--yff);color:var(--u-ink);pointer-events:none;white-space:nowrap;overflow:hidden}
+/* その他の操作の中の区切り */
+.pay .sfbox .msec{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--u-soft)}
+.pay .sfbox .msec-h{font-size:var(--fs-s)}
+.pay .sfbox .msec .note{margin:0;font-size:var(--fs-xs)}
+.pay .sfbox .msec .actions{margin:0}
+.pay .sfbox .act-del{border-top:0;padding-top:0}
+/* 上のカードの割合：何の割合かを書く */
+.pay .pc2-pct{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+.pay .pc2-pct small{font-size:var(--fs-xs);color:var(--u-sub);white-space:nowrap}
+/* 一覧：済んだ支払いの行 */
+.pay .donehead{cursor:pointer}
+.pay .donehead .dh-d{color:var(--u-ok)!important}
+.pay #cFbar .padd{white-space:nowrap}
+@media (max-width:639px){.pay .v2 #cFbar .padd{width:auto!important;padding:0 10px!important;font-size:var(--fs-s)!important}}
+.pay #cFbar .padd .lbs{display:none}
+@media (max-width:639px){.pay #cFbar .padd .lbs{display:inline}}
