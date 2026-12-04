@@ -2960,6 +2960,38 @@
     applyFold();
   }
 
+  /* ---------- 設定：分析用の書き出し（借入先・支払い・設定・家計簿の明細を1つのJSONに） ---------- */
+  async function exportAll() {
+    const kb = typeof items !== "undefined" ? items : [];
+    const data = {
+      exportedAt: new Date().toISOString(),
+      period: FIN.currentPeriod ? FIN.currentPeriod() : null,
+      config: S.cfg,
+      accounts: S.accounts,
+      months: S.months,
+      kakeibo: kb,
+    };
+    const name = "okane-export-" + today().replace(/-/g, "") + ".json";
+    const file = new File([JSON.stringify(data, null, 1)], name, { type: "application/json" });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: name });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast("書き出しました");
+  }
+
   /* ---------- 設定：支払予定の作り直し・作成、収入と給料日、支払方法 ---------- */
   function regenAll() {
     const before = JSON.parse(JSON.stringify(S.months));
@@ -3215,6 +3247,7 @@
       renderPlan();
     } else if (d.prepay) addPrepay(d.prepay, Number(d.amt));
     /* 設定 */ else if (t.id === "mRegen") regenAll();
+    else if (t.id === "mExport") exportAll();
     else if (t.id === "mGen") {
       const m = $("mGenMonth").value;
       if (m) genMonth(m);
