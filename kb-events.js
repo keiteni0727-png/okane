@@ -33,67 +33,31 @@ function undoLast() {
   toast("元に戻しました");
 }
 
-/* ---------- 選んだ明細の一括変更・合算・削除 ---------- */
-function quickSet(f, v) {
-  if (!v || !ledger.sel.size) return;
-  snap();
-  let k = 0;
-  items = items.map(i => (ledger.sel.has(i.id) ? (k++, { ...i, [f]: v }) : i));
-  save();
-  ledger.sel.clear();
-  toast(k + "件の" + (f === "category" ? "分類" : "支払い方法") + "を「" + v + "」に変更しました", true);
-  render();
-}
-function openBulk() {
-  const a = selItems();
-  if (!a.length) return;
-  $("bd").value = "";
-  $("bn").value = "";
-  $("bmsg").textContent = "";
-  view.armed = null;
-  $("bsum").textContent = a.length + "件・合計 " + yen(sumOf(a));
-  $("rulepanel").hidden = true;
-  $("bulk").hidden = false;
-  $("rbk").hidden = false;
-}
-function applyBulk() {
-  const d = $("bd").value,
-    n = $("bn").value.trim();
-  if (!d && !n) {
-    $("bmsg").textContent = "変更する項目を選んでください";
-    return;
-  }
+/* ---------- 選んだ明細の一括変更（分類・支払い方法・日付・メモを1項目ずつ）・削除 ---------- */
+function applySel() {
+  const f = ledger.bf,
+    el = $("sbv");
+  if (!f || !el || !ledger.sel.size) return;
+  const v = f === "memo" ? el.value.trim() : el.value;
+  if (f !== "memo" && !v) return toast(BF_LABEL[f] + "を選んでください");
   snap();
   let k = 0;
   items = items.map(i => {
     if (!ledger.sel.has(i.id)) return i;
     k++;
     const x = { ...i };
-    if (d) x.date = d;
-    if (n) x.memo = n;
+    if (f === "cs") {
+      const [c, sb] = csSplit(v);
+      x.category = c;
+      if (sb) x.sub = sb;
+      else delete x.sub;
+    } else x[f] = v;
     return x;
   });
   save();
-  closePanels();
-  ledger.sel.clear();
-  toast(k + "件を更新しました", true);
-  render();
-}
-function mergeSel() {
-  const a = selItems().sort((x, y) => y.date.localeCompare(x.date));
-  if (a.length < 2) {
-    toast("2件以上を選んでください");
-    return;
-  }
-  const memos = [...new Set(a.map(i => i.memo).filter(Boolean))];
-  const out = { ...a[0], amount: sumOf(a), memo: memos.join("、") };
-  delete out.ruled;
-  snap();
-  items = items.filter(i => !ledger.sel.has(i.id) || i.id === out.id).map(i => (i.id === out.id ? out : i));
-  save();
-  closePanels();
-  ledger.sel.clear();
-  toast(a.length + "件を合算しました（" + yen(out.amount) + "）", true);
+  ledger.bf = "";
+  const lab = f === "cs" ? catLabel(...csSplit(v)) : f === "date" ? md(v) : v;
+  toast(f === "memo" && !v ? `${k}件のメモを消しました` : `${k}件の${BF_LABEL[f]}を「${lab}」に変更しました`, true);
   render();
 }
 function deleteSel() {
@@ -114,166 +78,6 @@ function showInList(k, sub) {
   window.scrollTo(0, $("lhead").getBoundingClientRect().top + window.scrollY - 60);
 }
 
-/* ---------- 分類ルール ---------- */
-function openPreview(rid) {
-  const r = rules.find(x => x.id === rid);
-  if (!r) return;
-  const rows = items
-    .map(it => {
-      const x = applyRule(it, r);
-      return x ? { it, x } : null;
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.it.date.localeCompare(a.it.date));
-  setting.preview = { rid, rows, off: new Set() };
-  renderRules();
-  const el = document.querySelector(`[data-rprev="${rid}"]`);
-  if (el) el.closest(".rule").scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
-function applyPreview() {
-  if (!setting.preview) return;
-  const r = rules.find(x => x.id === setting.preview.rid);
-  if (!r) return;
-  const ids = new Set(setting.preview.rows.map(x => x.it.id).filter(id => !setting.preview.off.has(id)));
-  if (!ids.size) return;
-  snap();
-  let k = 0;
-  items = items.flatMap(it => {
-    if (!ids.has(it.id)) return [it];
-    const x = applyRule(it, r);
-    if (x) {
-      k++;
-      return x;
-    }
-    return [it];
-  });
-  items.forEach(learn);
-  save();
-  setting.preview = null;
-  setR(k + "件に適用しました");
-  toast(k + "件にルールを適用しました", true);
-  render();
-}
-function resetForm() {
-  setting.editRule = null;
-  ["rw", "rmin", "rmax", "snm", "ra"].forEach(id => ($(id).value = ""));
-  ["rcat", "rmet", "scat", "smet"].forEach(id => ($(id).value = ""));
-  $("rmode").value = "contains";
-  $("rm").value = "1";
-  $("rftitle").textContent = "ルールを追加";
-  $("radd").textContent = "ルールを追加";
-  $("rfcancel").hidden = true;
-}
-function startEdit(id) {
-  const r = rules.find(x => x.id === id);
-  if (!r) return;
-  renderRules();
-  setting.editRule = id;
-  $("rk").value = r.kind;
-  rkUpdate();
-  if (r.kind === "set") {
-    $("rw").value = r.kw;
-    $("rmode").value = r.mode;
-    $("rcat").value = r.cat;
-    $("rmet").value = r.met;
-    $("rmin").value = r.min ?? "";
-    $("rmax").value = r.max ?? "";
-    $("snm").value = r.set.memo;
-    $("scat").value = r.set.category ? csVal(r.set.category, r.set.sub) : "";
-    $("smet").value = r.set.method;
-  } else {
-    $("rf").value = r.from;
-    $("rt").value = csVal(r.to, r.toSub);
-    $("ra").value = r.amt;
-    $("rm").value = r.max;
-  }
-  $("rftitle").textContent = "ルールを編集";
-  $("radd").textContent = "変更を保存";
-  $("rfcancel").hidden = false;
-  $("rform").scrollIntoView({ behavior: "smooth", block: "start" });
-}
-function saveRuleForm() {
-  let r;
-  const old = setting.editRule && rules.find(x => x.id === setting.editRule);
-  if ($("rk").value === "set") {
-    r = {
-      id: setting.editRule || "r" + uid(),
-      kind: "set",
-      kw: $("rw").value.trim(),
-      mode: $("rmode").value,
-      cat: $("rcat").value,
-      met: $("rmet").value,
-      min: nn($("rmin").value),
-      max: nn($("rmax").value),
-      set: { memo: $("snm").value.trim(), category: csSplit($("scat").value)[0], sub: csSplit($("scat").value)[1], method: $("smet").value },
-      auto: old ? old.auto !== false : true,
-    };
-    if (!r.kw && !r.cat && !r.met && r.min == null && r.max == null) {
-      setR("条件を1つ以上入力してください", 1);
-      return;
-    }
-    if (!r.set.memo && !r.set.category && !r.set.method) {
-      setR("変更内容を1つ以上入力してください", 1);
-      return;
-    }
-  } else {
-    const amt = Math.round(Number($("ra").value) || 0),
-      mx = Math.max(1, Math.round(Number($("rm").value) || 1));
-    const [to, toSub] = csSplit($("rt").value);
-    if (amt <= 0 || $("rf").value === to) {
-      setR("金額と分類を確認してください", 1);
-      return;
-    }
-    r = {
-      id: setting.editRule || "r" + uid(),
-      kind: "split",
-      from: $("rf").value,
-      amt,
-      to,
-      toSub,
-      max: mx,
-      auto: old ? old.auto !== false : true,
-    };
-  }
-  const was = !!setting.editRule;
-  if (was) rules = rules.map(x => (x.id === setting.editRule ? r : x));
-  else rules.push(r);
-  saveRules();
-  resetForm();
-  setting.preview = null;
-  setR(was ? "ルールを更新しました" : "ルールを追加しました");
-  renderRules();
-  openPreview(r.id);
-}
-function undoForRules() {
-  const b = lsGet(KB, null);
-  if (!b) {
-    setR("取り消せる変更がありません", 1);
-    return;
-  }
-  U.toastClose && U.toastClose(); // 「元に戻す」の通知が残らないように
-  items = b;
-  lsDel(KB);
-  save();
-  setR("直前の変更を取り消しました");
-  render();
-}
-function ruleFromSel() {
-  const a = selItems();
-  if (!a.length) return;
-  const memos = [...new Set(a.map(i => i.memo).filter(Boolean))];
-  openRules("rules");
-  resetForm();
-  $("rk").value = "set";
-  rkUpdate();
-  $("rw").value = memos.join(",");
-  $("rmode").value = "exact";
-  $("snm").value = memos[0] || "";
-  setR("選んだ明細のメモをキーワードに入れました。統一後の名称や分類を決めて追加してください。");
-  $("rform").scrollIntoView({ block: "start" });
-  $("snm").focus();
-}
-
 /* ---------- マスタ ---------- */
 function mRenameApply(kind, old, nn) {
   const f = kind === "cats" ? "category" : "method",
@@ -283,29 +87,15 @@ function mRenameApply(kind, old, nn) {
   if (idx < 0) return;
   const k = items.filter(i => i[f] === old).length;
   items = items.map(i => (i[f] === old ? { ...i, [f]: nn } : i));
-  rules = rules.map(r => {
-    const x = JSON.parse(JSON.stringify(r));
-    if (kind === "cats") {
-      if (x.cat === old) x.cat = nn;
-      if (x.from === old) x.from = nn;
-      if (x.to === old) x.to = nn;
-      if (x.set && x.set.category === old) x.set.category = nn;
-    } else {
-      if (x.met === old) x.met = nn;
-      if (x.set && x.set.method === old) x.set.method = nn;
-    }
-    return x;
-  });
   if (ex >= 0) L.splice(idx, 1);
   else L[idx].n = nn;
-  if (typeof kbRenameRef === "function") kbRenameRef(kind, old, nn); // 毎月決まって出るお金の分類・支払い方法も付け替える（kb2.js）
+  if (typeof kbRenameRef === "function") kbRenameRef(kind, old, nn); // 固定費の分類・支払い方法も付け替える（kb2.js）
   if (kind === "cats" && ledger.filter.c === old) ledger.filter.c = nn;
   if (kind === "mets" && ledger.filter.m === old) ledger.filter.m = nn;
   if (graph.sel === old) graph.sel = nn;
   if (entry.open && entry.d[f] === old) entry.d[f] = nn;
   applyMaster();
   saveMasterLocal();
-  saveRulesLocal();
   save();
   setM(
     ex >= 0
@@ -349,8 +139,8 @@ function mDelete(i, btn) {
     x = L[i];
   if (!x) return;
   const u = mUse(setting.kind, x.n);
-  if (u.c + u.r) {
-    /* 使われているときは、移す先を選んでから消す（明細・ルールを移す先に付け替える＝統合） */
+  if (u.c) {
+    /* 使われているときは、移す先を選んでから消す（明細を移す先に付け替える＝統合） */
     if (L.length <= 1) return setM("最後の1件は削除できません", 1);
     setting.merge = { kind: setting.kind, old: x.n, nn: (L.find(y => y.n !== x.n && (y.n === "その他" || y.n === FIN.CASH)) || L.find(y => y.n !== x.n)).n, del: true };
     render();
@@ -401,7 +191,7 @@ document.addEventListener("click", e => {
   /* 画面全体（body）へのクリックは無視する（body の data-tab を画面の切り替えと取り違えないように） */
   if (t === document.body || t === document.documentElement) return;
   const d = t.dataset || {};
-  [clickHeader, clickLedger, clickSelection, clickGraph, clickRules, clickMaster].some(
+  [clickHeader, clickLedger, clickSelection, clickGraph, clickSetPage, clickMaster].some(
     f => f(t, d),
   );
 });
@@ -444,12 +234,11 @@ function clickHeader(t, d) {
     else setTab("dash");
   } else if (d.theme) {
     U.setTheme(d.theme);
-  } else if (d.setedit === "rules" || d.setedit === "master" || d.setedit === "paym") {
+  } else if (d.setedit === "master" || d.setedit === "paym") {
     setting.edit[d.setedit] = !setting.edit[d.setedit];
     setting.merge = null;
     view.armed = null;
-    if (d.setedit === "rules") renderRules();
-    else if (d.setedit === "master") renderMaster();
+    if (d.setedit === "master") renderMaster();
     else {
       $("mMethods").classList.toggle("editing", setting.edit.paym);
       paintSetEdit("paym", setting.edit.paym);
@@ -483,7 +272,7 @@ function clickHeader(t, d) {
   } else if (t.id === "gear" || t.id === "sbgear") {
     if ($("rulepanel").hidden) openRules();
     else closePanels();
-  } else if (t.id === "rclose" || t.id === "rbk" || t.id === "bclose") {
+  } else if (t.id === "rclose" || t.id === "rbk") {
     closePanels();
   } else if (t.id === "syncnow") {
     U.sync.retry();
@@ -540,22 +329,27 @@ function clickLedger(t, d) {
   } else return false;
   return true;
 }
-/* 選んだ明細の操作（下部バー・詳細編集） */
-function clickSelection(t) {
+/* 選んだ明細の操作（下のバー：分類・支払い方法・日付・メモの変更と削除） */
+function clickSelection(t, d) {
   if (t.id === "selend") {
     ledger.sel.clear();
     ledger.selMode = false;
     render();
-  } else if (t.id === "qmerge") {
-    mergeSel();
-  } else if (t.id === "qrule") {
-    ruleFromSel();
+  } else if (d.bf) {
+    ledger.bf = ledger.bf === d.bf ? "" : d.bf; // 同じボタンをもう一度押したら閉じる
+    view.armed = null;
+    updateSel();
+    const el = $("sbv");
+    if (el && (el.type === "text" || el.type === "date") && !U.TOUCH) el.focus();
+  } else if (t.id === "sbok") {
+    applySel();
+  } else if (t.id === "sbno") {
+    ledger.bf = "";
+    updateSel();
   } else if (t.id === "qdel") {
+    ledger.bf = "";
+    paintSelEd();
     if (!arm("qdel", t, "もう一度押すと" + ledger.sel.size + "件を削除")) deleteSel();
-  } else if (t.id === "selpost") {
-    openBulk();
-  } else if (t.id === "bapply") {
-    applyBulk();
   } else return false;
   return true;
 }
@@ -575,52 +369,14 @@ function clickGraph(t, d) {
   } else return false;
   return true;
 }
-/* 設定：項目の切り替えと分類ルール */
-function clickRules(t, d) {
-  if (d.stab) {
-    setting.tab = d.stab;
-    setting.merge = null;
-    setting.preview = null;
-    setting.edit = { rules: false, master: false, paym: false };
-    renderRules();
-    renderSettings();
-    $("stBody").scrollTop = 0;
-  } else if (d.rdel) {
-    if (arm(d.rdel, t, "もう一度押すと削除")) return true;
-    rules = rules.filter(r => r.id !== d.rdel);
-    if (setting.preview && setting.preview.rid === d.rdel) setting.preview = null;
-    if (setting.editRule === d.rdel) resetForm();
-    saveRules();
-    renderRules();
-  } else if (d.rprev) {
-    openPreview(d.rprev);
-  } else if (d.rcancel) {
-    setting.preview = null;
-    renderRules();
-  } else if (d.rgo) {
-    applyPreview();
-  } else if (d.pvall) {
-    const pv = setting.preview;
-    if (!pv) return true;
-    const allOn = pv.off.size === 0;
-    pv.rows.forEach(r => (allOn ? pv.off.add(r.it.id) : pv.off.delete(r.it.id)));
-    renderRules();
-  } else if (t.classList && t.classList.contains("pvr")) {
-    const pv = setting.preview;
-    if (pv) {
-      pv.off.has(d.pv) ? pv.off.delete(d.pv) : pv.off.add(d.pv);
-      renderRules();
-    }
-  } else if (d.redit) {
-    startEdit(d.redit);
-  } else if (t.id === "rfcancel") {
-    resetForm();
-    renderRules();
-  } else if (t.id === "radd") {
-    saveRuleForm();
-  } else if (t.id === "rundo") {
-    undoForRules();
-  } else return false;
+/* 設定：項目の切り替え */
+function clickSetPage(t, d) {
+  if (!d.stab) return false;
+  setting.tab = d.stab;
+  setting.merge = null;
+  setting.edit = { master: false, paym: false };
+  renderSettings();
+  $("stBody").scrollTop = 0;
   return true;
 }
 /* 設定：マスタ */
@@ -655,10 +411,6 @@ document.addEventListener("change", e => {
     if (setting.merge) setting.merge.nn = v;
   } else if (t.id === "month") {
     setBarMonth(v);
-  } else if (t.id === "qc") {
-    quickSet("category", v);
-  } else if (t.id === "qm") {
-    quickSet("method", v);
   } else if (t.id === "gby") {
     graph.by = v;
     graph.sel = "";
@@ -669,14 +421,6 @@ document.addEventListener("change", e => {
   } else if (t.id === "gsel") {
     graph.sel = v;
     renderGraph();
-  } else if (d.rauto) {
-    const r = rules.find(x => x.id === d.rauto);
-    if (r) {
-      r.auto = t.checked;
-      saveRules();
-    }
-  } else if (t.id === "rk") {
-    rkUpdate();
   } else if (d.mn !== undefined) {
     mRename(+d.mn, v);
   } else if (d.me !== undefined) {
@@ -712,6 +456,9 @@ document.addEventListener("keydown", e => {
   } else if (t.id === "maddn") {
     e.preventDefault();
     mAdd();
+  } else if (t.id === "sbv" && t.type === "text") {
+    e.preventDefault();
+    applySel();
   }
 });
 
@@ -759,7 +506,7 @@ Object.assign(FIN.kb, {
   MASTER = m ? normMaster(m) : null;
 }
 if (!MASTER) MASTER = { cats: CATS.map(mkE), mets: METHODS.map(mkE) };
-KS = normKS(lsGet(KKS, null)); // 家計簿の設定（毎月決まって出るお金など。kb2.js）
+KS = normKS(lsGet(KKS, null)); // 家計簿の設定（固定費など。kb2.js）
 applyMaster();
 rules =
   lsRaw(KR) === null
@@ -767,7 +514,6 @@ rules =
     : lsGet(KR, []);
 if (!Array.isArray(rules)) rules = [];
 rules = rules.map(normRule).filter(Boolean);
-rkUpdate();
 {
   view.tab = "list"; // 開いたときはいつも家計簿の明細
 }

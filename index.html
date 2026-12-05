@@ -183,55 +183,20 @@
 </nav></div>
 
 <div id="selbar" hidden><div class="in">
-  <div class="row sp"><div><b id="selcnt"></b> <span class="mu">合計</span> <b id="selsum" class="num"></b></div><button class="ghost" id="selend">選択を解除</button></div>
-  <div class="q"><select id="qc" aria-label="分類を変更"></select><select id="qm" aria-label="支払い方法を変更"></select></div>
-  <div class="acts"><button class="pri" id="qmerge">1件に合算</button><button id="selpost">詳細編集</button><button id="qrule">ルールにする</button><button class="ghost" id="qdel">削除</button></div>
+  <div class="sbtop"><b id="selcnt"></b><b id="selsum" class="num"></b><button type="button" class="u-btn sm txt" id="selend">選択を解除</button></div>
+  <div class="sbed" id="sbed" hidden></div>
+  <div class="sbacts" role="group" aria-label="選んだ明細の編集"><button type="button" data-bf="cs">分類</button><button type="button" data-bf="method">支払い方法</button><button type="button" data-bf="date">日付</button><button type="button" data-bf="memo">メモ</button><button type="button" class="sbdel" id="qdel">削除</button></div>
 </div></div>
 <div id="planSheet" class="plsheet" hidden></div>
 <button type="button" id="toTop" class="totop hide" aria-label="ページの先頭に戻る" tabindex="-1" aria-hidden="true"><span aria-hidden="true">↑</span>トップへ</button>
 <datalist id="memos"></datalist>
 <div id="rbk" hidden></div>
 
-<div class="card pop" id="bulk" hidden><div class="row sp"><b>まとめて編集</b><button class="ghost" id="bclose">閉じる</button></div>
-  <div class="mu" id="bsum"></div>
-  <div class="rv"><label>日付<input type="date" id="bd"></label><label>メモ（空欄なら変更なし）<input type="text" id="bn" list="memos"></label><button class="pri full" id="bapply">選択した明細に適用</button></div>
-  <div class="mu mt6">分類・支払い方法の変更、合算、削除は下部のバーから行えます。</div>
-  <div id="bmsg" class="err mt6"></div></div>
-
 <div class="card pop setpanel" id="rulepanel" hidden role="dialog" aria-modal="true" aria-label="設定">
   <div class="sethd"><button type="button" class="u-btn icon sm txt setback" data-stab="home" aria-label="設定に戻る"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><b class="ptitle" id="stTitle">設定</b><button type="button" class="u-btn sm setedit" id="stEdit" data-setedit="" hidden>編集</button><button type="button" class="u-btn icon sm soft setx" id="rclose" aria-label="閉じる"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="stbody" id="stBody">
   <div id="st-home"></div>
-  <div id="st-rules">
-  <div class="mu st-desc">「自動適用」がオンのルールは、新しく追加する明細にかかります。登録済みの明細には、ルールごとに「既存データに適用」で対象を確認してから反映します。</div>
-  <div id="rules" class="setgrp rgrp"></div>
-  <div class="row mt4"><button class="ghost" id="rundo">直前の変更を取り消す</button></div>
-  <div id="rmsg" class="mu"></div>
-  <div class="rform" id="rform">
-    <b id="rftitle">ルールを追加</b>
-    <div class="rv">
-      <label class="full">種類<select id="rk"><option value="set">条件に合う明細のメモ・分類・支払い方法を変える</option><option value="split">金額で一部を別の分類に分ける</option></select></label>
-      <div class="lg" data-k="set">条件（入力した項目すべてに合う明細が対象）</div>
-      <label class="full" data-k="set">メモのキーワード（カンマ区切りで複数）<input type="text" id="rw" placeholder="例: NewDays,ニューデイズ"></label>
-      <label data-k="set">キーワードの一致方法<select id="rmode"><option value="contains">含む</option><option value="prefix">で始まる</option><option value="exact">完全に一致</option></select></label>
-      <label data-k="set">分類が<select id="rcat"></select></label>
-      <label data-k="set">支払い方法が<select id="rmet"></select></label>
-      <label data-k="set">金額（円以上）<input type="number" id="rmin" inputmode="numeric"></label>
-      <label data-k="set">金額（円以下）<input type="number" id="rmax" inputmode="numeric"></label>
-      <div class="lg" data-k="set">変更内容（空欄・「変更しない」はそのまま）</div>
-      <label class="full" data-k="set">メモをこの名称に統一<input type="text" id="snm" list="memos" placeholder="例: NewDays"></label>
-      <label data-k="set">分類を<select id="scat"></select></label>
-      <label data-k="set">支払い方法を<select id="smet"></select></label>
-      <label data-k="split">元の分類<select id="rf"></select></label>
-      <label data-k="split">分ける先の分類<select id="rt"></select></label>
-      <label data-k="split">金額（例 640）<input type="number" id="ra" inputmode="numeric"></label>
-      <label data-k="split">最大個数<input type="number" id="rm" value="1" inputmode="numeric" data-nocalc></label>
-    </div>
-    <div class="row"><button class="pri grow" id="radd">ルールを追加</button><button class="ghost" id="rfcancel" hidden>編集をやめる</button></div>
-  </div>
-  </div>
   <div id="st-master" hidden>
-    <div class="mu st-desc">大分類の一覧です。行の下の「中分類 ›」で、その大分類の中分類を追加・変更できます。⠿での並び替えは入力欄やグラフの並びに反映されます。右上の「編集」で、アイコン・名前の変更・削除ができます。名前を変えると、登録済みの明細とルールにも反映されます。既にある名前に変えると、その項目に統合されます。使っている項目を削除するときは、明細を移す先を選べます。</div>
     <div id="mlist" class="setgrp"></div>
     <div id="mconf"></div>
     <div class="madd setadd"><input type="text" id="madde" maxlength="4" placeholder="🏷️" aria-label="アイコン（絵文字）"><input type="text" id="maddn" placeholder="新しい分類の名前" aria-label="新しい名前"><button id="maddb">＋ 追加</button></div>
@@ -239,20 +204,14 @@
   </div>
   <div id="st-kb2" hidden></div>
   <div id="st-pay" hidden>
-    <div data-pg="inc"><div class="mu st-desc">月度（給料日から次の給料日の前日まで。土日は直前の平日）は、ホーム・支払い・家計簿のすべてで使います。</div>
-      <div class="setgrp setform"><div class="rv pset"><label>標準の手取り（毎月）<input type="number" id="mIncome" inputmode="numeric"></label><label>給料日<input type="number" id="mPayday" min="1" max="28" inputmode="numeric"></label></div>
+    <div data-pg="inc"><div class="setgrp setform"><div class="rv pset"><label>標準の手取り（毎月）<input type="number" id="mIncome" inputmode="numeric"></label><label>給料日<input type="number" id="mPayday" min="1" max="28" inputmode="numeric"></label></div>
       <button class="pri" id="mSaveCfg">保存</button></div></div>
-    <div data-pg="paym"><div class="mu st-desc">支払いの「支払いの方法」に出す選択肢です。⠿での並び替えは支払いの入力欄の並びに反映されます。右上の「編集」で削除ができます。</div>
-      <div class="setgrp"><div class="pml" id="mMethods"></div></div>
-      <form id="mMethodForm" class="pmadd setadd"><input type="text" id="mMethodIn" placeholder="追加する方法（例：楽天銀行）" aria-label="新しい支払いの方法"><button>＋ 追加</button></form></div>
-    <div data-pg="gen"><div class="mu st-desc">返済中の借入先は、次の給料日以降の支払予定を いまの残高・年利・返済条件 から作り直せます（3年分）。延滞分・支払済・借入先なしの支払はそのまま残ります。借入先の設定を保存したときも、その借入先の分は自動で作り直します。</div>
-      <div class="setgrp setform"><button class="pri" id="mRegen">今後の支払予定を作り直す</button></div>
-      <div class="mu st-desc mt12">奨学金などの定額の支払は、月を指定してまとめて作れます（同じ月にすでにある借入先はとばします）。</div>
-      <div class="setgrp setform"><div class="pgen"><input type="month" id="mGenMonth" aria-label="作成する月"><button class="pri" id="mGen">支払予定を作成</button></div></div></div>
-    <div data-pg="imp"><div class="mu st-desc">Notionで管理していた支払いのCSVから、これまでに支払った履歴（金額・元金・利息・支払前の残高）を取り込みます。未来の分と未払の分は取り込みません。</div>
-      <div class="setgrp setform" id="impBox"></div></div>
-    <div data-pg="exp"><div class="mu st-desc">借入先（残高・年利・返済条件）、支払い・返済の全履歴と予定、家計簿の明細、収入と給料日を1つのファイル（JSON）にまとめて書き出します。分析を頼むときに渡してください。</div>
-      <div class="setgrp setform"><button class="pri" id="mExport">書き出す</button></div></div>
+    <div data-pg="paym"><div class="setgrp"><div class="pml" id="mMethods"></div></div>
+      <form id="mMethodForm" class="pmadd setadd"><input type="text" id="mMethodIn" placeholder="追加する方法（例：楽天銀行）" aria-label="新しい引き落とし・振込の方法"><button>＋ 追加</button></form></div>
+    <div data-pg="gen"><div class="setsec">返済中の借入先</div><div class="setgrp setform"><button class="pri" id="mRegen">今後の支払予定を作り直す</button></div>
+      <div class="setsec">定額の支払（奨学金など）</div><div class="setgrp setform"><div class="pgen"><input type="month" id="mGenMonth" aria-label="作成する月"><button class="pri" id="mGen">支払予定を作成</button></div></div></div>
+    <div data-pg="imp"><div class="setgrp setform" id="impBox"></div></div>
+    <div data-pg="exp"><div class="setgrp setform"><button class="pri" id="mExport">書き出す</button></div></div>
     <div id="pmsg" class="mu"></div>
   </div>
   </div>

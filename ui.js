@@ -688,7 +688,7 @@ document.addEventListener("pointerdown", e => {
   try {
     g.setPointerCapture(e.pointerId);
   } catch (_) {}
-  gDrag = { row, box, kind: g.dataset.grip, sc: row.closest(".mlist") || row.closest(".sheet") };
+  gDrag = { row, box, kind: g.dataset.grip, sc: row.closest(".mlist") || row.closest(".stbody") || row.closest(".sheet") };
   row.classList.add("dragging");
   box.classList.add("sorting");
 });

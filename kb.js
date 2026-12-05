@@ -11,7 +11,7 @@ const KEY = "kakeibo.v1", // 明細
   KEY_BAK = KEY + ".bak"; // 明細の予備（明細が空になったときに使う）
 const KR = "kakeibo.rules.v1"; // 分類ルール
 const KMS = "kakeibo.master.v1"; // マスタ
-const KKS = "kakeibo.kbset.v1"; // 家計簿の設定（小分類・分類の印・支払い方法の種類・毎月決まって出るお金）
+const KKS = "kakeibo.kbset.v1"; // 家計簿の設定（小分類・分類の印・支払い方法の種類・固定費）
 const KB = "kakeibo.backup.v1"; // 取り消し用の直前の状態
 const KNOWN = "kakeibo.known.v2"; // クラウドにあると分かっている月（他の端末で消された月を見分ける）
 const KTAB = "kakeibo.tab"; // 最後に開いた画面（文字列のまま保存）
@@ -172,10 +172,10 @@ function bcol(n) {
 /* ===================== 状態 ===================== */
 /* データ（クラウドと端末に保存するもの） */
 let items = []; // 明細 {id, date, amount, category, method, memo, ruled?, use?（食費のいつの分）, rid?（同じレシートを分けた明細に共通の印）}
-let rules = []; // 分類ルール
+let rules = []; // 分類ルール（自動分類はなくした。前に作ったものはクラウドにそのまま残す）
 let MASTER = null; // 分類・支払い方法のマスタ {cats:[{n,e,h,s?}], mets:[...]}
 /* 家計簿の設定（kb2.js）。マスタとは別の文書にする（前の版のアプリがマスタを書き直しても消えないように）
-   {v: 移行の版, subs:{大分類:[小分類]}, look:{大分類:{k:印の1文字, c:色の番号}}, kinds:[種類], mkind:{支払い方法:種類}, fixed:[毎月決まって出るお金]} */
+   {v: 移行の版, subs:{大分類:[小分類]}, look:{大分類:{k:印の1文字, c:色の番号}}, kinds:[種類], mkind:{支払い方法:種類}, fixed:[固定費]} */
 let KS = null;
 let restored = 0; // 起動時に予備から復元した件数
 
@@ -192,6 +192,7 @@ const ledger = {
   filter: { q: "", c: "", m: "" }, // 検索・分類・支払い方法の絞り込み
   shown: [], // 絞り込み後に一覧に出ている明細
   sel: new Set(), // チェックした明細のID
+  bf: "", // 選んだ明細の下のバーで開いている編集欄（cs 分類 / method 支払い方法 / date 日付 / memo メモ）
 };
 /* 明細の入力欄（kb-entry.js）：開いているか・追加か編集か・編集中の明細ID・中身 d・分類を自分で選んだか */
 const entry = { open: false, mode: "add", id: null, d: null, catTouched: false, split: null }; // split：レシートを分けているときの行 [{c: 分類, u: いつの分, a: 金額}]
@@ -205,12 +206,10 @@ function saveDayFold() {
 const graph = { by: "category", per: "3", sel: "", m: "" }; // 集計の単位・期間・絞り込んだ項目・選んだ月/日
 /* 設定 */
 const setting = {
-  tab: "home", // 設定の画面 home（一覧）/ rules / cats / mets / inc / paym / gen
+  tab: "home", // 設定の画面 home（一覧）/ cats / mets / fix / sub / kexp / inc / paym / gen / imp / exp
   kind: "cats", // マスタの種類 cats / mets
   merge: null, // マスタの統合の確認 {kind, old, nn}
-  preview: null, // 既存データへの適用の対象一覧 {rid, rows, off}
-  editRule: null, // 編集中のルールのID
-  edit: { rules: false, master: false, paym: false }, // 右上の「編集」を押しているか（行ごとの変更・削除を出す）
+  edit: { master: false, paym: false }, // 右上の「編集」を押しているか（行ごとの変更・削除を出す）
 };
 
 /* ===================== 保存と同期 ===================== */
@@ -569,93 +568,11 @@ function onRemote(snap) {
     live = true;
     queuePush();
   }
-  /* 家計簿の設定の移行・毎月決まって出るお金の自動入力（kb2.js）。クラウドの内容がそろってから行う */
+  /* 家計簿の設定の移行・固定費の自動入力（kb2.js）。クラウドの内容がそろってから行う */
   if (typeof kbAfterSync === "function") kbAfterSync();
 }
 
-/* ===================== ルールと集計（計算だけ。画面は変えない） ===================== */
-/* ---------- 分類ルール ---------- */
-function kwHit(it, r) {
-  const kws = String(r.kw || "")
-    .split(/[,、，]/)
-    .map(norm)
-    .filter(Boolean);
-  if (!kws.length) return true;
-  const m = norm(it.memo);
-  return kws.some(k => (r.mode === "exact" ? m === k : r.mode === "prefix" ? m.startsWith(k) : m.includes(k)));
-}
-function applyRule(it, r) {
-  if (r.kind === "set") {
-    if (!kwHit(it, r)) return null;
-    if (r.cat && it.category !== r.cat) return null;
-    if (r.met && it.method !== r.met) return null;
-    if (r.min != null && it.amount < r.min) return null;
-    if (r.max != null && it.amount > r.max) return null;
-    const x = { ...it };
-    if (r.set.memo) x.memo = r.set.memo;
-    /* 分類を変えるときは中分類も（ルールに中分類がなければ、その大分類の最初の中分類） */
-    if (r.set.category) {
-      x.category = r.set.category;
-      x.sub = r.set.sub || (x.category === it.category ? it.sub : subFirst(x.category));
-      if (!x.sub) delete x.sub;
-    }
-    if (r.set.method) x.method = r.set.method;
-    return x.memo === it.memo && x.category === it.category && (x.sub || "") === (it.sub || "") && x.method === it.method ? null : [x];
-  }
-  if (it.category !== r.from || (it.ruled || []).includes(r.id) || it.amount < r.amt || !(r.amt > 0)) return null;
-  const n = Math.min(Math.floor(it.amount / r.amt), r.max || 1),
-    mv = n * r.amt,
-    rem = it.amount - mv,
-    ru = [...(it.ruled || []), r.id];
-  const to = { category: r.to, sub: r.toSub || subFirst(r.to) };
-  if (!to.sub) delete to.sub;
-  const nosub = o => (to.sub ? o : (({ sub, ...y }) => y)(o));
-  if (rem <= 0) return [nosub({ ...it, ...to, ruled: ru })];
-  return [
-    { ...it, amount: rem, ruled: ru },
-    nosub({ ...it, id: it.id + "-" + r.id, amount: mv, ...to, memo: r.to, ruled: ru }),
-  ];
-}
-function runRules(list) {
-  let out = list,
-    changed = 0;
-  const act = rules.filter(r => r.auto !== false);
-  [...act.filter(r => r.kind === "set"), ...act.filter(r => r.kind === "split")].forEach(r => {
-    out = out.flatMap(it => {
-      const x = applyRule(it, r);
-      if (x) {
-        changed++;
-        return x;
-      }
-      return [it];
-    });
-  });
-  return { out, changed };
-}
-function kindOf(r) {
-  if (r.kind === "split") return ["split", "分割"];
-  if (r.set.memo) return ["name", "名称統合"];
-  return ["", "分類・支払い変更"];
-}
-function descRule(r) {
-  if (r.kind === "split")
-    return `<q>${esc(r.from)}</q>の明細が${yen(r.amt)}以上なら、${yen(r.amt)}を<q>${esc(catLabel(r.to, r.toSub))}</q>に分ける（最大${r.max}個、残りは元の分類）`;
-  const c = [];
-  if (r.kw)
-    c.push(
-      `メモが<q>${esc(r.kw)}</q>${r.mode === "exact" ? "と完全に一致" : r.mode === "prefix" ? "で始まる" : "を含む"}`,
-    );
-  if (r.cat) c.push(`分類が<q>${esc(r.cat)}</q>`);
-  if (r.met) c.push(`支払い方法が<q>${esc(r.met)}</q>`);
-  if (r.min != null) c.push(`${yen(r.min)}以上`);
-  if (r.max != null) c.push(`${yen(r.max)}以下`);
-  const a = [];
-  if (r.set.memo) a.push(`メモを<q>${esc(r.set.memo)}</q>`);
-  if (r.set.category) a.push(`分類を<q>${esc(catLabel(r.set.category, r.set.sub))}</q>`);
-  if (r.set.method) a.push(`支払い方法を<q>${esc(r.set.method)}</q>`);
-  return c.join("、") + " → " + a.join("、") + "に変更";
-}
-
+/* ===================== 集計（計算だけ。画面は変えない） ===================== */
 /* ---------- 前の月度との比べ方 ----------
   いまの月度（途中）は、前の月度の「同じ日まで」と比べる（ホームの今月の支出・ペースのグラフと同じ）。
   終わった月度は、前の月度の全体と比べる。sameDay：同じ日までで比べているか */

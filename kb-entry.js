@@ -238,7 +238,6 @@ function entrySave() {
   const sp = splitItems(x); // レシートを分けているときは分けた明細
   if (sp === false) return;
   if (sp) {
-    /* 分けた明細は、自分で分類を決めているのでルールで変えない */
     snap();
     if (entry.mode === "edit") items = items.filter(i => i.id !== entry.id);
     items = items.concat(sp);
@@ -250,17 +249,17 @@ function entrySave() {
     if (k >= 0) {
       snap();
       items[k] = { ...x, id: entry.id };
-      delete items[k].kari; // 直して保存したら「仮」（毎月決まって出るお金を前回の額で入れた分）は外す
+      delete items[k].kari; // 直して保存したら「仮」（固定費を前回の額で入れた分）は外す
       learn(items[k]);
       save();
       toast("保存しました" + budgetToast([items[k]]), true);
     }
   } else {
-    const nw = runRules([{ ...x, id: uid() }]);
-    items = items.concat(nw.out);
-    nw.out.forEach(learn);
+    const it = { ...x, id: uid() };
+    items = items.concat(it);
+    learn(it);
     save();
-    toast(`${md(x.date)} に ${yen(a)} を記録しました${nw.changed ? "（ルールで変更）" : ""}${budgetToast(nw.out)}`);
+    toast(`${md(x.date)} に ${yen(a)} を記録しました${budgetToast([it])}`);
   }
   if (!inPeriod(x.date, view.month)) view.month = FIN.periodOf(x.date);
   closeEntry();

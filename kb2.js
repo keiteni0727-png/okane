@@ -1,8 +1,8 @@
 /* ===================== 家計簿の設定に足したもの =====================
   ・分類は大分類と中分類の2段（マネーフォワードの分け方を土台に）。大分類は MASTER.cats（名前・並び・予算）、中分類は KS.subs[大分類]（並び順）
     明細は category（大分類）と sub（中分類。なしも可）
-  ・毎月決まって出るお金：家賃・携帯などを登録すると、その日に明細へ自動で入る。毎回変わるもの（電気・ガス）は前回の額で「仮」として入り、届いたら直す
-  ・家計簿の書き出し：分類・支払い方法・毎月決まって出るお金・明細を1つのファイル（JSON / CSV）に
+  ・固定費：家賃・携帯などを登録すると、その日に明細へ自動で入る。毎回変わるもの（電気・ガス）は前回の額で「仮」として入り、届いたら直す
+  ・家計簿の書き出し：分類・支払い方法・固定費・明細を1つのファイル（JSON / CSV）に
   ・移行：前の分類（食費・外食・コンビニ・スーパーなど）を大分類・中分類に移す（1回だけ。KS.v = 2）
   画面は設定（歯車）の中。データは kb.js の KS（家計簿の設定。マスタとは別の文書）と items（明細）。
   KS の印（look）・種類（kinds, mkind）は前の版の名残で、今は使わない */
@@ -136,7 +136,7 @@ function kbMigrate() {
     if (x.set && x.set.category) [x.set.category, x.set.sub] = map(x.set.category, "", x.kw || "");
     return x;
   });
-  /* 毎月決まって出るお金 */
+  /* 固定費 */
   KS.fixed.forEach(f => f.cat && ([f.cat, f.sub] = map(f.cat, f.sub, f.n)));
   /* 大分類の並び：たたき台の順 → 知らない分類 → その他。アイコン・色・予算は前の分類から引きつぐ（予算は足す） */
   const tree = KB_TREE.map(t => t[0]);
@@ -163,7 +163,7 @@ function kbMigrate() {
   kbSaveAll();
   return true;
 }
-/* 設定で大分類の名前を変えた（まとめた）とき：中分類・決まって出るお金の分も付け替える（kb-events.js の mRenameApply から） */
+/* 設定で大分類の名前を変えた（まとめた）とき：中分類・固定費の分も付け替える（kb-events.js の mRenameApply から） */
 function kbRenameRef(kind, old, nn) {
   if (!KS) return;
   if (kind === "cats") {
@@ -185,7 +185,7 @@ function kbSaveAll() {
   save();
 }
 
-/* ===================== 毎月決まって出るお金 =====================
+/* ===================== 固定費 =====================
   {id, n:名前, a:金額（毎回変わるものは最初の額）, cat, day:毎月何日（31=末日）, met, vary:毎回変わる, memo, last:入れ終わった月 YYYY-MM, until:この月で終わり}
   その日になると明細に入る（明細の ID は "fx-<id>-<月>" にして、2台で同時に入れても1件になるように）。
   毎回変わるものは前回の額で「仮」（kari）として入り、直すまで明細に「仮」が付く */
@@ -257,7 +257,7 @@ function fixSummary() {
 
 /* ===================== 設定の画面（#st-kb2） ===================== */
 const kx = {
-  form: null, // 決まって出るお金の入力欄 {id, past, f}
+  form: null, // 固定費の入力欄 {id, past, f}
   armed: null,
   exp: { secs: { cats: true, mets: true, fixed: true, items: true }, per: "all", pm: "", fmt: "json" },
 };
@@ -298,16 +298,15 @@ function fixHTML() {
     .join("");
   const act = KS.fixed.filter(f => !fxEnded(f));
   const tot = act.reduce((s, f) => s + fxAmount(f), 0);
-  return `<div class="mu st-desc">家賃・携帯・サブスクのように毎月出るお金を登録すると、その日に明細へ自動で入ります。電気・ガスのように毎回変わるものは、前回の額で「仮」として入ります（明細に「仮」と付きます）。</div>
-  ${kb}
+  return `${kb}
   ${KS.fixed.length ? `<div class="setsec">登録したもの<span class="kxtot">月 ${yen(tot)}</span></div><div class="setgrp">${rows}</div>` : ""}
-  ${kx.form ? fixFormHTML() : `<div class="row mt8"><button type="button" class="pri grow" data-kxnew="1">＋ 決まって出るお金を追加</button></div>`}`;
+  ${kx.form ? fixFormHTML() : `<div class="row mt8"><button type="button" class="pri grow" data-kxnew="1">＋ 固定費を追加</button></div>`}`;
 }
 function fixFormHTML() {
   const s = kx.form,
     f = s.f,
     orig = s.id ? KS.fixed.find(x => x.id === s.id) : null;
-  return `<div class="rform kxform" id="kxform"><b>${s.id ? `「${esc(orig ? orig.n : "")}」を直す` : "決まって出るお金を追加"}</b>
+  return `<div class="rform kxform" id="kxform"><b>${s.id ? `「${esc(orig ? orig.n : "")}」を直す` : "固定費を追加"}</b>
   <div class="rv">
     <label class="full">名前<input type="text" data-kxf2="n" value="${esc(f.n)}" placeholder="例：家賃・携帯・電気" autocomplete="off"></label>
     <label>金額<input type="number" inputmode="numeric" data-nocalc data-kxf2="a" value="${esc(f.a)}" placeholder="${f.vary ? "前回の額" : "毎月の額"}"></label>
@@ -321,7 +320,7 @@ function fixFormHTML() {
   <div class="row"><button type="button" class="pri grow" data-kxsave="1">${s.id ? "保存する" : "登録する"}</button><button type="button" class="ghost" data-kxno="1">やめる</button></div>
   ${
     s.id
-      ? `<div class="row kxfoot"><button type="button" class="ghost" data-kxend="1">${orig && orig.until ? (fxEnded(orig) ? "再開する" : `${+orig.until.slice(5)}月で終わり（取り消す）`) : "今月で終わりにする"}</button><button type="button" class="ghost delbtn" data-kxdel="1">消す</button></div><div class="mu">「終わりにする」は来月から入らなくなるだけで、今までの明細は残ります。消しても今までの明細は残ります。</div>`
+      ? `<div class="row kxfoot"><button type="button" class="ghost" data-kxend="1">${orig && orig.until ? (fxEnded(orig) ? "再開する" : `${+orig.until.slice(5)}月で終わり（取り消す）`) : "今月で終わりにする"}</button><button type="button" class="ghost delbtn" data-kxdel="1">消す</button></div>`
       : ""
   }</div>`;
 }
@@ -393,9 +392,8 @@ function expHTML() {
   if (!e.pm) e.pm = ps[0] || thisPeriod();
   const ck = (k, t, n) => `<label class="setrow kxck"><input type="checkbox" class="ck" data-kxs="${k}"${e.secs[k] ? " checked" : ""}><span class="setl">${t}</span><span class="setv">${n}</span></label>`;
   const rd = (name, k, v, t) => `<label class="setrow kxck"><input type="radio" name="${name}" data-${name}="${k}"${v === k ? " checked" : ""}><span class="setl">${t}</span></label>`;
-  return `<div class="mu st-desc">家計簿の設定と明細を1つのファイルにまとめます。</div>
-  <div class="setsec">入れるもの</div>
-  <div class="setgrp">${ck("cats", "分類（中分類・予算も）", CATS.length)}${ck("mets", "明細の支払い方法", METHODS.length)}${ck("fixed", "毎月決まって出るお金", KS.fixed.length)}${ck("items", "明細", `${expItems().length.toLocaleString("ja-JP")}件`)}</div>
+  return `<div class="setsec">入れるもの</div>
+  <div class="setgrp">${ck("cats", "分類（中分類・予算も）", CATS.length)}${ck("mets", "支払い方法", METHODS.length)}${ck("fixed", "固定費", KS.fixed.length)}${ck("items", "明細", `${expItems().length.toLocaleString("ja-JP")}件`)}</div>
   <div class="setsec">明細の期間</div>
   <div class="setgrp">${rd("kxper", "all", e.per, "全部")}${rd("kxper", "cur", e.per, `今の月度（${FIN.periodLabel(thisPeriod())}）`)}${rd("kxper", "pick", e.per, "月度を選ぶ")}${
     e.per === "pick" ? `<div class="setrow static"><select data-kxpm aria-label="月度">${ps.map(p => `<option value="${p}"${p === e.pm ? " selected" : ""}>${FIN.periodLabel(p)}</option>`).join("")}</select></div>` : ""
@@ -430,7 +428,7 @@ function expCSV() {
     const s = String(v == null ? "" : v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const head = ["日付", "月度", "金額", "大分類", "中分類", "支払い方法", "メモ", "仮", "決まって出るお金"];
+  const head = ["日付", "月度", "金額", "大分類", "中分類", "支払い方法", "メモ", "仮", "固定費"];
   const rows = expItems()
     .sort((a, b) => (a.date < b.date ? -1 : 1))
     .map(i => [i.date, FIN.periodOf(i.date), i.amount, i.category, i.sub || "", i.method, i.memo && i.memo !== i.category ? i.memo : "", i.kari ? "仮" : "", i.fx ? (KS.fixed.find(f => f.id === i.fx) || {}).n || "" : ""]);
@@ -543,18 +541,17 @@ function subHTML() {
   const L = subsOf(c),
     none = subCnt(c, "");
   const rows = L.map(
-    (sb, k) => `<div class="setrow static kxs-r"><span class="kxs-mv"><button type="button" class="ghost" data-kxsup="${k}" aria-label="上へ"${k ? "" : " disabled"}>↑</button><button type="button" class="ghost" data-kxsdn="${k}" aria-label="下へ"${k < L.length - 1 ? "" : " disabled"}>↓</button></span><input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前"><span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="ghost delbtn" data-kxsdel="${k}">削除</button></div>`,
+    (sb, k) => `<div class="setrow static kxs-r" data-sortrow data-si="${k}">${GRIP("kbsub")}<input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前"><span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="ghost delbtn" data-kxsdel="${k}">削除</button></div>`,
   ).join("");
   const dl = kx.sdel;
   const conf = dl
     ? `<div class="mcf">「${esc(dl.old)}」を削除します。明細 ${subCnt(c, dl.old)}件を移す先<label class="mcto"><select id="kxsto">${[...L.filter(x => x !== dl.old), ""].map(x => `<option value="${esc(x)}"${x === dl.to ? " selected" : ""}>${x ? esc(x) : "中分類なし"}</option>`).join("")}</select></label><div class="row"><button type="button" class="pri" data-kxsok="1">移して削除する</button><button type="button" class="ghost" data-kxsno="1">やめる</button></div></div>`
     : "";
-  return `<div class="mu st-desc">「${esc(c)}」の中分類です。入力で${esc(c)}を選ぶと、この順に下に出ます（いちばん上が最初に選ばれます）。名前を変えると登録済みの明細にも反映されます。既にある名前に変えると、その中分類にまとめます。</div>
-  <div class="setgrp">${rows || `<div class="setrow static"><span class="setl mu">中分類はありません（入力では大分類だけを選びます）</span></div>`}${none ? `<div class="setrow static kxs-r"><span class="setl mu">中分類なし</span><span class="kxs-c mu">${none}件</span></div>` : ""}</div>
+  return `<div class="setgrp"><div class="kxs-l">${rows}</div>${rows ? "" : `<div class="setrow static"><span class="setl mu">中分類はありません（入力では大分類だけを選びます）</span></div>`}${none ? `<div class="setrow static kxs-r"><span class="setl mu">中分類なし</span><span class="kxs-c mu">${none}件</span></div>` : ""}</div>
   ${conf}
   <div class="madd setadd"><input type="text" id="kxsadd" placeholder="新しい中分類の名前" aria-label="新しい中分類の名前" autocomplete="off"><button type="button" data-kxsaddb="1">＋ 追加</button></div>`;
 }
-/* 明細・ルール・決まって出るお金の中分類を付け替える（to が "" なら中分類なし） */
+/* 明細・ルール・固定費の中分類を付け替える（to が "" なら中分類なし） */
 function subMoveRefs(c, old, to) {
   let k = 0;
   items = items.map(i => {
@@ -633,15 +630,7 @@ document.addEventListener("click", e => {
   if (!b || setting.tab !== "sub") return;
   const d = b.dataset,
     c = kx.subOf;
-  if (d.kxsup || d.kxsdn) {
-    const L = (KS.subs[c] = subsOf(c).slice()),
-      k = +(d.kxsup || d.kxsdn),
-      j = d.kxsup ? k - 1 : k + 1;
-    if (j < 0 || j >= L.length) return;
-    [L[k], L[j]] = [L[j], L[k]];
-    saveKS();
-    kRe();
-  } else if (d.kxsdel) {
+  if (d.kxsdel) {
     const old = subsOf(c)[+d.kxsdel];
     if (!subCnt(c, old)) return subDelete(old, "");
     kx.sdel = { old, to: subsOf(c).find(x => x !== old && /^その他/.test(x)) || subsOf(c).find(x => x !== old) || "" };
@@ -652,6 +641,18 @@ document.addEventListener("click", e => {
     kRe();
   } else if (d.kxsaddb) subAdd();
 });
+/* 中分類の並び替え：⠿を押さえたまま上下に動かす（分類・支払い方法と同じしくみ。ui.js の GRIP） */
+SORT_DONE.kbsub = (box, rows) => {
+  const c = kx.subOf,
+    L = subsOf(c);
+  const nl = rows.map(x => L[+x.dataset.si]).filter(x => x != null);
+  if (nl.length === L.length && nl.some((x, k) => x !== L[k])) {
+    KS.subs[c] = nl;
+    saveKS();
+    render();
+  }
+  kRe();
+};
 document.addEventListener("change", e => {
   const t = e.target;
   if (!t.closest || !t.closest("#st-kb2") || setting.tab !== "sub") return;

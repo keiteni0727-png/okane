@@ -375,11 +375,21 @@ body:not([data-tab="home"]):not([data-tab="balance"]) #payWrap{display:none}
 /* ===== 選択したときの下部バー・詳細編集 ===== */
 .kb #selbar:not([hidden]){position:fixed;left:0;right:0;bottom:0;z-index:35;background:var(--u-surface);border-top:1px solid var(--u-line);box-shadow:0 -6px 20px rgba(16,24,40,.14);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .kb #selbar .in{max-width:760px;margin:0 auto;display:grid;gap:8px}
-.kb #selbar .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.kb #selbar .acts button{padding:8px 6px;font-size:var(--fs-base);white-space:nowrap;min-width:0}
-.kb #selbar #qdel{color:var(--u-danger,#c62828)}
-@media (min-width:900px){.kb #selbar .acts{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.kb #selbar .q{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+/* 選んだ明細の下のバー：上に件数と合計、下に「分類・支払い方法・日付・メモ・削除」。押した項目の欄はその間に出す */
+.kb #selbar .sbtop{display:flex;align-items:center;gap:10px;min-height:32px}
+.kb #selbar #selcnt{font-size:var(--fs-base)}
+.kb #selbar #selsum{font-size:var(--fs-l);font-family:var(--u-num)}
+.kb #selbar #selend{margin-left:auto}
+.kb #selbar .sbacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:6px}
+.kb #selbar .sbacts button{min-width:0;padding:9px 4px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-bg);color:var(--u-ink);font:inherit;font-size:var(--fs-m);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:none}
+.kb #selbar .sbacts button[aria-pressed="true"]{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-on)}
+.kb #selbar .sbacts .sbdel{padding:9px 12px;color:var(--u-danger,#c62828);border-color:color-mix(in srgb,var(--u-danger,#c62828) 35%,var(--u-line))}
+.kb #selbar .sbacts .sbdel.armed{background:var(--u-danger,#c62828);border-color:var(--u-danger,#c62828);color:#fff}
+.kb #selbar .sbed:not([hidden]){display:grid;gap:6px;padding:10px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-bg)}
+.kb #selbar .sbed-h{font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
+.kb #selbar .sbed-r{display:flex;gap:6px;align-items:center}
+.kb #selbar .sbed-r #sbv{flex:1;min-width:0}
+.kb #selbar .sbed-r button{flex:none;white-space:nowrap}
 body.sel .kb .layout{padding-bottom:190px}
 .kb #bulk:not([hidden]){bottom:auto}
 .kb #bsum{margin:4px 0 8px}
@@ -1116,7 +1126,7 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .kb .day small{font-size:var(--fs-base)}
   .kb .day span:last-child{font-size:var(--fs-l)}
   .kb .tag .mu{font-size:var(--fs-m)}
-  .kb #selbar .acts button{font-size:var(--fs-l)}
+  .kb #selbar .sbacts button{font-size:var(--fs-base)}
   .kb .gh{font-size:var(--fs-l)}
   .kb .gh small{font-size:var(--fs-m)}
   .kb .tiles span{font-size:var(--fs-m)}
@@ -1612,7 +1622,7 @@ input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-m
 @media (min-width:900px){.kb #list .day .dsum{font-size:var(--fs-l)}.kb #list .day .dn{font-size:var(--fs-m)}}
 
 /* ===================== 設定：エンタメ管理と同じ形（真ん中のパネル・項目の一覧 → 中身の画面） ===================== */
-html.setopen,html.setopen body{overflow:hidden}
+html.setopen{overflow:hidden}
 .kb #rulepanel.setpanel:not([hidden]){display:flex;flex-direction:column;top:50%;bottom:auto;transform:translateY(-50%);height:min(640px,calc(100% - 48px));max-width:640px;padding:16px 16px 0;overflow:hidden;border:1px solid var(--u-line)}
 .kb #rulepanel .sethd{display:flex;align-items:center;gap:6px;flex:none;padding-bottom:4px}
 .kb #rulepanel .sethd .ptitle{flex:1;min-width:0;font-size:var(--fs-xl);font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3972,9 +3982,10 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .kb .mrow.view .msub-g{flex:none;color:var(--u-accent);font-weight:700}
 /* 設定の中分類 */
 .kb .kxs-r{gap:8px;padding:6px 10px}
-.kb .kxs-mv{display:flex;gap:2px;flex:none}
-.kb .kxs-mv button{width:32px;height:32px;padding:0;font-size:var(--fs-m)}
-.kb .kxs-mv button:disabled{opacity:.3}
+.kb .kxs-l>.kxs-r{border-top:1px solid var(--u-soft)}
+.kb .kxs-l>.kxs-r:first-child{border-top:0}
+.kb .kxs-l+.setrow{border-top:1px solid var(--u-soft)}
+.kb .kxs-r.dragging{background:var(--u-chip)}
 .kb .kxs-r .kxs-n{flex:1;min-width:0;font-weight:700}
 .kb .kxs-c{flex:none;font-size:var(--fs-xs);font-family:var(--u-num)}
 .kb .kxs-r .delbtn{flex:none;padding:6px 8px;font-size:var(--fs-s)}
@@ -3986,3 +3997,4 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .kb .kxf .setl{flex:1}
 .kb .kxf .setl small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kb .kxf .setv{flex:none;display:flex;flex-direction:column;align-items:flex-end}
+@media (max-width:699px){.kb #selbar .sbacts{gap:4px}.kb #selbar .sbacts button{padding:9px 2px;font-size:var(--fs-s);letter-spacing:-.02em}.kb #selbar .sbacts .sbdel{padding:9px 10px}}

@@ -2799,7 +2799,7 @@
     )}</select></div>
     <div class="field"><label for="a-bal">いまの残高</label><input type="number" id="a-bal" inputmode="numeric" value="${a.balance ?? ""}"></div>
     <div class="field"><label for="a-day">支払日（31=末日）</label><input type="number" id="a-day" min="1" max="31" value="${a.payDay ?? ""}"></div>
-    <div class="field"><label for="a-me">支払いの方法</label><select id="a-me">${mopt(a.method)}</select></div>
+    <div class="field"><label for="a-me">引き落とし・振込の方法</label><select id="a-me">${mopt(a.method)}</select></div>
     <div class="sec full">返済の条件</div>
     <div class="field"><label for="a-type">返済のしかた</label><select id="a-type">${opt(
       [
