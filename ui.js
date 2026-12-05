@@ -1506,15 +1506,22 @@ const UI = {};
     else t.setRangeText(h, t.selectionStart, t.selectionEnd, "end");
     t.dispatchEvent(new Event("input", { bubbles: true }));
   }
+  /* 確定したあとにブラウザから同じ文字がもう一度届くことがある（Safari など）ので、直後の同じ入力は捨てる */
+  let numLast = { t: null, d: "", at: 0 };
+  const numDup = (t, d) => numLast.t === t && numLast.d === toHalf(d) && Date.now() - numLast.at < 600;
+  const numMark = (t, d) => (numLast = { t, d: toHalf(d), at: Date.now() });
   document.addEventListener("compositionstart", e => isNumIn(e.target) && (e.target.dataset.pre = e.target.value), true);
   document.addEventListener(
     "compositionend",
     e => {
       const t = e.target;
       if (!isNumIn(t)) return;
-      const pre = t.dataset.pre || "",
+      if (t.dataset.pre == null) return;
+      const pre = t.dataset.pre,
         d = e.data;
       delete t.dataset.pre;
+      if (numDup(t, d)) return;
+      numMark(t, d);
       /* 変換の途中で入った全角の文字を消してから、半角にして入れなおす */
       setTimeout(() => {
         t.value = pre;
@@ -1527,8 +1534,12 @@ const UI = {};
     "beforeinput",
     e => {
       const t = e.target;
-      if (!isNumIn(t) || e.isComposing || e.inputType !== "insertText" || !e.data || toHalf(e.data) === e.data) return;
+      if (!isNumIn(t) || e.isComposing || !e.data) return;
+      /* 確定の直後に届く同じ文字（insertText・insertFromComposition など）は入れない */
+      if (numDup(t, e.data)) return e.preventDefault();
+      if (!/^insert/.test(e.inputType) || toHalf(e.data) === e.data) return;
       e.preventDefault();
+      numMark(t, e.data);
       numInsert(t, e.data);
     },
     true,
@@ -1537,7 +1548,8 @@ const UI = {};
   document.addEventListener(
     "keydown",
     e => {
-      if (!cs.el || e.target !== cs.el || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      /* 日本語入力中のキー（keyCode 229。Safari は isComposing が false のまま数字の key を送る）は、確定したとき（compositionend）にまとめて入れる */
+      if (!cs.el || e.target !== cs.el || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.keyCode === 229 || e.key === "Process") return;
       const k = e.key;
       let c = null;
       if (/^[0-9]$/.test(k)) c = k;
