@@ -375,8 +375,10 @@ body:not([data-tab="home"]):not([data-tab="balance"]) #payWrap{display:none}
 /* ===== 選択したときの下部バー・詳細編集 ===== */
 .kb #selbar:not([hidden]){position:fixed;left:0;right:0;bottom:0;z-index:35;background:var(--u-surface);border-top:1px solid var(--u-line);box-shadow:0 -6px 20px rgba(16,24,40,.14);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .kb #selbar .in{max-width:760px;margin:0 auto;display:grid;gap:8px}
-.kb #selbar .acts{display:flex;flex-wrap:wrap;gap:6px}
-.kb #selbar .acts button{padding:8px 12px;font-size:var(--fs-base)}
+.kb #selbar .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.kb #selbar .acts button{padding:8px 6px;font-size:var(--fs-base);white-space:nowrap;min-width:0}
+.kb #selbar #qdel{color:var(--u-danger,#c62828)}
+@media (min-width:900px){.kb #selbar .acts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .kb #selbar .q{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 body.sel .kb .layout{padding-bottom:190px}
 .kb #bulk:not([hidden]){bottom:auto}
@@ -2454,6 +2456,8 @@ body[data-tab="list"] .kb .sum .total{font-weight:800}
 .kb #list .ie-save{flex:none;height:var(--h-l);min-width:80px;font-size:var(--fs-base);font-weight:700}
 .kb #list .ie-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:0 10px;scroll-padding:0 10px}
 .kb #list .ie-row::-webkit-scrollbar{display:none}
+/* PC は分類・支払い方法を折り返して全部見せる（横にスクロールしない） */
+@media (min-width:900px){.kb #list .ie-row{flex-wrap:wrap;overflow-x:visible}}
 .kb #list .ie-c{position:relative;flex:none;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 12px;border:1px solid var(--u-line);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:var(--fs-m);font-weight:600;white-space:nowrap;cursor:pointer}
 .kb #list .ie-c::after,.kb #list .ie-mc::after{content:"";position:absolute;inset:-4px 0}
 .kb #list .ie-c.on{background:var(--u-accent2);border-color:var(--u-accent);color:var(--u-acct);font-weight:700}

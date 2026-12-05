@@ -33,6 +33,14 @@ function openEntry(date, id) {
   /* 開いた欄を見える位置に動かしてから、金額の欄に入る（スマホは電卓が出る） */
   const top = entryTop();
   scrollBy(0, entryAnchor(f).getBoundingClientRect().top - top);
+  /* スマホは分類・支払い方法を横に並べるので、選んでいるものが見えるように横に動かす */
+  f.querySelectorAll(".ie-row").forEach(row => {
+    const b = row.querySelector(".on");
+    if (!b || row.scrollWidth <= row.clientWidth) return;
+    const rr = row.getBoundingClientRect(),
+      br = b.getBoundingClientRect();
+    if (br.left < rr.left || br.right > rr.right) row.scrollLeft += br.left - rr.left - (rr.width - br.width) / 2;
+  });
   $("ieAmt")?.focus({ preventScroll: true });
 }
 function closeEntry(rerender = true) {

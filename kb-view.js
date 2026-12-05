@@ -159,14 +159,21 @@ function setMsg(t, err) {
   m.textContent = t || "";
   m.className = err ? "err" : "mu";
 }
+/* 設定の中の知らせ（一覧の下に出る）を、見えるところまで動かす */
+function showMsg(id) {
+  const el = $(id);
+  if (el && el.textContent.trim() && !$("rulepanel").hidden) el.scrollIntoView({ block: "nearest" });
+}
 function setM(t, err) {
   const d = $("mmsg");
   d.textContent = t || "";
   d.className = err ? "err" : "mu";
+  if (err) showMsg("mmsg");
 }
 function setR(t, err) {
   $("rmsg").textContent = t;
   $("rmsg").className = err ? "err" : "mu";
+  if (err) showMsg("rmsg");
 }
 /* 通知は共通部品（U.toast）。undo が true なら「元に戻す」で直前の状態に戻す */
 function toast(t, undo) {

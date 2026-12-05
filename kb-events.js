@@ -249,6 +249,7 @@ function undoForRules() {
     setR("取り消せる変更がありません", 1);
     return;
   }
+  U.toastClose && U.toastClose(); // 「元に戻す」の通知が残らないように
   items = b;
   lsDel(KB);
   save();
@@ -324,6 +325,7 @@ function mRename(i, nn) {
   if (L.some(x => x.n === nn)) {
     setting.merge = { kind: setting.kind, old, nn };
     renderMaster();
+    showMsg("mconf"); // 統合の確認は一覧の下に出るので、見えるところまで動かす
     return;
   }
   mRenameApply(setting.kind, old, nn);
@@ -508,6 +510,7 @@ function clickLedger(t, d) {
     /* 「選択」：まとめて変更・削除するときだけ丸を出す */
     ledger.selMode = !(ledger.selMode || ledger.sel.size);
     if (!ledger.selMode) ledger.sel.clear();
+    closeEntry(false); // 入力欄を開いたまま選択を始めない
     render();
   } else if (d.dadd) {
     /* 開いている日の＋をもう一度押したら閉じる */
