@@ -90,17 +90,20 @@ function entryHTML() {
   const x = entry.d;
   const ed = entry.mode === "edit";
   const go = ed ? "保存" : "追加";
-  return `<div class="ie${ed ? " ie-ed" : ""}" id="ie" data-calcside="1" data-calckeep="1" role="group" aria-label="${ed ? "明細を編集" : `${md(x.date)}の支出を追加`}">
+  const title = entry.rid ? "レシートを編集" : ed ? "明細を編集" : `${md(x.date)}（${"日月火水木金土"[dow(x.date)]}）に追加`;
+  const f = (l, h, id) => `<label class="ie-f"><span class="ie-l"${id ? ` id="${id}"` : ""}>${l}</span>${h}</label>`;
+  return `<div class="ie${ed ? " ie-ed" : ""}" id="ie" data-calcside="1" data-calckeep="1" role="group" aria-label="${esc(title)}">
+  <div class="ie-hd"><b>${esc(title)}</b><button type="button" class="u-btn icon sm txt" data-iex="1" aria-label="閉じる">✕</button></div>
   <div class="ie-main">
     <label class="ie-amt${U.TOUCH ? " ie-amt-t" : ""}"><span class="ie-y" aria-hidden="true">¥</span><span class="ie-ex" id="ieEx" aria-hidden="true"></span><span class="ie-v num" id="ieV" aria-hidden="true">${x.amount ? Number(x.amount).toLocaleString("ja-JP") : "0"}</span><input type="number" id="ieAmt" class="num" inputmode="numeric" value="${x.amount || ""}" placeholder="0" aria-label="金額" autocomplete="off" data-calcgo="${go}"></label>
-    <select id="ieCs" class="ie-sel" aria-label="分類">${csOpts(x.category, x.sub)}</select>
-    <select id="ieMs" class="ie-sel" aria-label="支払い方法">${msOpts(x.method, x.msub)}</select>
-    <input type="text" id="ieMemo" class="ie-memo" list="memos" value="${esc(x.memo || "")}" placeholder="${entry.split ? "お店の名前" : "メモ"}" aria-label="メモ" autocomplete="off" enterkeyhint="done">
-    <div class="ie-go"><button type="button" class="u-btn pri" id="ieSave" data-iesave="1">${go}</button><button type="button" class="u-btn icon sm txt" data-iex="1" aria-label="閉じる">✕</button></div>
+    ${f("分類", `<select id="ieCs" class="ie-in">${csOpts(x.category, x.sub)}</select>`)}
+    ${f("支払い", `<select id="ieMs" class="ie-in">${msOpts(x.method, x.msub)}</select>`)}
+    ${f(entry.split ? "お店" : "メモ", `<input type="text" id="ieMemo" class="ie-in" list="memos" value="${esc(x.memo || "")}" autocomplete="off" enterkeyhint="done">`, "ieMemoL")}
+    ${ed ? f("日付", `<input type="date" id="ieDate" class="ie-in" value="${esc(x.date)}" max="${today()}">`) : ""}
   </div>
   <div id="ieSplit">${splitHTML()}</div>
   <div class="ie-hint" id="ieHint" aria-live="polite">${budgetHintHTML()}</div>
-  <div class="ie-ft">${ed ? `<label class="ie-date">日付<input type="date" id="ieDate" value="${esc(x.date)}" max="${today()}"></label>` : ""}<button type="button" class="u-btn sm" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分けない" : "分ける"}</button><span id="ieImg">${imgFormHTML()}</span>${ed ? `<button type="button" class="u-btn sm txt danger ie-del" data-iedel="1">削除</button>` : ""}</div>
+  <div class="ie-ft"><div class="ie-tl"><button type="button" class="u-btn sm" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分けない" : "分ける"}</button><span id="ieImg">${imgFormHTML()}</span></div><div class="ie-act">${ed ? `<button type="button" class="u-btn txt danger" data-iedel="1">削除</button>` : ""}<button type="button" class="u-btn pri ie-save" id="ieSave" data-iesave="1">${go}</button></div></div>
 </div>`;
 }
 /* 開いたままの書きかえ（全体を描き直すと入力中の欄から外れるので、変わったところだけ） */
@@ -120,15 +123,17 @@ const splitOpts = (c0, s0) => csOpts(c0, s0);
 function splitHTML() {
   const sp = entry.split;
   if (!sp) return "";
-  const x = entry.d;
-  return `<div class="ie-split" role="group" aria-label="レシートの内訳">
+  const x = entry.d,
+    r = splitRest();
+  /* 1行目は上で選んだ分類（残りが自動で入る）、その下に分けた行 */
+  return `<div class="ie-split" role="group" aria-label="内訳">
+    <div class="ie-sl ie-sl0"><span class="ie-s0">${emo(x.category)} ${esc(catLabel(x.category, x.sub))}</span><b id="ieSpRest" class="num${r < 0 ? " neg" : ""}">${yen(r)}</b><span></span></div>
     ${sp
       .map(
-        (l, k) => `<div class="ie-sl"><select data-slc="${k}" aria-label="分類">${splitOpts(l.c, l.s)}</select><label class="ie-sla"><span aria-hidden="true">¥</span><input type="number" inputmode="numeric" id="ieSl${k}" data-sla="${k}" value="${l.a || ""}" placeholder="0" aria-label="金額" autocomplete="off"></label><button type="button" class="ie-sld" data-sld="${k}" aria-label="この行を消す">×</button></div>`,
+        (l, k) => `<div class="ie-sl"><select data-slc="${k}" aria-label="分類">${splitOpts(l.c, l.s)}</select><label class="ie-sla"><span aria-hidden="true">¥</span><input type="number" inputmode="numeric" id="ieSl${k}" data-sla="${k}" value="${l.a || ""}" placeholder="0" aria-label="金額" autocomplete="off"></label><button type="button" class="ie-sld" data-sld="${k}" aria-label="この行を消す">✕</button></div>`,
       )
       .join("")}
     <button type="button" class="ie-sadd" data-sladd="1">＋ 行を足す</button>
-    <div class="ie-srest"><span>${emo(x.category)} ${esc(catLabel(x.category, x.sub))}</span><b id="ieSpRest" class="num${splitRest() < 0 ? " neg" : ""}">${yen(splitRest())}</b></div>
   </div>`;
 }
 function paintSplitRest() {
@@ -151,8 +156,8 @@ function paintSplit() {
     b.setAttribute("aria-pressed", !!entry.split);
     b.textContent = entry.split ? "分けない" : "分ける";
   }
-  const m = $("ieMemo");
-  if (m) m.placeholder = entry.split ? "お店の名前" : "メモ";
+  const m = $("ieMemoL");
+  if (m) m.textContent = entry.split ? "お店" : "メモ";
 }
 /* 分け始めの行：同じ大分類のほかの中分類（食費・食料品なら 食費・外食）。中分類がなければ別の大分類 */
 function splitStart() {
