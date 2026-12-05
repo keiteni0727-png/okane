@@ -1811,7 +1811,9 @@
       rent = Math.min(rentOf(it), x.other || 0);
       use = Math.max(0, (x.other || 0) - rent);
     }
-    return { debt: true, total, other: x.other, otherKind: kind, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, ...late };
+    /* 家計簿で同じ名前のカードを付けていれば、その支払日に払う分（締めまでに使った額） */
+    const kbUse = FIN.kb.cardBill ? FIN.kb.cardBill(a.name, it.date) : null;
+    return { debt: true, total, other: x.other, otherKind: kind, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, kbUse, ...late };
   }
   /* 延滞分だけ、延滞手数料の欄と根拠の一行を出す */
   function feeHTML(P, m) {
@@ -1837,6 +1839,7 @@
   <div class="field"><label for="${P}-in">利息<small class="lauto">自動</small></label><input type="number" id="${P}-in" inputmode="numeric" value="${m.interest ?? ""}"></div>
   <div class="sumline full"><span>リボ支払額（元金＋利息）</span><b class="num" id="${P}-revo"></b></div>
   <div class="field"><label for="${P}-oth">当月利用分</label><input type="number" id="${P}-oth" inputmode="numeric" value="${(m.otherKind === "家賃" ? m.otherUse : m.other) || ""}" placeholder="0"></div>
+  ${m.kbUse ? `<div class="note full kbuse">家計簿の「${esc(m.kbUse.n)}」では ${md(m.kbUse.start)}〜${md(m.kbUse.end)}の分が <b class="num">${yen(m.kbUse.v)}</b>${m.kbUse.open ? "（まだ締め前・いまの時点）" : ""}<button type="button" class="u-btn txt sm" data-kbuse="${P}-oth" data-v="${m.kbUse.v}">入れる</button></div>` : ""}
   ${m.otherKind === "家賃" ? `<div class="field"><label for="${P}-rent">家賃</label><input type="number" id="${P}-rent" inputmode="numeric" value="${m.otherRent || ""}" placeholder="0"></div>` : ""}
   ${feeHTML(P, m)}
   </div>
@@ -3338,6 +3341,11 @@
     paintSave,
     months: () => Object.keys(S.months), // 月度の選択肢に入れる月
     ready: () => !!S.db && S.loaded.m,
+    /* 家計簿の予算画面で、カードの名前・支払日の候補にする */
+    cards: () =>
+      accList()
+        .filter(a => a.category === "card" && a.active !== false)
+        .map(a => ({ id: a.id, name: a.name, payDay: a.payDay })),
     /* Notionからの取り込み（pay-import.js）で使う */
     imp: { S, accList, allItems, putItem, saveMonths, snapOf, render, uid, CAT, toast },
     /* 計画（plan.js）で使う */

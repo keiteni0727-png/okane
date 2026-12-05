@@ -1,6 +1,6 @@
 /* ===================== 家計簿：食費（朝・昼・夜・おやつ別に見て、減らせる額を探す） =====================
   ・食費の明細に「いつの分か」（use：朝／昼／夜／おやつ／共通）を付けられる。付けていない明細は「未設定」
-  ・スーパーのまとめ買いは、入力欄の「分ける」でレシートを朝・昼・夜・おやつに分けて記録（残りは共通）
+  ・スーパーのまとめ買いは、入力欄の「分ける」（kb-entry.js）でレシートを朝・昼・夜・おやつや別の分類に分けて記録（残りは共通）
   ・「食費」画面（data-tab="food"）：今月度の目標と1日に使える額、いつの分ごとの金額、減らせる額の目安、
     今週と先週の比べ、お店ごとの金額、まだ付けていない明細にその場で付ける欄
   kb.js / kb-view.js / kb-entry.js の関数（items・save・render・entry など）をそのまま使う */
@@ -15,7 +15,7 @@ const isEatOut = c => /外食|カフェ/.test(c || "");
 /* コンビニらしいメモ */
 const CONV = /コンビニ|セブン|ローソン|ファミ|ミニストップ|デイリー|ニューデイズ|newdays|セイコーマート|7-?11/i;
 const KFG = "okane.foodgoal"; // 月度の食費の目標（この端末に保存）
-const food = { split: null, useTouched: false }; // 入力欄：分けているときの金額 {朝:0,…}・いつの分を自分で選んだか
+const food = { useTouched: false }; // 入力欄：いつの分を自分で選んだか
 
 /* ---------- 入力欄（kb-entry.js から呼ぶ） ---------- */
 /* いつの分の初期値：同じメモで前に付けた分 → 今日の外食なら時刻から → なし */
@@ -32,74 +32,37 @@ function guessUse(d) {
   return "";
 }
 function foodEntryOpen() {
-  food.split = null;
   food.useTouched = entry.mode === "edit";
   if (entry.mode === "add") entry.d.use = guessUse(entry.d);
 }
 /* 分類・メモが変わったとき（自分で選んでいなければ選び直す） */
 function foodEntryAuto() {
   if (!food.useTouched) entry.d.use = guessUse(entry.d);
-  if (!isFood(entry.d.category)) food.split = null;
 }
 function useRowHTML() {
   const x = entry.d;
   if (!x || !isFood(x.category)) return "";
-  const sp = food.split;
   return `<div class="ie-row ie-uses" role="group" aria-label="いつの分">${USES.map(u => {
-    const on = !sp && x.use === u;
+    const on = x.use === u;
     return `<button type="button" class="ie-c${on ? " on" : ""}" data-ieuse="${u}" aria-pressed="${on}"><span aria-hidden="true">${USE_EMO[u]}</span>${u}</button>`;
-  }).join("")}${entry.mode === "add" ? `<button type="button" class="ie-c ie-spb${sp ? " on" : ""}" data-iesplit="1" aria-pressed="${!!sp}"><span aria-hidden="true">✂️</span>分ける</button>` : ""}</div>${sp ? splitHTML() : ""}`;
-}
-function splitHTML() {
-  const sp = food.split;
-  return `<div class="ie-split"><p class="ie-sph">レシートの合計のうち、朝・昼・夜・おやつの分を入れてください。残りは「共通」になります。</p><div class="ie-spg">${USES.slice(0, 4)
-    .map(u => `<label><span>${USE_EMO[u]} ${u}</span><input type="number" inputmode="numeric" data-nocalc="1" data-iesp="${u}" value="${sp[u] || ""}" placeholder="0" autocomplete="off"></label>`)
-    .join("")}<div class="ie-sprest"><span>${USE_EMO.共通} 共通</span><b id="ieSpRest" class="num"></b></div></div></div>`;
-}
-function paintSplitRest() {
-  const el = $("ieSpRest");
-  if (!el || !food.split) return;
-  const rest = (entry.d.amount || 0) - USES.slice(0, 4).reduce((s, u) => s + (food.split[u] || 0), 0);
-  el.textContent = yen(rest);
-  el.classList.toggle("neg", rest < 0);
+  }).join("")}</div>`;
 }
 function paintUseRow() {
   const el = $("ieUse");
-  if (!el) return;
-  el.innerHTML = useRowHTML();
-  paintSplitRest();
+  if (el) el.innerHTML = useRowHTML();
 }
-/* 保存するときの明細。分けているときは分けた数だけ。分けた額が合計を超えるときは false */
-function foodSplitItems(x) {
-  if (!isFood(x.category)) delete x.use;
-  else if (!x.use) delete x.use;
-  if (entry.mode !== "add" || !food.split || !isFood(x.category)) return null;
-  const parts = USES.slice(0, 4).map(u => [u, Math.round(food.split[u] || 0)]);
-  const rest = x.amount - parts.reduce((s, p) => s + p[1], 0);
-  if (rest < 0) {
-    toast("分けた金額がレシートの合計を超えています");
-    return false;
-  }
-  return [...parts, ["共通", rest]].filter(p => p[1] > 0).map(([u, v]) => ({ ...x, amount: v, use: u, id: uid() }));
+/* 保存する前に：食費でない明細からは「いつの分」を外す */
+function foodClean(x) {
+  if (!isFood(x.category) || !USES.includes(x.use)) delete x.use;
 }
 document.addEventListener("click", e => {
-  const b = e.target.closest("#ie [data-ieuse], #ie [data-iesplit]");
+  const b = e.target.closest("#ie [data-ieuse]");
   if (!b) return;
   e.stopPropagation();
   entry.d.memo = ($("ieMemo")?.value || "").trim();
-  if (b.dataset.ieuse) {
-    entry.d.use = entry.d.use === b.dataset.ieuse ? "" : b.dataset.ieuse;
-    food.useTouched = true;
-    food.split = null;
-  } else food.split = food.split ? null : {};
-  paintUseRow();
-  if (food.split) document.querySelector("#ie [data-iesp]")?.focus();
-});
-document.addEventListener("input", e => {
-  if (e.target.dataset && e.target.dataset.iesp && food.split) {
-    food.split[e.target.dataset.iesp] = Math.round(Number(e.target.value) || 0);
-    paintSplitRest();
-  } else if (e.target.id === "ieAmt") paintSplitRest();
+  entry.d.use = entry.d.use === b.dataset.ieuse ? "" : b.dataset.ieuse;
+  food.useTouched = true;
+  paintEntry();
 });
 
 /* ---------- 集計 ---------- */

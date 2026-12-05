@@ -19,7 +19,7 @@ const KSBC = "okane.sbc"; // PC の左メニューを折りたたんでいるか
 const KANF = "okane.anfold"; // 左メニューの「家計簿」の項目をたたんでいるか
 const KPF = "okane.payfold"; // 左メニューの「支払い管理」の項目をたたんでいるか
 const AN = ["graph", "balance"]; // 旧「分析」にまとめていた画面（移行用）
-const KBV = ["list", "graph", "food"]; // 家計簿の画面
+const KBV = ["list", "budget", "food", "graph"]; // 家計簿の画面
 const PAYV = ["home", "balance", "plan"]; // 支払い管理の画面（支払い・返済）
 const PAYT = ["dash", "home", "balance", "plan"]; // 支払いのデータ（pay.js）で描く画面：ホーム・支払い・返済
 const KKB = "okane.kb"; // 家計簿の中で最後に開いた画面
@@ -170,7 +170,7 @@ function bcol(n) {
 
 /* ===================== 状態 ===================== */
 /* データ（クラウドと端末に保存するもの） */
-let items = []; // 明細 {id, date, amount, category, method, memo, ruled?}
+let items = []; // 明細 {id, date, amount, category, method, memo, ruled?, use?（食費のいつの分）, rid?（同じレシートを分けた明細に共通の印）}
 let rules = []; // 分類ルール
 let MASTER = null; // 分類・支払い方法のマスタ {cats:[{n,e,h,s?}], mets:[...]}
 let restored = 0; // 起動時に予備から復元した件数
@@ -190,7 +190,7 @@ const ledger = {
   sel: new Set(), // チェックした明細のID
 };
 /* 明細の入力欄（kb-entry.js）：開いているか・追加か編集か・編集中の明細ID・中身 d・分類を自分で選んだか */
-const entry = { open: false, mode: "add", id: null, d: null, catTouched: false };
+const entry = { open: false, mode: "add", id: null, d: null, catTouched: false, split: null }; // split：レシートを分けているときの行 [{c: 分類, u: いつの分, a: 金額}]
 /* 日ごとの折りたたみ（この端末に覚える）。たたんでいる日付の一覧 */
 const KDF = "okane.dayfold";
 const dayFold = new Set(lsGet(KDF, []) || []);
@@ -268,11 +268,22 @@ function normMaster(m) {
         };
         const st = typeof x.s === "number" ? x.s : x.n in CHS ? CHS[x.n] : null;
         if (st != null) o.s = st;
+        /* 分類の月度の予算（kb-budget.js） */
+        if (x.b > 0) o.b = Math.round(x.b);
+        /* 支払い方法がクレジットカードのときの締め日・支払日・上限（kb-budget.js） */
+        if (x.card && typeof x.card === "object") o.card = normCard(x.card);
         return o;
       });
   const o = { cats: f(m && m.cats), mets: f(m && m.mets) };
   if (!o.cats.length) o.cats = CATS.map(mkE);
   if (!o.mets.length) o.mets = METHODS.map(mkE);
+  return o;
+}
+/* カードの設定 {close: 締め日(31=末日), pay: 支払日, off: 締めから何か月あとに払うか, cap: 締め1回分の上限} */
+function normCard(c) {
+  const day = (v, d) => Math.min(31, Math.max(1, Math.round(Number(v)) || d));
+  const o = { close: day(c.close, 31), pay: day(c.pay, 27), off: Number(c.off) === 2 ? 2 : 1 };
+  if (Number(c.cap) > 0) o.cap = Math.round(Number(c.cap));
   return o;
 }
 function applyMaster() {

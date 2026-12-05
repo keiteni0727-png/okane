@@ -47,7 +47,7 @@ function markTabs(t) {
     .forEach(b => (KBV.includes(t) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
 }
 /* 上の帯：今いる画面の名前（エンタメ管理と同じく、アイコンと名前を出す） */
-const TAB_NAME = { dash: "ホーム", list: "家計簿", home: "支払い", graph: "家計簿のグラフ", food: "食費", balance: "返済", plan: "計画", rules: "設定" };
+const TAB_NAME = { dash: "ホーム", list: "家計簿", home: "支払い", graph: "家計簿のグラフ", food: "食費", budget: "予算", balance: "返済", plan: "計画", rules: "設定" };
 /* 家計簿の一番上の支出カード：総額の行だけ出して、内訳・件数などはたたむ（最初はたたむ。この端末に保存） */
 const KSUMF = "okane.sumfold";
 const sumFolded = () => lsRaw(KSUMF) !== "0";
@@ -136,6 +136,7 @@ function render(fromAll) {
   renderSettings();
   renderGraph();
   renderFood();
+  renderBudget();
   updateSel();
   fillMemos();
   if (!fromAll && PAYT.includes(view.tab) && FIN.pay.render) FIN.pay.render(); // 現金の支出が変わる（ホームの今月の支出も）
@@ -278,6 +279,7 @@ function dashSpendHTML() {
   return `<div class="ds-top"><div><span class="lb">${FIN.periodLabel(m)}の支出</span><b class="num">${yen(sum)}</b></div>
     <div class="ds-cmp ${d > 0 ? "up" : "down"}"><span class="lb">前の月度の同じ日まで</span><b class="num">${d > 0 ? "＋" : d < 0 ? "−" : "±"}${yen(Math.abs(d))}</b><span class="s">${pps ? yen(pSame) : ""}</span></div></div>
     <div class="ds-cats">${top.map(([c, v]) => `<div class="ds-c"><span class="ds-n">${emo(c)} ${esc(c)}</span><span class="ds-b"><i style="width:${(v / mx) * 100}%;background:${bcol(c)}"></i></span><b class="num">${yen(v)}</b></div>`).join("")}</div>
+    ${dashBudgetHTML()}
     <div class="ds-foot"><span>1日平均 <b class="num">${yen(Math.round(sum / days))}</b></span><span>${mi.length}件</span><span>前の月度 合計 <b class="num">${yen(psum)}</b></span></div>`;
 }
 
@@ -345,14 +347,29 @@ function renderList(mi) {
     html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${d === td ? " today" : ""}"><button type="button" class="dtog" data-dfold="${d}"${l.length ? ` aria-expanded="${!fold}"` : ""}>${l.length ? FOLD_IC : '<i class="fic-sp"></i>'}<span class="dd">${d.slice(5).replace("-", "/")} <small>（${"日月火水木金土"[w]}）</small>${d === td ? '<em class="tdy">今日</em>' : ""}</span>${l.length ? `<span class="dn">${l.length}件</span>` : ""}</button><span class="dsum">${l.length ? yen(sumOf(l)) : "0件"}</span><button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
     if (adding === d) html += entryHTML();
     if (fold) return;
+    /* 同じレシートを分けた明細（rid が同じ）は、1枚のレシートとしてまとめる */
+    const groups = [],
+      byRid = {};
     l.forEach(i => {
-      html +=
-        entry.open && entry.mode === "edit" && i.id === entry.id
-          ? entryHTML()
-          : `<div class="it it3${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(i.memo && i.memo !== i.category ? i.memo : i.category)}</b><span class="i-s">${i.memo && i.memo !== i.category ? `<span class="i-c" style="${hs(i.category)}">${esc(i.category)}</span>` : ""}${USES.includes(i.use) ? `<span class="i-u">${USE_EMO[i.use]} ${i.use}</span>` : ""}<span class="i-m">${emo(i.method)} ${esc(i.method)}</span></span></div><span class="amt">${yen(i.amount)}</span></div>`;
+      if (!i.rid) return groups.push([i]);
+      if (!byRid[i.rid]) groups.push((byRid[i.rid] = []));
+      byRid[i.rid].push(i);
+    });
+    groups.forEach(g => {
+      if (g.length < 2) return (html += itemHTML(g[0]));
+      const f = g[0],
+        mets = [...new Set(g.map(i => i.method))];
+      html += `<div class="rc"><div class="rc-h"><span class="rc-ic" aria-hidden="true">🧾</span><span class="rc-t"><b>${esc(f.memo || "レシート")}</b><small>${mets.map(m => `${emo(m)} ${esc(m)}`).join("・")}・${g.length}つに分けて記録</small></span><span class="amt">${yen(sumOf(g))}</span></div>${g.map(i => itemHTML(i, f.memo || "")).join("")}</div>`;
     });
   });
   $("list").innerHTML = html || `<div class="mu empty">${fon ? "条件に合う明細はありません" : "この月度はまだ始まっていません"}</div>`;
+}
+/* 明細の1行。rc（文字列）はレシートの中の行のときのレシートのメモ：分類を大きく出し、支払い方法は出さない */
+function itemHTML(i, rc) {
+  if (entry.open && entry.mode === "edit" && i.id === entry.id) return entryHTML();
+  const inRc = rc != null,
+    memo = i.memo && i.memo !== i.category && (!inRc || i.memo !== rc);
+  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.category)}</b><span class="i-s">${memo ? `<span class="i-c" style="${hs(i.category)}">${esc(i.category)}</span>` : ""}${USES.includes(i.use) ? `<span class="i-u">${USE_EMO[i.use]} ${i.use}</span>` : ""}${inRc ? "" : `<span class="i-m">${emo(i.method)} ${esc(i.method)}</span>`}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
 }
 function fillMemos() {
   $("memos").innerHTML = recentMemos("", MEMO_LIST)

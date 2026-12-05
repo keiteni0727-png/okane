@@ -740,6 +740,8 @@ Object.assign(FIN.kb, {
   spendNums: () => spendNums(),
   /* その月度に現金で払った額（支払いの「残るお金」から引く） */
   cashIn: p => sumOf(items.filter(i => i.method === FIN.CASH && inPeriod(i.date, p))),
+  /* カードの、その支払日に払う当月利用分（家計簿で締め日を決めたカード） */
+  cardBill: (name, date) => cardBill(name, date),
 });
 
 /* ===================== 起動 ===================== */

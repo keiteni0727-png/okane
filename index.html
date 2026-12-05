@@ -26,7 +26,7 @@
     <button type="button" class="sb-it" data-tab="home" title="支払い"><i aria-hidden="true" class="mic home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></i><span class="lbl">支払い</span></button>
     <button type="button" class="sb-it" data-tab="balance" title="返済"><i aria-hidden="true" class="mic repay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M5 15l4-4 3 3 6-7"/><path d="M14 7h4v4"/></svg></i><span class="lbl">返済</span></button>
     <button type="button" class="sb-it" data-tab="kb" title="家計簿"><i aria-hidden="true" class="mic list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></i><span class="lbl">家計簿</span></button>
-    <div class="sb-sub lbl"><button type="button" class="sb-it" data-tab="list">明細</button><button type="button" class="sb-it" data-tab="graph">グラフ</button><button type="button" class="sb-it" data-tab="food">食費</button></div>
+    <div class="sb-sub lbl"><button type="button" class="sb-it" data-tab="list">明細</button><button type="button" class="sb-it" data-tab="budget">予算</button><button type="button" class="sb-it" data-tab="food">食費</button><button type="button" class="sb-it" data-tab="graph">グラフ</button></div>
   </nav>
   <div class="sb-foot"><button type="button" class="sb-it" id="sbgear" title="設定"><i aria-hidden="true" class="mic gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></i><span class="lbl">設定</span></button><div class="sb-st"><span id="sbSave" class="savest wait">接続中…</span></div></div>
 </aside>
@@ -45,7 +45,7 @@
   <div class="mnav"><button class="u-btn icon sm txt ib" id="mprev" aria-label="前の月度">‹</button><select id="month" aria-label="表示する月度"></select><button class="u-btn icon sm txt ib" id="mnext" aria-label="次の月度">›</button></div>
 </div>
 
-<div class="wrap anseg-w kbseg-w"><nav class="anseg kbseg" aria-label="家計簿の画面"><button data-tab="list">明細</button><button data-tab="graph">グラフ</button><button data-tab="food">食費</button></nav><div class="kbmon" id="kbMon"></div></div>
+<div class="wrap anseg-w kbseg-w"><nav class="anseg kbseg" aria-label="家計簿の画面"><button data-tab="list">明細</button><button data-tab="budget">予算</button><button data-tab="food">食費</button><button data-tab="graph">グラフ</button></nav><div class="kbmon" id="kbMon"></div></div>
 <div class="wrap layout">
   <section class="view" id="v-list">
     <div class="kbside">
@@ -71,6 +71,17 @@
       <div class="gctl"><select id="gby" aria-label="集計の単位"><option value="category">分類別</option><option value="method">支払い方法別</option></select><select id="gper" aria-label="期間"><option value="cur">当月</option><option value="3" selected>直近3か月</option><option value="6">直近6か月</option><option value="12">直近12か月</option><option value="all">全期間</option></select><select id="gsel" aria-label="項目"></select></div>
       <div class="gbody"><div id="gavg"></div><div><div id="gtrend"></div><div id="gdet"></div><div id="gpace"></div><div id="gwd"></div></div></div>
     </section>
+
+  <!-- 予算：分類ごとの予算・クレカの使いすぎ防止（kb-budget.js） -->
+  <section class="view" id="v-budget">
+    <div class="fd-col">
+      <div class="card" id="bgSum"></div>
+      <div class="card" id="bgCards"></div>
+    </div>
+    <div class="fd-col">
+      <div class="card" id="bgCats"></div>
+    </div>
+  </section>
 
   <!-- 食費：朝・昼・夜・おやつ別に見て、減らせる額を探す（kb-food.js） -->
   <section class="view" id="v-food">
@@ -256,6 +267,7 @@
 <script src="pay-import.js"></script>
 <script src="plan.js"></script>
 <script src="kb-food.js"></script>
+<script src="kb-budget.js"></script>
 <script src="kb.js"></script>
 <script src="kb-view.js"></script>
 <script src="kb-events.js"></script>
