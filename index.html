@@ -199,6 +199,8 @@
   <div id="st-pay" hidden>
     <div data-pg="inc"><div class="setgrp setform"><div class="rv pset"><label>標準の手取り（毎月）<input type="number" id="mIncome" inputmode="numeric"></label><label>給料日<input type="number" id="mPayday" min="1" max="28" inputmode="numeric"></label></div>
       <button class="u-btn pri" id="mSaveCfg">保存</button></div></div>
+    <div data-pg="pacc"><div id="mAccs"></div>
+      <div class="setadd"><button type="button" class="u-btn" id="mAccAdd">＋ 支払い先を追加</button></div></div>
     <div data-pg="paym"><div class="setgrp"><div class="pml" id="mMethods"></div></div>
       <form id="mMethodForm" class="pmadd setadd"><input type="text" id="mMethodIn" placeholder="追加する方法（例：楽天銀行）" aria-label="新しい支払い方法"><button type="submit" class="u-btn">＋ 追加</button></form></div>
     <div data-pg="gen"><div class="setsec">返済中の支払い先</div><div class="setgrp setform"><button class="u-btn pri" id="mRegen">今後の支払予定を作り直す</button></div>

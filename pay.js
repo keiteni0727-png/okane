@@ -1736,7 +1736,43 @@
   }
 
   /* ---------- 設定 ---------- */
+  /* 設定の「支払い先」：区分ごとの一覧。押すとその支払い先の設定、⠿で並び替え */
+  function accInfo(a) {
+    if (a.active === false) return "終了";
+    const day = d => (d >= 31 ? "末日" : d + "日");
+    const pay = a.payDay ? `毎月${day(a.payDay)}払い` : "";
+    if (a.close > 0) return `${day(a.close)}締め・${a.payOff === 2 ? "翌々月" : "翌月"}${day(a.payDay || DEFAULT_ACC_DAY)}払い`;
+    return [pay, a.payment ? yen(a.payment) : ""].filter(Boolean).join("・");
+  }
+  function renderAccSet() {
+    const box = $("mAccs");
+    if (!box) return;
+    const L = accList();
+    box.innerHTML = Object.keys(CAT)
+      .map(c => {
+        const g = L.filter(a => (a.category || "other") === c);
+        if (!g.length) return "";
+        return `<div class="setsec">${CAT[c].l}</div><div class="setgrp pacl">${g
+          .map(a => `<div class="setrow static pacr${a.active === false ? " off" : ""}" data-sortrow data-ai="${esc(a.id)}">${GRIP("pacc")}<button type="button" class="pacb" data-editacc="${esc(a.id)}"><span class="setl">${esc(a.name)}</span><span class="setv">${esc(accInfo(a))}</span></button></div>`)
+          .join("")}</div>`;
+      })
+      .join("") || `<div class="setgrp"><div class="setrow static"><span class="setl mu">支払い先はありません</span></div></div>`;
+  }
+  /* 並び替え：画面の上からの順をそのまま order にする（変わった支払い先だけ保存） */
+  SORT_DONE.pacc = () => {
+    [...document.querySelectorAll("#mAccs [data-ai]")].forEach((r, k) => {
+      const id = r.dataset.ai,
+        a = S.accounts[id];
+      if (a && a.order !== k) {
+        S.accounts[id] = { ...a, order: k };
+        saveAcc(id);
+      }
+    });
+    render();
+    renderAccSet();
+  };
   function renderMaster() {
+    renderAccSet();
     const ms = S.cfg.methods;
     $("mMethods").innerHTML = ms
       .map(
@@ -2813,7 +2849,7 @@
       String(a.payOff || 1),
     )}</select></div>
     <div class="field"><label for="a-cap">締め1回の上限</label><input type="number" id="a-cap" inputmode="numeric" data-nocalc="1" placeholder="なし" value="${a.cap ?? ""}"></div>
-    <div class="note full">${(lk => (lk.length ? `家計簿の「${lk.map(esc).join("」「")}」で使った額を、締めごとに当月利用分へ自動で入れます（仮の予定だけ）` : "締め日を決めて、家計簿の設定（支払い方法の中分類）でこの支払い先につなぐと、使った額が当月利用分に自動で入ります"))(id && FIN.kb.linksOf ? FIN.kb.linksOf(id) : [])}</div>
+    ${(lk => (lk.length ? `<div class="note full">つないだ支払い方法：${lk.map(esc).join("・")}</div>` : ""))(FIN.kb.linksOf ? FIN.kb.linksOf(id) : [])}
     <div class="sec full">返済の条件</div>
     <div class="field"><label for="a-type">返済のしかた</label><select id="a-type">${opt(
       [
@@ -3249,7 +3285,7 @@
     } else if (d.edetail) editItem(d.edetail);
     /* 残高と計画・支払い先の画面 */ else if (d.editacc) editAccount(d.editacc);
     else if (d.acc) openSchedule(d.acc);
-    else if (t.id === "mAdd") editAccount(null);
+    else if (t.id === "mAdd" || t.id === "mAccAdd") editAccount(null);
     else if (d.adtab) {
       S.ad.tab = d.adtab;
       renderAcc();
@@ -3403,6 +3439,7 @@
         .filter(a => a.active !== false && a.close > 0)
         .map(a => ({ id: a.id, name: a.name, close: a.close, off: a.payOff === 2 ? 2 : 1, pay: a.payDay || DEFAULT_ACC_DAY, cap: a.cap || 0 })),
     editAcc: id => editAccount(id),
+    accCount: () => accList().filter(a => a.active !== false).length,
     show,
     renderSettings: renderMaster,
     enter,
@@ -3456,7 +3493,7 @@
   const waiting = () => !S.loaded.m && !S.cached;
   const WAIT = `<div class="pwait" role="status"><span class="pw-dot" aria-hidden="true"></span>読み込み中…</div>`;
   /* つながるまで押せない操作（支払う・確定・追加・編集など） */
-  const ACT_SEL = "[data-pay],[data-fix],[data-unfix],[data-edit],[data-add],#mAdd,[data-editacc],[data-acc],[data-inc],[data-edetail],[data-adplan]";
+  const ACT_SEL = "[data-pay],[data-fix],[data-unfix],[data-edit],[data-add],#mAdd,#mAccAdd,[data-editacc],[data-acc],[data-inc],[data-edetail],[data-adplan]";
   FIN.payCacheClear = () => {
     try {
       localStorage.removeItem(KCACHE);

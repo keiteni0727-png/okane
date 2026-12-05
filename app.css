@@ -797,7 +797,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .whatif{padding:14px 16px;border-top:1px solid var(--u-soft);display:flex;flex-direction:column;gap:6px;background:var(--u-bg)}
 
 /* ===== シート（支払う・編集・口座・設定のポップアップ） ===== */
-.pay .scrim{position:fixed;inset:0;background:var(--u-scrim);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.pay .scrim{position:fixed;inset:0;background:var(--u-scrim);z-index:55;display:flex;align-items:flex-end;justify-content:center}
 .pay .sheet{background:var(--u-surface);width:100%;max-width:560px;max-height:92%;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:var(--r-l);box-shadow:var(--u-shadow);padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px}
 .pay .sheet.wide{max-width:860px}
 .pay #sheetHost .sheet{outline:none}
@@ -1566,6 +1566,11 @@ html.setopen{overflow:hidden}
 .kb .setrow{width:100%;display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px 0 14px;border:0;border-top:1px solid var(--u-soft);border-radius:0;background:none;color:var(--u-ink);font:inherit;font-size:var(--fs-base);text-align:left;cursor:pointer;box-shadow:none}
 .kb .setgrp>.setrow:first-child{border-top:0}
 .kb .setrow.static{cursor:default}
+/* 設定の支払い先：⠿ と、押すと設定が開く行 */
+.kb .pacr{gap:6px;padding-left:6px}
+.kb .pacr.dragging{background:var(--u-chip)}
+.kb .pacb{flex:1;min-width:0;display:flex;align-items:center;gap:12px;align-self:stretch;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.kb .pacr.off .setl{color:var(--u-sub);font-weight:500}
 .kb .seti{width:19px;height:19px;flex:none;color:var(--u-sub)}
 .kb .setl{flex:none;font-weight:700}
 .kb .setv{margin-left:auto;color:var(--u-sub);font-size:var(--fs-m);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--u-num)}
