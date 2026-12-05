@@ -57,9 +57,7 @@ function openRules(page) {
   closePanels();
   setting.tab = page || "home";
   setting.edit = { master: false, paym: false };
-  /* 後ろの画面のスクロールを止めても、スクロールバーの幅のぶん画面が横に動かないようにする */
   const de = document.documentElement;
-  de.style.scrollbarGutter = innerWidth > de.clientWidth ? "stable" : "";
   $("rulepanel").hidden = false;
   $("rbk").hidden = false;
   de.classList.add("setopen");
@@ -70,7 +68,6 @@ function closePanels() {
   $("rulepanel").hidden = true;
   $("rbk").hidden = true;
   document.documentElement.classList.remove("setopen");
-  document.documentElement.style.scrollbarGutter = "";
   gearPressed("false");
 }
 
