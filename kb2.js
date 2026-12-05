@@ -574,7 +574,7 @@ function subHTML() {
   const conf = dl
     ? `<div class="mcf">「${esc(dl.old)}」を削除します。明細 ${subCnt(c, dl.old)}件を移す先<label class="mcto"><select id="kxsto">${[...L.filter(x => x !== dl.old), ""].map(x => `<option value="${esc(x)}"${x === dl.to ? " selected" : ""}>${x ? esc(x) : "中分類なし"}</option>`).join("")}</select></label><div class="row"><button type="button" class="u-btn pri danger" data-kxsok="1">移して削除する</button><button type="button" class="u-btn txt" data-kxsno="1">やめる</button></div></div>`
     : "";
-  return `<div class="setgrp"><div class="kxs-l">${rows}</div>${rows ? "" : `<div class="setrow static"><span class="setl mu">中分類はありません（入力では大分類だけを選びます）</span></div>`}${none || met ? `<div class="setrow static kxs-r"><span class="setl mu">中分類なし</span>${lk("")}<span class="kxs-c mu">${none}件</span></div>` : ""}</div>
+  return `<div class="setgrp"><div class="kxs-l">${rows}</div>${rows ? "" : `<div class="setrow static"><span class="setl mu">中分類はありません（入力では大分類だけを選びます）</span></div>`}${none ? `<div class="setrow static kxs-r"><span class="setl mu">中分類なし</span><span class="kxs-c mu">${none}件</span></div>` : ""}</div>
   ${conf}
   <div class="madd setadd"><input type="text" id="kxsadd" placeholder="新しい中分類の名前" aria-label="新しい中分類の名前" autocomplete="off"><button type="button" class="u-btn" data-kxsaddb="1">＋ 追加</button></div>`;
 }
