@@ -5,6 +5,11 @@ function setTab(t, fromPop) {
   if (t === "kb") t = KBV.includes(lsRaw(KKB)) ? lsRaw(KKB) : "list"; // 家計簿は前回の画面を開く
   if (t === "pay") t = "home"; // 旧「支払い管理」からの移行
   if (t === "dash") t = "top"; // 旧ホーム → 新しいホーム（life-view.js）
+  /* 下のタブを3つ（家計簿・支払い・食事と買い物）にしたので、前の画面は今の画面へ */
+  if (t === "rec" || t === "money" || t === "food") t = "top";
+  if (t === "stock") t = "shop";
+  if (t === "list") t = "klist";
+  if (t === "graph") t = "ksum";
   if (t === "an") t = AN.includes(lsRaw(KAN)) ? lsRaw(KAN) : "graph"; // 旧「分析」からの移行
   if (t === "rules") {
     openRules();
@@ -37,10 +42,10 @@ function setTab(t, fromPop) {
   FIN.lifeTab && FIN.lifeTab(t); // 新しい画面（life-view.js）
 }
 /* 下のタブで開く画面と、そこから開く詳しいページの戻り先 */
-const LIFE_T = ["top", "rec", "stock", "shop", "money", "repay"];
+const LIFE_T = ["top", "shop", "repay"];
 /* 家計簿の設定・集計（kb2.js）。お金・設定から開く */
-const KB2_T = ["kset", "kcat", "kmet", "kfix", "kexp", "ksum"];
-const parentTab = t => (KBV.includes(t) || t === "kset" || t === "ksum" ? "money" : KB2_T.includes(t) ? "kset" : PAYV.includes(t) ? "repay" : "top");
+const KB2_T = ["top", "klist", "kset", "kcat", "kmet", "kfix", "kexp", "ksum"];
+const parentTab = t => (t === "kset" || t === "ksum" || t === "klist" ? "top" : KB2_T.includes(t) ? "kset" : PAYV.includes(t) || t === "budget" ? "repay" : "top");
 /* 下のメニュー・左メニュー・分類内の切り替えで、いまの画面に印をつける（分類のボタンにも） */
 function markTabs(t) {
   markCurrent(".tabbar [data-tab], .sb [data-tab], .anseg [data-tab], .pseg [data-tab]", "tab", t);
@@ -56,7 +61,7 @@ function markTabs(t) {
     .forEach(b => (KBV.includes(t) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
 }
 /* 上の帯：今いる画面の名前（エンタメ管理と同じく、アイコンと名前を出す） */
-const TAB_NAME = { top: "ホーム", rec: "記録", stock: "ストック", shop: "買い物リスト", money: "お金", repay: "返済", dash: "ホーム", list: "明細", home: "支払い", graph: "家計簿のグラフ", food: "食費", budget: "予算", balance: "借入と完済", plan: "計画", rules: "設定", kset: "家計簿の設定", kcat: "分類", kmet: "支払い方法と種類", kfix: "毎月決まって出るお金", kexp: "書き出し", ksum: "集計" };
+const TAB_NAME = { top: "家計簿", klist: "明細", shop: "食事と買い物", repay: "支払い", dash: "ホーム", list: "明細", home: "支払い", graph: "家計簿のグラフ", food: "食費", budget: "予算", balance: "借入と完済", plan: "計画", rules: "設定", kset: "家計簿の設定", kcat: "分類", kmet: "支払い方法と種類", kfix: "毎月決まって出るお金", kexp: "書き出し", ksum: "集計" };
 /* 家計簿の一番上の支出カード：総額の行だけ出して、内訳・件数などはたたむ（最初はたたむ。この端末に保存） */
 const KSUMF = "okane.sumfold";
 const sumFolded = () => lsRaw(KSUMF) !== "0";

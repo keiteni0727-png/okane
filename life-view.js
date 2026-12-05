@@ -12,7 +12,8 @@ const lv = {
   qi: 0,
   armed: null, // 2回押すと消すボタン
 };
-const LG = t => (t === "stock" || t === "shop" ? "stock" : t === "money" || KBV.includes(t) || KB2_T.includes(t) ? "money" : t === "repay" || PAYV.includes(t) ? "repay" : t === "rec" ? "rec" : "top");
+/* 下のタブ（家計簿・支払い・食事と買い物）のどれに入る画面か */
+const LG = t => (t === "stock" || t === "shop" ? "shop" : t === "repay" || PAYV.includes(t) || t === "budget" ? "repay" : "top");
 const lwd = d => "日月火水木金土"[FIN.pd(d).getDay()];
 const ldd = (a, b) => Math.round((FIN.pd(b) - FIN.pd(a)) / 864e5);
 const nf = v => (Math.round(v * 100) / 100).toLocaleString("ja-JP");
@@ -21,7 +22,7 @@ const lday = () => lv.day || today();
 const whenTxt = n => (n < 0 ? `${-n}日過ぎ` : n === 0 ? "今日" : n === 1 ? "明日" : `あと${n}日`);
 const GEAR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
 const CHECK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>`;
-const head = (title, sub, right = "") => `<header class="lh"><div class="lh-t"><h1>${title}</h1>${sub ? `<span class="lh-s">${sub}</span>` : ""}</div>${right}<button type="button" class="lh-gear" data-tab="kset" aria-label="家計簿の設定">${GEAR}</button></header>`;
+const head = (title, sub, right = "") => `<header class="lh"><div class="lh-t"><h1>${title}</h1>${sub ? `<span class="lh-s">${sub}</span>` : ""}</div>${right}<button type="button" class="lh-gear" data-tab="rules" aria-label="設定">${GEAR}</button></header>`;
 const sec = (title, right, body, cls = "") => `<section class="lc ${cls}">${title ? `<div class="lc-h"><h2>${title}</h2>${right ? `<span class="lc-r">${right}</span>` : ""}</div>` : ""}${body}</section>`;
 const more = (tab, label) => `<button type="button" class="lmore" data-tab="${tab}">${label} ›</button>`;
 
@@ -36,12 +37,12 @@ FIN.lifeTab = t => {
 FIN.lifeRender = () => {
   const t = view.tab;
   try {
-    if (t === "top") renderTop();
+    if (t === "top") typeof kb2Render === "function" && kb2Render("top"); // 家計簿のトップ（kb2.js。読み込まれてから描く）
     else if (t === "rec") renderRec();
-    else if (t === "stock" || t === "shop") renderStock();
+    else if (t === "shop") renderStock();
     else if (t === "money") renderMoney();
     else if (t === "repay") renderRepay();
-    else if (KB2_T.includes(t)) kb2Render(t); // 家計簿の設定・集計（kb2.js）
+    else if (KB2_T.includes(t) && typeof kb2Render === "function") kb2Render(t); // 家計簿の明細・集計・設定（kb2.js）
   } catch (e) {
     console.error(e);
   }
@@ -257,11 +258,9 @@ function recUseHTML(d) {
 }
 
 /* ===================== ストック・買い物リスト ===================== */
+/* 食事と買い物：家計簿のあとで作り直す。今は買い物リストだけ（ストック・食事の記録は画面から外している） */
 function renderStock() {
-  const isList = view.tab === "shop";
-  const un = shop.filter(x => !x.done).length;
-  const seg = `<div class="lseg"><button type="button" data-tab="stock" aria-current="${!isList ? "page" : "false"}">家にある物</button><button type="button" data-tab="shop" aria-current="${isList ? "page" : "false"}">買い物リスト${un ? ` <b>${un}</b>` : ""}</button></div>`;
-  $("v-stock").innerHTML = head("ストック", "") + seg + (isList ? listHTML() : haveHTML());
+  $("v-stock").innerHTML = head("食事と買い物", "") + `<p class="lp lsoon">食事と買い物の画面は、家計簿のあとで作り直します。今は買い物リストだけ使えます。</p>` + listHTML();
 }
 function haveHTML() {
   const foods = inStock()
@@ -306,7 +305,7 @@ function listHTML() {
   <div class="lgrid"><div class="lcol">${sec("買う物", est ? `予算の目安 <b class="num">約${yen(est)}</b>` : "", un.map(row).join("") || `<p class="lp mu">買う物はありません</p>`)}
   ${done.length ? sec("買った物", `<button type="button" class="llink" data-lshopclear>チェックした物を消す</button>`, done.map(row).join("")) : ""}</div>
   <div class="lcol">${often.length ? sec("よく買う物", "押すとリストに入る", `<div class="lpick">${often.map(n => `<button type="button" data-loften="${esc(n)}">${esc(n)}</button>`).join("")}</div>`) : ""}
-  ${sec("買ったら", "", `<p class="lp">レシートを貼り付けると、リストの品物に自動でチェックが付いて、ストックに入ります。チェックだけ先に付けてもかまいません。残りが少なくなった物は自動でリストに入ります。</p>`)}</div></div>`;
+  </div></div>`;
 }
 /* 入力候補：前に買った物・明細のメモ */
 function nameOpts() {
@@ -394,10 +393,10 @@ function renderRepay() {
   if (!el) return;
   const P = FIN.pay.life ? FIN.pay.life() : null;
   if (!P) {
-    el.innerHTML = head("返済", "") + `<section class="lc"><p class="lp mu">読み込み中…</p></section>`;
+    el.innerHTML = head("支払い", "") + `<section class="lc"><p class="lp mu">読み込み中…</p></section>`;
     return;
   }
-  el.innerHTML = head("返済", "") + `<div class="lgrid"><div class="lcol">${repayGoalHTML(P)}${repayFlowHTML(P)}</div><div class="lcol">${repayListHTML(P)}${repayLinksHTML()}</div></div>`;
+  el.innerHTML = head("支払い", "") + `<div class="lgrid"><div class="lcol">${repayGoalHTML(P)}${repayFlowHTML(P)}</div><div class="lcol">${repayListHTML(P)}${repayLinksHTML()}</div></div>`;
 }
 function repayGoalHTML(P) {
   const g = P.g,
@@ -463,7 +462,7 @@ function repayListHTML(P) {
 }
 function repayLinksHTML() {
   const L = (tab, t, s) => `<button type="button" class="llk" data-tab="${tab}"><b>${t}</b><small>${s}</small></button>`;
-  return sec("詳しく見る", "", `<div class="llks">${L("home", "支払い", "月ごとの一覧・追加・確定")}${L("balance", "借入と完済", "残高・借入先・見通し")}${L("plan", "計画", "繰上げ・補填を試す")}</div>`);
+  return sec("詳しく見る", "", `<div class="llks">${L("home", "支払い", "月ごとの一覧・追加・確定")}${L("balance", "借入と完済", "残高・借入先・見通し")}${L("plan", "計画", "繰上げ・補填を試す")}${L("budget", "カードの締め日と上限", "カードごとの締め日・支払日・上限")}</div>`);
 }
 
 /* ===================== 下からの画面（シート） ===================== */

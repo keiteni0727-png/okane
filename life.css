@@ -11,14 +11,15 @@
 /* ---------- どの画面を出すか ---------- */
 .life{display:block}
 .lpage{display:none}
+.pay.life-pay section.lpage{display:none}body[data-tab="repay"] .pay.life-pay #v-repay{display:block}
 body[data-tab="top"] #v-top,body[data-tab="rec"] #v-rec,body[data-tab="stock"] #v-stock,body[data-tab="shop"] #v-stock,body[data-tab="money"] #v-money,body[data-tab="repay"] #v-repay{display:block}
-body[data-tab="kset"] #v-kset,body[data-tab="kcat"] #v-kcat,body[data-tab="kmet"] #v-kmet,body[data-tab="kfix"] #v-kfix,body[data-tab="kexp"] #v-kexp,body[data-tab="ksum"] #v-ksum{display:block}
+body[data-tab="kset"] #v-kset,body[data-tab="kcat"] #v-kcat,body[data-tab="kmet"] #v-kmet,body[data-tab="kfix"] #v-kfix,body[data-tab="kexp"] #v-kexp,body[data-tab="ksum"] #v-ksum,body[data-tab="klist"] #v-klist{display:block}
 /* 新しい画面のときは、前の画面の上の帯・月度・切り替え・中身を出さない */
 body.lon .kb .appbar,body.lon .kb .mbar,body.lon .kb .kbseg-w,body.lon .kb .layout,body.lon #payWrap,body.lon .pay .psegw,body.lon .kb .totop{display:none!important}
 body.lon{background:var(--l-bg)}
 
 /* ---------- 下のタブ（スマホ）。PCは左のメニュー ---------- */
-.lnav{position:fixed;z-index:35;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:calc(var(--l-nav) + env(safe-area-inset-bottom,0px));padding:4px max(4px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(4px,env(safe-area-inset-left,0px));box-sizing:border-box;background:var(--l-sf);border-top:1px solid var(--l-ln2);font-family:var(--l-f)}
+.lnav{position:fixed;z-index:35;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:calc(var(--l-nav) + env(safe-area-inset-bottom,0px));padding:4px max(4px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(4px,env(safe-area-inset-left,0px));box-sizing:border-box;background:var(--l-sf);border-top:1px solid var(--l-ln2);font-family:var(--l-f)}
 .lnav button{border:0;background:none;color:var(--l-sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:500 12px/1.2 var(--l-f);padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .lnav svg{width:24px;height:24px}
 .lnav button[aria-current="page"]{color:var(--l-ac);font-weight:700}
@@ -27,7 +28,7 @@ html.lsopen .lnav,html.setopen .lnav,html.ieopen .lnav,html.calcopen .lnav,html.
 @media (max-width:899px){body{--tbh:var(--l-nav)}}
 /* PC：下の真ん中に浮かべる */
 @media (min-width:900px){
-  .lnav{left:50%;right:auto;bottom:16px;width:520px;transform:translateX(-50%);height:64px;padding:4px;border:1px solid var(--l-ln2);border-radius:20px;box-shadow:0 8px 28px rgba(16,24,40,.16)}
+  .lnav{left:50%;right:auto;bottom:16px;width:420px;transform:translateX(-50%);height:64px;padding:4px;border:1px solid var(--l-ln2);border-radius:20px;box-shadow:0 8px 28px rgba(16,24,40,.16)}
   .lnav button{border-radius:14px;font-size:13px}
   .lnav button:hover{background:var(--l-bg)}
 }
@@ -454,3 +455,58 @@ html.lsopen,html.lsopen body{overflow:hidden}
 .lsheet .kqty input{flex:1}
 .lsheet .kqty select{width:84px;flex:none}
 .kqty>span{font-size:16px;color:var(--l-sub)}
+
+/* ===================== 家計簿のトップ・入力（シンプル版） ===================== */
+.kwrap.kwide{max-width:1040px}
+.kwrap.kwide>.lh{padding-bottom:0}
+.khero{padding:16px;display:flex;flex-direction:column;gap:12px}
+.khero-t{display:flex;align-items:flex-end;gap:12px}
+.khero-t>div:first-child{flex:1;min-width:0;display:flex;flex-direction:column}
+.khero-t small{font-size:13px;color:var(--l-sub)}
+.khero-t b{font-size:32px;font-weight:900;line-height:1.15}
+.khero-r{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:2px}
+.khero-r .kd{font-size:17px}
+.khero .kplus{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;font-size:18px}
+.khero-s{font-size:13px;color:var(--l-sub);text-align:center}
+.kwts{display:flex;flex-direction:column}
+.kwt{display:flex;flex-direction:column;gap:8px;width:100%;padding:12px 0;border:0;border-top:1px solid var(--l-ln);background:none;font:15px var(--l-f);color:var(--l-ink);text-align:left;cursor:pointer}
+.kwts>.kwt:first-child{border-top:0;padding-top:4px}
+.kwt-t{display:flex;align-items:center;gap:10px}
+.kwt-n{flex:1;min-width:0;display:flex;flex-direction:column}
+.kwt-n b{font-size:17px;font-weight:700}
+.kwt-n small{font-size:12px;color:var(--l-sub)}
+.kwt-v{display:flex;flex-direction:column;align-items:flex-end}
+.kwt-v b{font-size:20px;font-weight:700}
+.kwt-v .kd{font-size:13px}
+.kwt-s{font-size:14px;color:var(--l-mid);line-height:1.5}
+.kwt-s i{font-style:normal;color:var(--l-sub)}
+.kwt-s.mu{color:var(--l-sub);font-size:13px}
+.kwt .bad,.ksumr .bad{color:var(--l-bad);font-weight:700}
+.kwarn{font-size:13px;font-weight:700;color:var(--l-wnd);background:var(--l-wn2);border-radius:10px;padding:6px 10px;align-self:flex-start}
+.krcs{display:flex;flex-direction:column}
+.krc{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:6px 0;border:0;border-top:1px solid var(--l-ln);background:none;font:16px var(--l-f);color:var(--l-ink);text-align:left;cursor:pointer}
+.krcs>.krc:first-child{border-top:0}
+.kcard.krcs .krc{padding:6px 14px}
+.krc-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.krc-t b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.krc-t small{font-size:13px;color:var(--l-sub)}
+.krc>.num{font-weight:700}
+.kday{display:flex;justify-content:space-between;margin:8px 4px -4px;font-size:14px;font-weight:700;color:var(--l-sub)}
+.kday b{color:var(--l-ink)}
+.kcats1 .ksr{padding:0 4px 0 6px;min-height:62px}
+.kcats1>.ksr:first-child{border-top:0}
+.kcr-t{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:58px;border:0;background:none;font:16px var(--l-f);color:var(--l-ink);text-align:left;cursor:pointer;padding:0 6px 0 0}
+.kchip.on{background:var(--l-ac2);color:var(--l-acd);font-weight:700}
+.kswitch{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--l-ac2);cursor:pointer}
+.kswitch input{width:24px;height:24px;margin:0;accent-color:var(--l-ac);flex:none}
+.kswitch span{display:flex;flex-direction:column;gap:2px}
+.kswitch b{font-size:16px}
+.kswitch small{font-size:13px;color:var(--l-mid)}
+.ksplit{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:var(--l-bg);border:1.5px solid var(--l-ln2)}
+.ksplit-h{display:flex;align-items:center;gap:8px}
+.ksplit-h .ldl-a{flex:1;width:auto}
+.ksplit-h .ldl-a input{font-size:20px!important;font-weight:700}
+.ksplit-add{width:100%;font-size:14px;min-height:48px}
+.lsoon{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:var(--l-ac2);color:var(--l-acd);font-size:14px;line-height:1.6}
+.lsheet .ldl-a.big input{flex:1;min-width:0}
+.ldl-a>span{white-space:nowrap}

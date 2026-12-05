@@ -255,7 +255,13 @@ function normKS(x) {
   x = x && typeof x === "object" ? x : {};
   const str = v => String(v == null ? "" : v).trim();
   const uniq = a => [...new Set((Array.isArray(a) ? a : []).map(str).filter(Boolean))];
-  const o = { v: Number(x.v) || 0, subs: {}, look: {}, kinds: Array.isArray(x.kinds) ? uniq(x.kinds) : KINDS0.slice(), mkind: {}, fixed: [] };
+  const o = { v: Number(x.v) || 0, subs: {}, look: {}, kinds: Array.isArray(x.kinds) ? uniq(x.kinds) : KINDS0.slice(), mkind: {}, fixed: [], watch: {} };
+  /* 見張る大分類：{大分類: {n: 月度の回数の目標（0は決めない）}} */
+  if (x.watch && typeof x.watch === "object")
+    Object.keys(x.watch).forEach(k => {
+      const n = Math.max(0, Math.round(Number((x.watch[k] || {}).n)) || 0);
+      if (str(k)) o.watch[str(k)] = n ? { n } : {};
+    });
   if (x.subs && typeof x.subs === "object") Object.keys(x.subs).forEach(k => (o.subs[k] = uniq(x.subs[k])));
   if (x.look && typeof x.look === "object")
     Object.keys(x.look).forEach(k => {
