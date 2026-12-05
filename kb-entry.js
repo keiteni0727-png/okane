@@ -48,9 +48,13 @@ function openEntry(date, id, rid) {
   render();
   const f = $("ie");
   if (!f) return;
-  /* 開いた欄を見える位置に動かすだけ（電卓は金額の欄を押したときに出す） */
-  const top = entryTop();
-  scrollBy(0, entryAnchor(f).getBoundingClientRect().top - top);
+  /* 欄が画面の外にはみ出したときだけ、はみ出した分だけ動かす（電卓は金額の欄を押したときに出す） */
+  const top = entryTop(),
+    r = f.getBoundingClientRect(),
+    dock = document.querySelector(".u-app .tbwrap"),
+    bot = (dock && getComputedStyle(dock).display !== "none" ? dock.getBoundingClientRect().top : innerHeight) - 8;
+  if (r.top < top) scrollBy(0, r.top - top);
+  else if (r.bottom > bot) scrollBy(0, Math.min(r.bottom - bot, r.top - top));
 }
 function closeEntry(rerender = true) {
   if (!entry.open) return;
