@@ -2315,36 +2315,54 @@ body[data-tab="list"] .kb #list .day .tdy{background:var(--u-accent)}
    金額は共通の電卓キー。分類・支払い方法は横に並べた札（44pxの押しやすさ）。保存したら閉じる
    ====================================================================== */
 .kb #list .ie{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px;padding:10px;border:1.5px solid var(--u-accent);border-radius:var(--r-l);background:var(--u-surface);box-shadow:var(--u-shadow)}
-.kb #list .ie-top{display:flex;align-items:center;gap:8px}
-.kb #list .ie-ico{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:var(--r-m);background:var(--u-chip);font-size:20px;line-height:1}
+/* 日付の行の下の入力欄：スマホは 金額／分類・支払い方法／メモ・追加 の3段、PCは1段 */
+.kb #list .ie-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"amt amt" "cs ms" "memo go";gap:8px;align-items:center}
+.kb #list .ie-amt{grid-area:amt}
+.kb #list #ieCs{grid-area:cs}
+.kb #list #ieMs{grid-area:ms}
+.kb #list .ie-memo{grid-area:memo}
+.kb #list .ie-go{grid-area:go;display:flex;align-items:center;gap:4px}
+.kb #list .ie-go .u-btn.pri{flex:1}
+.kb #list .ie-sel,.kb #list .ie-memo{width:100%;min-width:0;height:var(--h-in);box-sizing:border-box;padding:0 10px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:var(--fs-base)}
+.kb #list .ie-memo,.kb #list .ie-date input{font-size:var(--fs-l)} /* スマホで入力のときに画面が拡大されないよう16 */
+.kb #list .ie-ft{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kb #list .ie-ft .ie-del{margin-left:auto}
+.kb #list .ie-date{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
+.kb #list .ie-date input{height:36px;padding:0 8px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit}
+@media (min-width:900px){
+  .kb #list .ie-main{grid-template-columns:170px minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) auto;grid-template-areas:"amt cs ms memo go"}
+  .kb #list .ie-amt{height:var(--h-in)}
+}
+
+
 .kb #list .ie-amt{flex:1;min-width:0;display:flex;align-items:center;gap:4px;height:var(--h-l);padding:0 12px;border:1.5px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);cursor:text}
 .kb #list .ie-amt:focus-within{border-color:var(--u-accent)}
 .kb #list .ie-y{font-family:var(--u-num);font-size:var(--fs-l);font-weight:700;color:var(--u-sub)}
 .kb #list .ie-amt input{flex:1;min-width:0;width:100%;height:100%;border:0;background:none;padding:0;margin:0;font-family:var(--u-num);font-size:24px;font-weight:700;color:var(--u-ink);text-align:right;outline:none;box-shadow:none;-moz-appearance:textfield}
 .kb #list .ie-amt input::-webkit-inner-spin-button,.kb #list .ie-amt input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .kb #list .ie-amt input.calcon{border:0!important;box-shadow:none!important}
-.kb #list .ie-save{flex:none;height:var(--h-l);min-width:80px;font-size:var(--fs-base);font-weight:700}
-.kb #list .ie-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:0 10px;scroll-padding:0 10px}
-.kb #list .ie-row::-webkit-scrollbar{display:none}
+
+
+
 /* PC は分類・支払い方法を折り返して全部見せる（横にスクロールしない） */
-@media (min-width:900px){.kb #list .ie-row{flex-wrap:wrap;overflow-x:visible}}
-.kb #list .ie-c{position:relative;flex:none;display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 12px;border:1px solid var(--u-line);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:var(--fs-m);font-weight:600;white-space:nowrap;cursor:pointer}
-.kb #list .ie-c::after,.kb #list .ie-mc::after{content:"";position:absolute;inset:-4px 0}
-.kb #list .ie-c.on{background:var(--u-accent2);border-color:var(--u-accent);color:var(--u-acct);font-weight:700}
-.kb #list .ie-memo{display:flex;align-items:center;gap:8px}
-.kb #list .ie-memo input{flex:1;min-width:0;height:var(--h-m);padding:0 12px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:16px}
-.kb #list .ie-x{flex:none;width:var(--h-m);height:var(--h-m)}
-.kb #list .ie-mcs:empty{display:none}
-.kb #list .ie-mc{position:relative;flex:none;height:30px;padding:0 10px;border:0;border-radius:var(--r-full);background:var(--u-chip);color:var(--u-ink);font:inherit;font-size:var(--fs-s);font-weight:600;white-space:nowrap;max-width:14em;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.kb #list .ie-mc::after{inset:-7px 0}
-.kb #list .ie-mc.on{background:var(--u-accent2);color:var(--u-acct)}
+
+
+
+
+
+
+
+
+
+
+
 /* 家計簿の入力欄は、一覧の入力の文字の大きさ（!important）より優先する：金額は大きく、メモ・日付は16px（iPhoneで押したときに拡大されないように） */
 body[data-tab="list"] .kb #list .ie-amt input{font-size:24px!important}
-body[data-tab="list"] .kb #list .ie-memo input,body[data-tab="list"] .kb #list .ie-date input,body[data-tab="list"] .kb #list .ie-spg input{font-size:16px!important}
+
 /* 入力欄の見出し（どの日の支出か・閉じる） */
-.kb #list .ie-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px -2px -2px 2px;font-size:var(--fs-base);color:var(--u-sub)}
-.kb #list .ie-hd b{font-weight:700;color:var(--u-ink)}
-.kb #list .ie-hd .ie-x{width:32px;height:32px;padding:0;font-size:18px}
+
+
+
 /* 金額：式（1,200 + 300 =）を左に小さく、答えを右に大きく。スマホは数字にカンマを付けて見せる（欄そのものは透明にして上に重ねる） */
 .kb #list .ie-amt{position:relative}
 .kb #list .ie-ex{flex:1;min-width:0;text-align:right;font-family:var(--u-num);font-size:var(--fs-m);font-weight:600;color:var(--u-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2354,20 +2372,20 @@ body[data-tab="list"] .kb #list .ie-memo input,body[data-tab="list"] .kb #list .
 .kb #list .ie-amt-t .ie-ex:empty{flex:1}
 .kb #list .ie-amt-t input{position:absolute;inset:0;opacity:0;width:100%}
 /* 分類：全部をタイルで（横にはみ出さない） */
-.kb #list .ie-cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
-.kb #list .ie-t{min-width:0;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 2px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:10.5px;font-weight:600;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.kb #list .ie-te{font-size:20px;line-height:1}
-.kb #list .ie-tl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kb #list .ie-t.on{background:var(--u-accent2);border-color:var(--u-accent);color:var(--u-acct);font-weight:700;box-shadow:inset 0 0 0 1px var(--u-accent)}
+
+
+
+
+
 /* 支払い方法は折り返す（数が少ないので横スクロールにしない） */
-.kb #list .ie-mets{flex-wrap:wrap;overflow-x:visible}
-.kb #list .ie-mets .ie-c{touch-action:manipulation}
+
+
 /* スマホ：入力中は絞り込みの行を上に貼りつかせない（電卓の上に金額〜支払い方法を収めるため） */
 @media (max-width:899px){html.ieopen .kb #lhead{position:static}}
-.kb #list .ie-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--u-soft)}
-.kb #list .ie-date{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:var(--fs-s);font-weight:600;color:var(--u-sub)}
-.kb #list .ie-date input{height:var(--h-m);padding:0 10px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:16px}
-.kb #list .ie-del{height:var(--h-m)}
+
+
+
+
 
 /* ======================================================================
    家計簿B：明細の一覧を整理（メモが主役・日付の行は淡く・選択の丸は「選択」のときだけ）
@@ -3689,25 +3707,23 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .kb #v-food .fd-tc button,.kb #v-budget .fd-tc button{flex:none;height:34px;padding:0 11px;border:1px solid var(--u-line);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:var(--fs-s);font-weight:600;display:inline-flex;align-items:center;gap:3px;cursor:pointer}
 .kb #v-food .fd-tc button:active,.kb #v-budget .fd-tc button:active{background:var(--u-accent2);border-color:var(--u-accent)}
 /* 明細の入力欄：いつの分・分ける */
-.kb #list .ie-uses{margin-top:2px}
-.kb #list .ie-spb{border-style:dashed}
-.kb #list .ie-split{margin:6px 0 2px;padding:10px;border-radius:var(--r-m);background:var(--u-chip)}
-.kb #list .ie-sph{margin:0 0 8px;font-size:var(--fs-xs);color:var(--u-sub)}
-.kb #list .ie-spg{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5em,1fr));gap:6px}
-.kb #list .ie-spg label,.kb #list .ie-sprest{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-xs);font-weight:700;color:var(--u-sub)}
-.kb #list .ie-spg input{height:36px;border:1px solid var(--u-line);border-radius:var(--r-s);padding:0 8px;font:inherit;font-size:var(--fs-base);background:var(--u-surface);color:var(--u-ink);width:100%;box-sizing:border-box}
-.kb #list .ie-sprest b{height:36px;display:flex;align-items:center;font-size:var(--fs-base);color:var(--u-ink)}
-.kb #list .ie-sprest b.neg{color:var(--u-danger)}
+
+
+
+
+
+
+
 .kb .itm3 .i-u{font-weight:700;color:var(--u-sub)}
 .kb #v-food .gh:first-child,.kb #v-budget .gh:first-child{border-top:0;padding-top:0}
-.kb #list .ie-row.ie-uses{flex-wrap:wrap;overflow:visible}
+
 
 /* ======================================================================
    レシートを分ける（kb-entry.js）・レシートのまとまり（一覧）・予算の一言
    ====================================================================== */
-.kb #list .ie-hd b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kb #list .ie-spl{flex:none;display:inline-flex;align-items:center;gap:3px;height:32px;padding:0 10px;border:1px dashed var(--u-strong);border-radius:var(--r-full);background:none;color:var(--u-acct);font:inherit;font-size:var(--fs-s);font-weight:700;cursor:pointer;white-space:nowrap}
-.kb #list .ie-spl.on{border-style:solid;border-color:var(--u-accent);background:var(--u-accent2)}
+
+
+
 .kb #list .ie-split{display:flex;flex-direction:column;gap:6px;margin:0;padding:10px;border-radius:var(--r-m);background:var(--u-chip)}
 .kb #list .ie-sph{margin:0;font-size:var(--fs-xs);color:var(--u-sub)}
 .kb #list .ie-sl{display:flex;gap:6px;align-items:center}
@@ -3785,9 +3801,9 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .pay .ds-bg .bad,.pay .ds-bg .bad b{color:var(--u-danger)}
 .pay .ds-go{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:18px}
 /* いつの分：1行に収める（入力欄が電卓の上に収まるように） */
-.kb #list .ie-row.ie-uses{flex-wrap:nowrap;overflow-x:auto;gap:5px;scrollbar-width:none}
-.kb #list .ie-row.ie-uses::-webkit-scrollbar{display:none}
-.kb #list .ie-uses .ie-c{height:32px;padding:0 9px;gap:2px;font-size:var(--fs-s)}
+
+
+
 /* 家計簿の画面の切り替え（明細・予算・食費・グラフ）：スマホでは4つを等分 */
 
 .kb #v-budget .bg-cl{display:flex;flex-direction:column}
@@ -3821,9 +3837,9 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 
 /* ---------- 中分類（kb2.js・kb-entry.js） ---------- */
 /* 入力：大分類の下に出る中分類。折り返して全部見せる */
-.kb #list .ie-subs{flex-wrap:wrap;overflow-x:visible;gap:6px;padding-top:2px;padding-bottom:2px}
-.kb #list .ie-subs[hidden]{display:none}
-.kb #list .ie-sub{height:32px;padding:0 11px;font-size:var(--fs-s)}
+
+
+
 /* 設定の分類：大分類の行の下に中分類の一覧と「中分類 ›」 */
 .kb .mrow.view .msub{grid-column:2/-1;display:flex;align-items:center;gap:8px;width:100%;min-height:32px;margin-top:-2px;padding:4px 10px;border:1px solid var(--u-line);border-radius:var(--r-l);background:var(--u-surface);color:var(--u-sub);font:inherit;font-size:var(--fs-xs);text-align:left;cursor:pointer;box-shadow:none}
 .kb .mrow.view .msub-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3840,8 +3856,8 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 /* グラフ：中分類の内訳（アイコンなし） */
 .kb .irow.sbrow{grid-template-columns:minmax(0,1fr) auto;cursor:pointer}
 /* 入力の分類タイル：「水道・光熱費」のような長い名前は「・」で2行に折り返す */
-.kb #list .ie-t{height:56px}
-.kb #list .ie-tl{white-space:normal;word-break:keep-all;overflow-wrap:normal;text-align:center;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+
 .kb .kxf .setl{flex:1}
 .kb .kxf .setl small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kb .kxf .setv{flex:none;display:flex;flex-direction:column;align-items:flex-end}

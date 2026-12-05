@@ -42,14 +42,6 @@ function openEntry(date, id) {
   /* 開いた欄を見える位置に動かしてから、金額の欄に入る（スマホは電卓が出る） */
   const top = entryTop();
   scrollBy(0, entryAnchor(f).getBoundingClientRect().top - top);
-  /* スマホは分類・支払い方法を横に並べるので、選んでいるものが見えるように横に動かす */
-  f.querySelectorAll(".ie-row").forEach(row => {
-    const b = row.querySelector(".on");
-    if (!b || row.scrollWidth <= row.clientWidth) return;
-    const rr = row.getBoundingClientRect(),
-      br = b.getBoundingClientRect();
-    if (br.left < rr.left || br.right > rr.right) row.scrollLeft += br.left - rr.left - (rr.width - br.width) / 2;
-  });
   $("ieAmt")?.focus({ preventScroll: true });
 }
 function closeEntry(rerender = true) {
@@ -61,8 +53,8 @@ function closeEntry(rerender = true) {
 }
 
 /* 画面の上に貼りついている部分（上のバー・明細の絞り込み）の下端。入力欄はここより下に出す */
-/* どの日に入れているかは入力欄の見出しに出すので、入力欄そのものを見せる */
-const entryAnchor = f => f;
+/* 追加のときは日付の行ごと見せる（その日の欄に入れているのがわかるように） */
+const entryAnchor = f => (f.previousElementSibling && f.previousElementSibling.classList.contains("day") ? f.previousElementSibling : f);
 function entryTop() {
   const a = document.querySelector(".appbar")?.getBoundingClientRect().bottom || 56;
   /* 絞り込みの行は、上に貼りつくときだけ高さを足す（スマホは入力中は貼りつかせない） */
@@ -82,84 +74,28 @@ function catOrder() {
     .map(x => x[0]);
 }
 
-/* ---------- 描画（kb-view.js の一覧から呼ぶ） ---------- */
-/* タイルの名前：長い名前は「・」（なければ真ん中）で2行に折り返せるようにする */
-const tileName = c => {
-  const ch = [...c];
-  if (c.includes("・")) return esc(c).replace(/・/g, "・<wbr>");
-  return ch.length >= 5 ? esc(ch.slice(0, Math.ceil(ch.length / 2)).join("")) + "<wbr>" + esc(ch.slice(Math.ceil(ch.length / 2)).join("")) : esc(c);
-};
+/* ---------- 描画（kb-view.js の一覧から呼ぶ） ----------
+  日付の行のすぐ下に出す小さな入力欄：金額・分類（大分類 › 中分類）・支払い方法（大分類 › 中分類）・メモ。分類と支払い方法はプルダウン */
 function entryHTML() {
   const x = entry.d;
   const ed = entry.mode === "edit";
-  const ttl = ed ? "明細を編集" : `${md(x.date)}（${"日月火水木金土"[dow(x.date)]}）の支出`;
   const go = ed ? "保存" : "追加";
-  return `<div class="ie${ed ? " ie-ed" : ""}" id="ie" data-calcside="1" data-calckeep="1" role="group" aria-label="${ttl}">
-  <div class="ie-hd"><b>${ttl}</b><button type="button" class="ie-spl${entry.split ? " on" : ""}" data-iesplit="1" aria-pressed="${!!entry.split}"><span aria-hidden="true">✂️</span>${entry.split ? "分けない" : "レシートを分ける"}</button><button type="button" class="u-btn icon sm soft ie-x" data-iex="1" aria-label="閉じる">×</button></div>
-  <div class="ie-top">
+  return `<div class="ie${ed ? " ie-ed" : ""}" id="ie" data-calcside="1" data-calckeep="1" role="group" aria-label="${ed ? "明細を編集" : `${md(x.date)}の支出を追加`}">
+  <div class="ie-main">
     <label class="ie-amt${U.TOUCH ? " ie-amt-t" : ""}"><span class="ie-y" aria-hidden="true">¥</span><span class="ie-ex" id="ieEx" aria-hidden="true"></span><span class="ie-v num" id="ieV" aria-hidden="true">${x.amount ? Number(x.amount).toLocaleString("ja-JP") : "0"}</span><input type="number" id="ieAmt" class="num" inputmode="numeric" value="${x.amount || ""}" placeholder="0" aria-label="金額" autocomplete="off" data-calcgo="${go}"></label>
-    <button type="button" class="u-btn pri ie-save" id="ieSave" data-iesave="1">${go}</button>
+    <select id="ieCs" class="ie-sel" aria-label="分類">${csOpts(x.category, x.sub)}</select>
+    <select id="ieMs" class="ie-sel" aria-label="支払い方法">${msOpts(x.method, x.msub)}</select>
+    <input type="text" id="ieMemo" class="ie-memo" list="memos" value="${esc(x.memo || "")}" placeholder="メモ" aria-label="メモ" autocomplete="off" enterkeyhint="done">
+    <div class="ie-go"><button type="button" class="u-btn pri" id="ieSave" data-iesave="1">${go}</button><button type="button" class="u-btn icon sm txt" data-iex="1" aria-label="閉じる">✕</button></div>
   </div>
-  <div class="ie-cats" role="group" aria-label="分類">${catOrder()
-    .map(c => `<button type="button" class="ie-t${x.category === c ? " on" : ""}" data-iecat="${esc(c)}" aria-pressed="${x.category === c}"><span class="ie-te" aria-hidden="true">${emo(c)}</span><span class="ie-tl">${tileName(c)}</span></button>`)
-    .join("")}</div>
-  <div class="ie-row ie-subs" id="ieSubs" role="group" aria-label="中分類"${subsOf(x.category).length ? "" : " hidden"}>${subChipsHTML()}</div>
   <div id="ieSplit">${splitHTML()}</div>
-  <div class="ie-row ie-mets" role="group" aria-label="支払い方法">${METHODS.map(
-    m => `<button type="button" class="ie-c${x.method === m ? " on" : ""}" data-iemet="${esc(m)}" aria-pressed="${x.method === m}"><span aria-hidden="true">${emo(m)}</span>${esc(m)}</button>`,
-  ).join("")}</div>
-  <div class="ie-row ie-subs" id="ieMsubs" role="group" aria-label="支払い方法の中分類"${msubsOf(x.method).length ? "" : " hidden"}>${msubChipsHTML()}</div>
   <div class="ie-hint" id="ieHint" aria-live="polite">${budgetHintHTML()}</div>
-  <div class="ie-memo"><input type="text" id="ieMemo" value="${esc(x.memo || "")}" placeholder="メモ（お店・品物など）" aria-label="メモ" autocomplete="off" enterkeyhint="done"></div>
-  <div class="ie-row ie-mcs" id="ieMcs" role="group" aria-label="直近のメモ">${memoChipsHTML()}</div>
-  ${ed ? `<div class="ie-ft"><label class="ie-date">日付<input type="date" id="ieDate" value="${esc(x.date)}" max="${today()}"></label><button type="button" class="u-btn danger ie-del" data-iedel="1">削除</button></div>` : ""}
+  <div class="ie-ft">${ed ? `<label class="ie-date">日付<input type="date" id="ieDate" value="${esc(x.date)}" max="${today()}"></label>` : ""}<button type="button" class="u-btn sm txt" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分けない" : "レシートを分ける"}</button>${ed ? `<button type="button" class="u-btn sm danger ie-del" data-iedel="1">削除</button>` : ""}</div>
 </div>`;
-}
-/* 中分類：選んだ大分類の中分類を並べる（その大分類に中分類がなければ出さない） */
-function subChipsHTML() {
-  const x = entry.d;
-  return subsOf(x.category)
-    .map(s => `<button type="button" class="ie-c ie-sub${x.sub === s ? " on" : ""}" data-iesub="${esc(s)}" aria-pressed="${x.sub === s}">${esc(s)}</button>`)
-    .join("");
-}
-function msubChipsHTML() {
-  const x = entry.d;
-  return msubsOf(x.method)
-    .map(s => `<button type="button" class="ie-c ie-sub${x.msub === s ? " on" : ""}" data-iemsub="${esc(s)}" aria-pressed="${x.msub === s}">${esc(s)}</button>`)
-    .join("");
-}
-function memoChipsHTML() {
-  return recentMemos(entry.d.category, MEMO_CHIPS)
-    .map(m => `<button type="button" class="ie-mc${m === entry.d.memo ? " on" : ""}" data-iememo="${esc(m)}">${esc(m)}</button>`)
-    .join("");
 }
 /* 開いたままの書きかえ（全体を描き直すと入力中の欄から外れるので、変わったところだけ） */
 function paintEntry() {
-  const f = $("ie");
-  if (!f) return;
-  const x = entry.d;
-  f.querySelectorAll("[data-iecat]").forEach(b => {
-    const on = b.dataset.iecat === x.category;
-    b.classList.toggle("on", on);
-    b.setAttribute("aria-pressed", on);
-  });
-  f.querySelectorAll("[data-iemet]").forEach(b => {
-    const on = b.dataset.iemet === x.method;
-    b.classList.toggle("on", on);
-    b.setAttribute("aria-pressed", on);
-  });
-  const sb = $("ieSubs");
-  if (sb) {
-    sb.innerHTML = subChipsHTML();
-    sb.hidden = !sb.innerHTML;
-  }
-  const ms = $("ieMsubs");
-  if (ms) {
-    ms.innerHTML = msubChipsHTML();
-    ms.hidden = !ms.innerHTML;
-  }
-  if ($("ieMemo").value !== (x.memo || "")) $("ieMemo").value = x.memo || "";
-  $("ieMcs").innerHTML = memoChipsHTML();
+  if (!$("ie")) return;
   paintSplit();
   paintHint();
 }
@@ -203,9 +139,8 @@ function paintSplit() {
   paintSplitRest();
   const b = document.querySelector("#ie [data-iesplit]");
   if (b) {
-    b.classList.toggle("on", !!entry.split);
     b.setAttribute("aria-pressed", !!entry.split);
-    b.lastChild.textContent = entry.split ? "分けない" : "レシートを分ける";
+    b.textContent = entry.split ? "分けない" : "レシートを分ける";
   }
 }
 /* 分け始めの行：同じ大分類のほかの中分類（食費・食料品なら 食費・外食）。中分類がなければ別の大分類 */
@@ -284,7 +219,7 @@ function entrySave() {
 document.addEventListener("click", e => {
   const f = e.target.closest("#ie");
   if (!f) return;
-  const b = e.target.closest("[data-iesave],[data-iex],[data-iecat],[data-iesub],[data-iemet],[data-iemsub],[data-iememo],[data-iedel],[data-iesplit],[data-sladd],[data-sld]");
+  const b = e.target.closest("[data-iesave],[data-iex],[data-iedel],[data-iesplit],[data-sladd],[data-sld]");
   if (!b) return;
   const d = b.dataset;
   e.stopPropagation();
@@ -316,30 +251,6 @@ document.addEventListener("click", e => {
       closeEntry(false);
       deleteItem(id);
     }
-  } else {
-    entry.d.memo = ($("ieMemo")?.value || "").trim();
-    if (d.iecat) {
-      /* 大分類を選んだら、その最初の中分類を選んだ状態にする（同じ大分類を押し直したときはそのまま） */
-      if (entry.d.category !== d.iecat) entry.d.sub = subFirst(d.iecat);
-      entry.d.category = d.iecat;
-      entry.catTouched = true;
-    } else if (d.iesub) {
-      entry.d.sub = d.iesub;
-      entry.catTouched = true;
-    } else if (d.iemet) {
-      if (entry.d.method !== d.iemet) entry.d.msub = msubsOf(d.iemet)[0] || "";
-      entry.d.method = d.iemet;
-    } else if (d.iemsub) entry.d.msub = d.iemsub;
-    else if (d.iememo) {
-      entry.d.memo = d.iememo;
-      /* メモの候補を選んだら、そのメモで前に使った分類にそろえる（自分で分類を選んでいなければ） */
-      const prev = [...items].sort((a, c) => (a.date < c.date ? 1 : -1)).find(i => i.memo === d.iememo);
-      if (prev && !entry.catTouched) {
-        entry.d.category = prev.category;
-        entry.d.sub = prev.sub || subFirst(prev.category);
-      }
-    }
-    paintEntry();
   }
 });
 document.addEventListener("input", e => {
@@ -361,6 +272,13 @@ document.addEventListener("change", e => {
   if (t.id === "ieDate" && t.value) {
     entry.d.date = t.value;
     paintHint();
+  } else if (t.id === "ieCs" && entry.open) {
+    [entry.d.category, entry.d.sub] = csSplit(t.value);
+    entry.catTouched = true;
+    paintEntry();
+  } else if (t.id === "ieMs" && entry.open) {
+    [entry.d.method, entry.d.msub] = csSplit(t.value);
+    paintHint();
   } else if (entry.split && t.dataset.slc != null) {
     const l = entry.split[+t.dataset.slc];
     [l.c, l.s] = csSplit(t.value);
@@ -374,8 +292,8 @@ function entryFit() {
   const lim = c.getBoundingClientRect().top - 8,
     top = entryTop(),
     r = entryAnchor(f).getBoundingClientRect(),
-    mets = f.querySelector(".ie-mets").getBoundingClientRect();
-  /* 支払い方法まで電卓の上に入れる。入りきらないときは欄の上端を上の帯のすぐ下に */
+    mets = f.querySelector(".ie-main").getBoundingClientRect();
+  /* 金額・分類・支払い方法・メモまで電卓の上に入れる。入りきらないときは欄の上端を上の帯のすぐ下に */
   const d = mets.bottom > lim ? Math.min(mets.bottom - lim, r.top - top) : r.top < top ? r.top - top : 0;
   if (d) scrollBy(0, d);
 }
