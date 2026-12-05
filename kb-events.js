@@ -424,10 +424,10 @@ function clickHeader(t, d) {
   if (d.stcal) {
     $("kbStreak").classList.toggle("cal");
   } else if (d.jump) {
-    /* 記録カレンダーの日付：その日の明細へ（いまの月度の一覧に移る） */
+    /* 記録カレンダーの日付：その日の明細へ（その日の月度の一覧に移る） */
     if (view.tab !== "list") setTab("list");
     if (!inPeriod(d.jump, view.month)) {
-      view.month = thisPeriod();
+      view.month = FIN.periodOf(d.jump);
       render();
     }
     const row = document.querySelector(`#list [data-day="${d.jump}"]`);

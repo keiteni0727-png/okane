@@ -550,6 +550,21 @@ function descRule(r) {
   return c.join("、") + " → " + a.join("、") + "に変更";
 }
 
+/* ---------- 前の月度との比べ方 ----------
+  いまの月度（途中）は、前の月度の「同じ日まで」と比べる（ホームの今月の支出・ペースのグラフと同じ）。
+  終わった月度は、前の月度の全体と比べる。sameDay：同じ日までで比べているか */
+function prevUpto(p) {
+  return p === thisPeriod() ? FIN.dayIndex(today(), p) + 1 : Infinity;
+}
+function prevItems(p, match) {
+  const pm = shiftM(p, -1),
+    upto = prevUpto(p);
+  return items.filter(i => inPeriod(i.date, pm) && (upto === Infinity || FIN.dayIndex(i.date, pm) < upto) && (!match || match(i)));
+}
+const sameDay = p => p === thisPeriod();
+/* 差の札：同じ日までのときはそう書く */
+const cmpLabel = p => (sameDay(p) ? "前の月度の同じ日まで" : "前月比");
+
 /* ---------- グラフの集計 ---------- */
 function periodMonths() {
   if (graph.per === "cur") return [view.month];
@@ -597,15 +612,14 @@ function graphData() {
   const base = inP.filter(match),
     tot = sumOf(base);
   const curI = items.filter(i => inPeriod(i.date, view.month) && match(i)),
-    prevI = items.filter(i => inPeriod(i.date, pm) && match(i));
-  const ck = {}, // 当月・前月の項目ごとの合計
+    prevI = items.filter(i => inPeriod(i.date, pm) && match(i)), // 前の月度の全体（ペースの点線・前の月度の合計）
+    prevS = prevItems(view.month, match); // 比べる相手（いまの月度なら同じ日まで）
+  const ck = {}, // 当月・前月（比べる相手）の項目ごとの合計
     pk = {};
   items.forEach(i => {
-    const m = FIN.periodOf(i.date),
-      k = key(i);
-    if (m === view.month) ck[k] = (ck[k] || 0) + i.amount;
-    else if (m === pm) pk[k] = (pk[k] || 0) + i.amount;
+    if (FIN.periodOf(i.date) === view.month) ck[key(i)] = (ck[key(i)] || 0) + i.amount;
   });
+  prevItems(view.month).forEach(i => (pk[key(i)] = (pk[key(i)] || 0) + i.amount));
   return {
     cur, // 期間が「当月」
     ms, // 期間の月
@@ -621,6 +635,8 @@ function graphData() {
     prevI,
     cv: sumOf(curI),
     pv: sumOf(prevI),
+    ps: sumOf(prevS), // 比べる相手の合計
+    sameDay: sameDay(view.month),
     ck,
     pk,
     pm,

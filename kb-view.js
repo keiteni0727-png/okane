@@ -177,7 +177,8 @@ function toast(t, undo) {
 function renderSummary(mi, pi) {
   const sum = sumOf(mi),
     psum = sumOf(pi),
-    d = sum - psum;
+    pcmp = sumOf(prevItems(view.month)), // 比べる相手（いまの月度なら前の月度の同じ日まで）
+    d = sum - pcmp;
   const [ps, pe] = FIN.periodRange(view.month);
   const dim = FIN.periodDays(view.month),
     isCur = view.month === thisPeriod();
@@ -191,7 +192,7 @@ function renderSummary(mi, pi) {
   const bm = {};
   mi.forEach(i => (bm[i.method] = (bm[i.method] || 0) + i.amount));
   const meths = Object.entries(bm).sort((a, b) => b[1] - a[1]);
-  const delta = psum ? `<span class="delta ${dcls(d)}">前月比 ${dstr(d, psum)}</span>` : "";
+  const delta = pcmp ? `<span class="delta ${dcls(d)}">${cmpLabel(view.month)} ${dstr(d, pcmp)}</span>` : "";
   const sf = sumFolded();
   $("summary").classList.toggle("folded", sf);
   $("summary").innerHTML =
@@ -216,7 +217,9 @@ function renderStreak() {
   items.forEach(i => (by[i.date] = (by[i.date] || 0) + i.amount));
   const has = d => by[d] != null;
   const ti = items.filter(i => i.date === td);
-  const m = thisPeriod();
+  /* カレンダーも、いま見ている月度のもの（過去の月度を開いたらその月度） */
+  const m = view.month,
+    isNow = m === thisPeriod();
   const [ps, pe] = FIN.periodRange(m);
   const days = [];
   for (let x = ps; x <= pe; x = FIN.ds(new Date(FIN.pd(x).getTime() + 864e5))) days.push(x);
@@ -228,13 +231,12 @@ function renderStreak() {
   /* いま見ている月度の合計と前月比（家計簿の一番上。支出カードと1枚にまとめた） */
   const vm = view.month;
   const vi = items.filter(i => inPeriod(i.date, vm)),
-    vp = items.filter(i => inPeriod(i.date, shiftM(vm, -1)));
+    vp = prevItems(vm); // いまの月度なら前の月度の同じ日まで
   const vs = sumOf(vi),
     vps = sumOf(vp),
     dv = vs - vps;
-  const [vs0, ve0] = FIN.periodRange(vm);
-  el.innerHTML = `<div class="st-top"><div class="st-today"><span class="st-eb">この月度の支出</span><span class="st-tot"><b class="num">${yen(vs)}</b>${vps ? `<span class="delta ${dcls(dv)}">前月比 ${dstr(dv, vps)}</span>` : ""}</span>
-    <span class="st-sub">${vm === m ? (ti.length ? `今日 <b class="num">${yen(sumOf(ti))}</b>（${ti.length}件）記録済み ✓` : "今日はまだ記録がありません") : `${vi.length}件`}</span></div><button type="button" class="st-calbtn" data-stcal="1" aria-label="記録カレンダーを開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></div>
+  el.innerHTML = `<div class="st-top"><div class="st-today"><span class="st-eb">この月度の支出</span><span class="st-tot"><b class="num">${yen(vs)}</b>${vps ? `<span class="delta ${dcls(dv)}">${cmpLabel(vm)} ${dstr(dv, vps)}</span>` : ""}</span>
+    <span class="st-sub">${isNow ? (ti.length ? `今日 <b class="num">${yen(sumOf(ti))}</b>（${ti.length}件）記録済み ✓` : "今日はまだ記録がありません") : `${vi.length}件`}</span></div><button type="button" class="st-calbtn" data-stcal="1" aria-label="記録カレンダーを開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></div>
     <div class="st-cal" role="img" aria-label="${FIN.periodLabel(m)}の記録カレンダー：${past.length}日中${rec}日記録"><div class="st-wd">${"月火水木金土日".split("").map(w => `<span>${w}</span>`).join("")}</div>
     <div class="st-grid">${"<i></i>".repeat(lead)}${days.map(x => `<button type="button" class="st-d l${lv(x)}${x === td ? " td" : ""}${x > td ? " fu" : ""}" data-jump="${x}" title="${x.slice(5).replace("-", "/")} ${by[x] ? yen(by[x]) : "記録なし"}"${x > td ? " disabled" : ""}>${+x.slice(8)}</button>`).join("")}</div>
     <div class="st-foot"><span>${FIN.periodLabel(m)}は <b class="num">${past.length}日中 ${rec}日</b> 記録</span><span class="st-lg"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> 多い</span></div></div>`;
@@ -266,7 +268,7 @@ function dashSpendHTML() {
   const d = sum - pSame;
   if (!mi.length) return `<div class="ds-empty">この月度の明細はまだありません。家計簿の日付の行の＋から記録できます。</div>`;
   return `<div class="ds-top"><div><span class="lb">${FIN.periodLabel(m)}の支出</span><b class="num">${yen(sum)}</b></div>
-    <div class="ds-cmp ${d > 0 ? "up" : "down"}"><span class="lb">前の月度の同じ日まで</span><b class="num">${d > 0 ? "＋" : "−"}${yen(Math.abs(d))}</b><span class="s">${pps ? yen(pSame) : ""}</span></div></div>
+    <div class="ds-cmp ${d > 0 ? "up" : "down"}"><span class="lb">前の月度の同じ日まで</span><b class="num">${d > 0 ? "＋" : d < 0 ? "−" : "±"}${yen(Math.abs(d))}</b><span class="s">${pps ? yen(pSame) : ""}</span></div></div>
     <div class="ds-cats">${top.map(([c, v]) => `<div class="ds-c"><span class="ds-n">${emo(c)} ${esc(c)}</span><span class="ds-b"><i style="width:${(v / mx) * 100}%;background:${bcol(c)}"></i></span><b class="num">${yen(v)}</b></div>`).join("")}</div>
     <div class="ds-foot"><span>1日平均 <b class="num">${yen(Math.round(sum / days))}</b></span><span>${mi.length}件</span><span>前の月度 合計 <b class="num">${yen(psum)}</b></span></div>`;
 }
@@ -410,9 +412,9 @@ function donutSVG(parts, total) {
 }
 /* 左：期間・合計の枠、構成比ドーナツ、項目ごとの前月比 */
 function graphSummaryHTML(g) {
-  const { cur, ms, n, sel, rows, tot, cv, pv, cm, pmn } = g;
+  const { cur, ms, n, sel, rows, tot, cv, pv, ps, cm, pmn } = g;
   const tile = (a, b, c) => `<div><span>${a}</span><b>${b}</b>${c || ""}</div>`;
-  const dl = (d, b) => `<small class="dl ${dcls(d)}">${b ? dstr(d, b) : "前月データなし"}</small>`;
+  const dl = (d, b) => `<small class="dl ${dcls(d)}">${b ? (g.sameDay ? "同じ日まで " : "") + dstr(d, b) : "前月データなし"}</small>`;
   const period = cur
     ? FIN.periodLabel(view.month) + `（${md(FIN.periodRange(view.month)[0])}〜${md(FIN.periodRange(view.month)[1])}）`
     : `${FIN.periodLabel(ms[0])}〜${+ms[n - 1].slice(5)}月度（${n}か月度）`;
@@ -423,12 +425,12 @@ function graphSummaryHTML(g) {
       : "") +
     `<div class="tiles">` +
     (cur
-      ? tile(cm + "月度の合計", yen(cv), dl(cv - pv, pv)) +
+      ? tile(cm + "月度の合計", yen(cv), dl(cv - ps, ps)) +
         tile(pmn + "月度", yen(pv)) +
         tile("件数", g.curI.length + "件")
       : tile("月度の平均", yen(Math.round(g.avg))) +
         tile("期間合計", yen(tot)) +
-        tile(cm + "月度", yen(cv), dl(cv - pv, pv))) +
+        tile(cm + "月度", yen(cv), dl(cv - ps, ps))) +
     `</div>`;
   if (!sel && tot) {
     const top = rows.slice(0, 7),
@@ -449,7 +451,7 @@ function itemRowHTML(g, k, v, mx) {
     p = pk[k] || 0,
     shownV = cur ? v : Math.round(v / n);
   const pct = p && d ? " " + (d > 0 ? "+" : "-") + Math.round((Math.abs(d) / p) * 100) + "%" : !p && d ? " 新規" : "";
-  return `<div class="irow" data-g="${esc(k)}">${ico(k, 1)}<div class="cell"><div class="nm"><span>${esc(k)}</span><small>${Math.round((v / tot) * 100)}%</small></div><div class="track"><span style="width:${Math.max(2, (v / mx) * 100)}%;background:${bcol(k)}"></span></div></div><div class="rt">${yen(shownV)}${cur ? "" : `<small class="permo">/月度</small>`}<span class="dl ${dcls(d)}">${cm}月度 ${d === 0 ? "±0" : (d > 0 ? "▲" : "▼") + yen(Math.abs(d))}${pct}</span></div></div>`;
+  return `<div class="irow" data-g="${esc(k)}">${ico(k, 1)}<div class="cell"><div class="nm"><span>${esc(k)}</span><small>${Math.round((v / tot) * 100)}%</small></div><div class="track"><span style="width:${Math.max(2, (v / mx) * 100)}%;background:${bcol(k)}"></span></div></div><div class="rt">${yen(shownV)}${cur ? "" : `<small class="permo">/月度</small>`}<span class="dl ${dcls(d)}">${g.sameDay ? "同じ日まで" : cm + "月度"} ${d === 0 ? "±0" : (d > 0 ? "▲" : "▼") + yen(Math.abs(d))}${pct}</span></div></div>`;
 }
 /* 右：当月を選んだときは日別の棒 */
 function dailyHTML(g) {

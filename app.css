@@ -2621,6 +2621,8 @@ body[data-tab="list"] .kb #list .day:first-child{border-radius:10px 10px 0 0}
 /* カレンダーのボタン：アイコンが上にずれて枠からはみ出す → 真ん中に */
 .kb .streak .st-calbtn{display:flex!important;align-items:center;justify-content:center;width:42px;height:42px;padding:0!important;line-height:0;align-self:flex-start;flex:none}
 .kb .streak .st-calbtn svg{display:block;width:20px;height:20px;margin:0}
+/* PC はカレンダーがいつも出ているので、開閉のボタンは出さない */
+@media (min-width:900px){.kb .streak .st-calbtn{display:none!important}}
 /* 日付の行：端まで塗らず、少し内側の角丸の帯に。今日の行と他の行で文字の位置をそろえる */
 body[data-tab="list"] .kb #list .day{margin:6px -6px 2px!important;padding:0 10px 0 6px!important;border-radius:10px!important;min-height:34px}
 body[data-tab="list"] .kb #list .day:first-child{margin-top:0!important}
