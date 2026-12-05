@@ -2474,7 +2474,7 @@ body[data-tab="list"] .kb .sum .total{font-weight:800}
 .kb #list .ie-mc.on{background:var(--u-accent2);color:var(--u-acct)}
 /* 家計簿の入力欄は、一覧の入力の文字の大きさ（!important）より優先する：金額は大きく、メモ・日付は16px（iPhoneで押したときに拡大されないように） */
 body[data-tab="list"] .kb #list .ie-amt input{font-size:24px!important}
-body[data-tab="list"] .kb #list .ie-memo input,body[data-tab="list"] .kb #list .ie-date input{font-size:16px!important}
+body[data-tab="list"] .kb #list .ie-memo input,body[data-tab="list"] .kb #list .ie-date input,body[data-tab="list"] .kb #list .ie-spg input{font-size:16px!important}
 /* 入力欄の見出し（どの日の支出か・閉じる） */
 .kb #list .ie-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px -2px -2px 2px;font-size:var(--fs-base);color:var(--u-sub)}
 .kb #list .ie-hd b{font-weight:700;color:var(--u-ink)}
