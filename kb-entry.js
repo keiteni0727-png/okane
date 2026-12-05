@@ -48,10 +48,9 @@ function openEntry(date, id, rid) {
   render();
   const f = $("ie");
   if (!f) return;
-  /* 開いた欄を見える位置に動かす。追加のときだけ金額の欄に入る（スマホは電卓が出る）。編集は押した欄から */
+  /* 開いた欄を見える位置に動かすだけ（電卓は金額の欄を押したときに出す） */
   const top = entryTop();
   scrollBy(0, entryAnchor(f).getBoundingClientRect().top - top);
-  if (entry.mode === "add") $("ieAmt")?.focus({ preventScroll: true });
 }
 function closeEntry(rerender = true) {
   if (!entry.open) return;
@@ -294,13 +293,6 @@ document.addEventListener("click", e => {
     if (entry.split) [entry.d.category, entry.d.sub] = [entry.split[0].c, entry.split[0].s];
     UI.calcClose && UI.calcClose();
     paintSplit();
-    /* 分け始めは最初の行、足したときはその前の行の金額に入る */
-    const ins = document.querySelectorAll("#ie [data-sla]");
-    const t = d.sladd ? ins[ins.length - 2] : d.iesplit ? ins[0] : null;
-    if (t) {
-      t.focus({ preventScroll: true });
-      t.scrollIntoView({ block: "nearest" });
-    }
   }
   else if (d.iedel) {
     if (!arm("ie-del", b, "もう一度押すと削除")) {
