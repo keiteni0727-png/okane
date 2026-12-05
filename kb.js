@@ -251,6 +251,29 @@ function saveKS() {
 }
 const KINDS0 = ["カード", "後払い", "スマホ決済", "チャージ式", "現金", "口座", "デビット"];
 /* 家計簿の設定の形をそろえる（足りない所は空にする） */
+/* ---------- 中分類の小さな関数（明細は category＝大分類・sub＝中分類。中分類の並びは KS.subs） ---------- */
+const subsOf = c => (KS && KS.subs[c]) || [];
+const subFirst = c => subsOf(c)[0] || "";
+/* 明細の分類の書き方：「食費 › 外食」（中分類がなければ大分類だけ） */
+const catLabel = (c, s) => (s ? `${c} › ${s}` : c);
+/* 大分類と中分類を1つの値にする（選ぶ欄の値）。「大分類|中分類」 */
+const csVal = (c, s) => `${c}|${s || ""}`;
+const csSplit = v => {
+  const k = String(v).lastIndexOf("|");
+  return k < 0 ? [String(v), ""] : [v.slice(0, k), v.slice(k + 1)];
+};
+/* 大分類と中分類を選ぶ欄の中身（大分類だけ・中分類つき） */
+function csOpts(c0, s0, none) {
+  return (
+    (none != null ? `<option value=""${!c0 ? " selected" : ""}>${esc(none)}</option>` : "") +
+    CATS.map(c => {
+      const ss = subsOf(c);
+      const one = (s, lab) => `<option value="${esc(csVal(c, s))}"${c === c0 && (s || "") === (s0 || "") ? " selected" : ""}>${lab}</option>`;
+      return `<optgroup label="${esc(emo(c) + " " + c)}">${one("", `${esc(c)}${ss.length ? "（中分類なし）" : ""}`)}${ss.map(s => one(s, esc(`${c} › ${s}`))).join("")}</optgroup>`;
+    }).join("")
+  );
+}
+
 function normKS(x) {
   x = x && typeof x === "object" ? x : {};
   const str = v => String(v == null ? "" : v).trim();
@@ -356,7 +379,7 @@ function normRule(r) {
       met: "",
       min: null,
       max: null,
-      set: { memo: "", category: r.to || "", method: "" },
+      set: { memo: "", category: r.to || "", sub: "", method: "" },
       auto,
     };
   if (r.kind === "set")
@@ -372,11 +395,12 @@ function normRule(r) {
       set: {
         memo: (r.set && r.set.memo) || "",
         category: (r.set && r.set.category) || "",
+        sub: (r.set && r.set.category && r.set.sub) || "",
         method: (r.set && r.set.method) || "",
       },
       auto,
     };
-  return { id: r.id, kind: "split", from: r.from, amt: Number(r.amt) || 0, to: r.to, max: Number(r.max) || 1, auto };
+  return { id: r.id, kind: "split", from: r.from, amt: Number(r.amt) || 0, to: r.to, toSub: r.toSub || "", max: Number(r.max) || 1, auto };
 }
 
 /* ---------- クラウドとの同期（リアルタイム）
@@ -569,19 +593,27 @@ function applyRule(it, r) {
     if (r.max != null && it.amount > r.max) return null;
     const x = { ...it };
     if (r.set.memo) x.memo = r.set.memo;
-    if (r.set.category) x.category = r.set.category;
+    /* 分類を変えるときは中分類も（ルールに中分類がなければ、その大分類の最初の中分類） */
+    if (r.set.category) {
+      x.category = r.set.category;
+      x.sub = r.set.sub || (x.category === it.category ? it.sub : subFirst(x.category));
+      if (!x.sub) delete x.sub;
+    }
     if (r.set.method) x.method = r.set.method;
-    return x.memo === it.memo && x.category === it.category && x.method === it.method ? null : [x];
+    return x.memo === it.memo && x.category === it.category && (x.sub || "") === (it.sub || "") && x.method === it.method ? null : [x];
   }
   if (it.category !== r.from || (it.ruled || []).includes(r.id) || it.amount < r.amt || !(r.amt > 0)) return null;
   const n = Math.min(Math.floor(it.amount / r.amt), r.max || 1),
     mv = n * r.amt,
     rem = it.amount - mv,
     ru = [...(it.ruled || []), r.id];
-  if (rem <= 0) return [{ ...it, category: r.to, ruled: ru }];
+  const to = { category: r.to, sub: r.toSub || subFirst(r.to) };
+  if (!to.sub) delete to.sub;
+  const nosub = o => (to.sub ? o : (({ sub, ...y }) => y)(o));
+  if (rem <= 0) return [nosub({ ...it, ...to, ruled: ru })];
   return [
     { ...it, amount: rem, ruled: ru },
-    { ...it, id: it.id + "-" + r.id, amount: mv, category: r.to, memo: r.to, ruled: ru },
+    nosub({ ...it, id: it.id + "-" + r.id, amount: mv, ...to, memo: r.to, ruled: ru }),
   ];
 }
 function runRules(list) {
@@ -607,7 +639,7 @@ function kindOf(r) {
 }
 function descRule(r) {
   if (r.kind === "split")
-    return `<q>${esc(r.from)}</q>の明細が${yen(r.amt)}以上なら、${yen(r.amt)}を<q>${esc(r.to)}</q>に分ける（最大${r.max}個、残りは元の分類）`;
+    return `<q>${esc(r.from)}</q>の明細が${yen(r.amt)}以上なら、${yen(r.amt)}を<q>${esc(catLabel(r.to, r.toSub))}</q>に分ける（最大${r.max}個、残りは元の分類）`;
   const c = [];
   if (r.kw)
     c.push(
@@ -619,7 +651,7 @@ function descRule(r) {
   if (r.max != null) c.push(`${yen(r.max)}以下`);
   const a = [];
   if (r.set.memo) a.push(`メモを<q>${esc(r.set.memo)}</q>`);
-  if (r.set.category) a.push(`分類を<q>${esc(r.set.category)}</q>`);
+  if (r.set.category) a.push(`分類を<q>${esc(catLabel(r.set.category, r.set.sub))}</q>`);
   if (r.set.method) a.push(`支払い方法を<q>${esc(r.set.method)}</q>`);
   return c.join("、") + " → " + a.join("、") + "に変更";
 }

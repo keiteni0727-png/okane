@@ -294,6 +294,9 @@ UI.filter.define("kb", {
     return {
       rows: [
         { k: "c", label: "分類", cur: ledger.filter.c, all: mi.length, opts: used("category", CATS).map(v => ({ v, label: `${emo(v)} ${v}`, n: cnt("category", v) })) },
+        ...(ledger.filter.c && subsOf(ledger.filter.c).length
+          ? [{ k: "s", label: "中分類", cur: ledger.filter.s || "", all: mi.filter(i => i.category === ledger.filter.c).length, opts: subsOf(ledger.filter.c).filter(v => mi.some(i => i.category === ledger.filter.c && i.sub === v) || ledger.filter.s === v).map(v => ({ v, label: v, n: mi.filter(i => i.category === ledger.filter.c && i.sub === v).length })) }]
+          : []),
         { k: "m", label: "支払い方法", cur: ledger.filter.m, all: mi.length, opts: used("method", METHODS).map(v => ({ v, label: `${emo(v)} ${v}`, n: cnt("method", v) })) },
       ],
       n: (ledger.shown || []).length,
@@ -302,10 +305,12 @@ UI.filter.define("kb", {
   },
   pick(k, v) {
     ledger.filter[k] = v || "";
+    if (k === "c") ledger.filter.s = ""; // 大分類を変えたら中分類の絞り込みは外す
     render();
   },
   reset() {
     ledger.filter.c = "";
+    ledger.filter.s = "";
     ledger.filter.m = "";
     render();
   },
@@ -317,11 +322,12 @@ function renderList(mi) {
   const fl = mi.filter(
     i =>
       (!ledger.filter.c || i.category === ledger.filter.c) &&
+      (!ledger.filter.s || i.sub === ledger.filter.s) &&
       (!ledger.filter.m || i.method === ledger.filter.m) &&
-      (!q || ((i.memo || "") + i.category + i.method + i.amount).toLowerCase().includes(q)),
+      (!q || ((i.memo || "") + i.category + (i.sub || "") + i.method + i.amount).toLowerCase().includes(q)),
   );
   ledger.mi = mi;
-  const conds = [ledger.filter.c, ledger.filter.m].filter(Boolean).map(v => `${emo(v)} ${v}`);
+  const conds = [ledger.filter.c ? catLabel(ledger.filter.c, ledger.filter.s) : "", ledger.filter.m].filter(Boolean).map(v => `${emo(v.split(" › ")[0])} ${v}`);
   const selOn = ledger.selMode || ledger.sel.size > 0;
   $("list").classList.toggle("selmode", selOn);
   $("fbarK").innerHTML = `<div class="fline">${UI.filter.btn("kb", conds.length)}<button type="button" class="selbtn${selOn ? " on" : ""}" data-selmode="1" aria-pressed="${selOn}">${selOn ? "選択をやめる" : "選択"}</button><span class="fcnt">${fl.length}件${conds.length ? `<b class="num">${yen(sumOf(fl))}</b>` : ""}</span></div>`;
@@ -370,8 +376,9 @@ function renderList(mi) {
 function itemHTML(i, rc) {
   if (entry.open && entry.mode === "edit" && i.id === entry.id) return entryHTML();
   const inRc = rc != null,
-    memo = i.memo && i.memo !== i.category && (!inRc || i.memo !== rc);
-  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.category)}</b><span class="i-s">${memo ? `<span class="i-c" style="${hs(i.category)}">${esc(i.category)}</span>` : ""}${i.kari ? `<span class="i-k">仮</span>` : ""}${inRc ? "" : `<span class="i-m">${emo(i.method)} ${esc(i.method)}</span>`}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
+    memo = i.memo && i.memo !== i.category && i.memo !== i.sub && (!inRc || i.memo !== rc),
+    cl = catLabel(i.category, i.sub);
+  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : cl)}</b><span class="i-s">${memo ? `<span class="i-c" style="${hs(i.category)}">${esc(cl)}</span>` : ""}${i.kari ? `<span class="i-k">仮</span>` : ""}${inRc ? "" : `<span class="i-m">${emo(i.method)} ${esc(i.method)}</span>`}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
 }
 function fillMemos() {
   $("memos").innerHTML = recentMemos("", MEMO_LIST)
@@ -468,8 +475,35 @@ function graphSummaryHTML(g) {
       `<div class="gh">構成比と${cur ? "前月比" : "月平均"}<small>タップでその項目だけ表示</small></div><div class="donutwrap">${donutSVG(top, tot)}<div class="lg2 col">${top.map(([k, v]) => `<span><i style="background:${bcol(k)}"></i>${esc(k)} <b class="num">${Math.round((v / tot) * 100)}%</b></span>`).join("")}</div></div>` +
       `<div class="mt8">${rows.map(([k, v]) => itemRowHTML(g, k, v, mx)).join("")}</div>`;
   }
+  if (sel && tot && graph.by === "category" && subsOf(sel).length) h += subBreakHTML(g);
   if (!tot) h += '<div class="mu mt12">この期間の明細はありません。</div>';
   return h;
+}
+/* 大分類を選んだとき：中分類ごとの内訳（割合の棒・金額・前月比） */
+function subBreakHTML(g) {
+  const { base, cur, n, tot, sel, cm } = g;
+  const nm = i => i.sub || "中分類なし";
+  const sum = {},
+    ck = {},
+    pk = {};
+  base.forEach(i => (sum[nm(i)] = (sum[nm(i)] || 0) + i.amount));
+  items.forEach(i => i.category === sel && FIN.periodOf(i.date) === view.month && (ck[nm(i)] = (ck[nm(i)] || 0) + i.amount));
+  prevItems(view.month, i => i.category === sel).forEach(i => (pk[nm(i)] = (pk[nm(i)] || 0) + i.amount));
+  const order = [...subsOf(sel), "中分類なし"];
+  const rows = Object.entries(sum).sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0]));
+  const mx = Math.max(1, ...rows.map(r => r[1]));
+  return (
+    `<div class="gh">中分類の内訳<small>タップでその中分類の明細</small></div><div class="mt8">` +
+    rows
+      .map(([k, v]) => {
+        const d = (ck[k] || 0) - (pk[k] || 0),
+          p = pk[k] || 0;
+        const pct = p && d ? " " + (d > 0 ? "+" : "-") + Math.round((Math.abs(d) / p) * 100) + "%" : !p && d ? " 新規" : "";
+        return `<div class="irow sbrow" data-gsub="${esc(k === "中分類なし" ? "" : k)}"><div class="cell"><div class="nm"><span>${esc(k)}</span><small>${Math.round((v / tot) * 100)}%</small></div><div class="track"><span style="width:${Math.max(2, (v / mx) * 100)}%;background:${bcol(sel)}"></span></div></div><div class="rt">${yen(cur ? v : Math.round(v / n))}${cur ? "" : `<small class="permo">/月度</small>`}<span class="dl ${dcls(d)}">${g.sameDay ? "同じ日まで" : cm + "月度"} ${d === 0 ? "±0" : (d > 0 ? "▲" : "▼") + yen(Math.abs(d))}${pct}</span></div></div>`;
+      })
+      .join("") +
+    `</div>`
+  );
 }
 /* 項目ごとの行：割合の棒、金額（期間なら月平均）、当月の前月比 */
 function itemRowHTML(g, k, v, mx) {
@@ -640,7 +674,7 @@ const SET_IC = {
 };
 const setIc = k => `<svg class="seti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_IC[k]}</svg>`;
 const SET_CV = `<svg class="setcv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
-const SET_PG = { home: "設定", rules: "自動分類ルール", cats: "分類", mets: "明細の支払い方法", fix: "毎月決まって出るお金", kexp: "家計簿の書き出し", inc: "収入と給料日", paym: "支払いの方法", gen: "支払予定の作成", imp: "Notionから取り込む", exp: "分析用に書き出す" };
+const SET_PG = { home: "設定", rules: "自動分類ルール", cats: "分類", mets: "明細の支払い方法", fix: "毎月決まって出るお金", sub: "中分類", kexp: "家計簿の書き出し", inc: "収入と給料日", paym: "支払いの方法", gen: "支払予定の作成", imp: "Notionから取り込む", exp: "分析用に書き出す" };
 const SET_EDIT = { rules: "rules", cats: "master", mets: "master", paym: "paym" };
 const PAY_PG = ["inc", "paym", "gen", "imp", "exp"];
 /* 設定の一覧（家計簿の設定・支払い管理の設定・共通） */
@@ -659,8 +693,9 @@ function renderSetHome() {
 }
 function renderSettings() {
   const pg = SET_PG[setting.tab] ? setting.tab : "home";
-  $("stTitle").textContent = SET_PG[pg];
+  $("stTitle").textContent = pg === "sub" ? `中分類（${kx.subOf}）` : SET_PG[pg];
   document.querySelector("#rulepanel .setback").hidden = pg === "home";
+  document.querySelector("#rulepanel .setback").dataset.stab = pg === "sub" ? "cats" : "home"; // 中分類からは分類に戻る
   const ek = SET_EDIT[pg] || "";
   const eb = $("stEdit");
   eb.hidden = !ek;
@@ -670,8 +705,9 @@ function renderSettings() {
   $("st-rules").hidden = pg !== "rules";
   $("st-master").hidden = pg !== "cats" && pg !== "mets";
   $("st-pay").hidden = !PAY_PG.includes(pg);
-  $("st-kb2").hidden = pg !== "fix" && pg !== "kexp";
-  if ((pg === "fix" || pg === "kexp") && typeof kb2Settings === "function") kb2Settings(pg); // kb2.js
+  const k2 = ["fix", "kexp", "sub"].includes(pg);
+  $("st-kb2").hidden = !k2;
+  if (k2 && typeof kb2Settings === "function") kb2Settings(pg); // kb2.js
   document.querySelectorAll("#st-pay [data-pg]").forEach(e => (e.hidden = e.dataset.pg !== pg));
   $("mMethods").classList.toggle("editing", setting.edit.paym);
   if (pg === "home") renderSetHome();
@@ -704,7 +740,9 @@ function renderMaster() {
     const u = mUse(setting.kind, x.n),
       used = u.c + u.r > 0;
     if (!ed)
-      return `<div class="mrow view" data-sortrow data-mi="${i}">${GRIP("kbm")}<span class="me" style="${hs(x.n)}" aria-hidden="true">${esc(x.e)}</span><span class="mn">${esc(x.n)}</span><span class="cnt">明細 ${u.c}件${u.r ? ` ・ ルール ${u.r}件` : ""}</span></div>`;
+      return `<div class="mrow view" data-sortrow data-mi="${i}">${GRIP("kbm")}<span class="me" style="${hs(x.n)}" aria-hidden="true">${esc(x.e)}</span><span class="mn">${esc(x.n)}</span><span class="cnt">明細 ${u.c}件${u.r ? ` ・ ルール ${u.r}件` : ""}</span>${
+        setting.kind === "cats" ? `<button type="button" class="msub" data-subof="${esc(x.n)}"><span class="msub-l">${subsOf(x.n).length ? esc(subsOf(x.n).join("・")) : "中分類なし"}</span><span class="msub-g">中分類 ${subsOf(x.n).length} ›</span></button>` : ""
+      }</div>`;
     return `<div class="mrow${used ? " used" : ""}" data-sortrow data-mi="${i}">${GRIP("kbm")}<input type="text" class="me" data-me="${i}" value="${esc(x.e)}" maxlength="4" style="${hs(x.n)}" aria-label="${esc(x.n)}のアイコン"><input type="text" class="mn" data-mn="${i}" value="${esc(x.n)}" aria-label="名前"><button class="ghost mdel" data-mdel="${i}">削除</button><div class="info"><span class="cnt">明細 ${u.c}件${u.r ? ` ・ ルール ${u.r}件` : ""}</span></div></div>`;
   }).join("");
   const mg = setting.merge;
@@ -716,6 +754,11 @@ function renderMaster() {
 }
 
 /* ---------- 設定：分類ルール ---------- */
+function csKeep(el, html) {
+  const v = el.value;
+  el.innerHTML = html;
+  if ([...el.options].some(o => o.value === v)) el.value = v;
+}
 function selOpts(el, arr, first) {
   const v = el.value;
   el.innerHTML = iconOpts(arr, undefined, first);
@@ -733,13 +776,13 @@ function renderRules() {
   paintSetEdit("rules", setting.edit.rules);
   selOpts($("rcat"), CATS, "指定しない");
   selOpts($("rmet"), METHODS, "指定しない");
-  selOpts($("scat"), CATS, "変更しない");
+  csKeep($("scat"), csOpts("", "", "変更しない")); // 変える先は中分類まで選べる（kb2.js）
   selOpts($("smet"), METHODS, "変更しない");
   selOpts($("rf"), CATS);
-  selOpts($("rt"), CATS);
+  csKeep($("rt"), csOpts("", ""));
   if (!$("rf").dataset.init) {
     $("rf").value = CATS[0];
-    $("rt").value = CATS[1];
+    $("rt").value = csVal(CATS[1], subFirst(CATS[1]));
     $("rf").dataset.init = "1";
   }
   $("rules").innerHTML = rules.length

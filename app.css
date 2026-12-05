@@ -3960,3 +3960,29 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .kb .kxfoot{justify-content:space-between;margin-top:6px}
 .kb .mcto{display:flex;align-items:center;gap:8px;margin-top:8px}
 .kb .mcto select{flex:1;min-width:0}
+
+/* ---------- 中分類（kb2.js・kb-entry.js） ---------- */
+/* 入力：大分類の下に出る中分類。折り返して全部見せる */
+.kb #list .ie-subs{flex-wrap:wrap;overflow-x:visible;gap:6px;padding-top:2px;padding-bottom:2px}
+.kb #list .ie-subs[hidden]{display:none}
+.kb #list .ie-sub{height:32px;padding:0 11px;font-size:var(--fs-s)}
+/* 設定の分類：大分類の行の下に中分類の一覧と「中分類 ›」 */
+.kb .mrow.view .msub{grid-column:2/-1;display:flex;align-items:center;gap:8px;width:100%;min-height:32px;margin-top:-2px;padding:4px 10px;border:1px solid var(--u-line);border-radius:var(--r-l);background:var(--u-surface);color:var(--u-sub);font:inherit;font-size:var(--fs-xs);text-align:left;cursor:pointer;box-shadow:none}
+.kb .mrow.view .msub-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb .mrow.view .msub-g{flex:none;color:var(--u-accent);font-weight:700}
+/* 設定の中分類 */
+.kb .kxs-r{gap:8px;padding:6px 10px}
+.kb .kxs-mv{display:flex;gap:2px;flex:none}
+.kb .kxs-mv button{width:32px;height:32px;padding:0;font-size:var(--fs-m)}
+.kb .kxs-mv button:disabled{opacity:.3}
+.kb .kxs-r .kxs-n{flex:1;min-width:0;font-weight:700}
+.kb .kxs-c{flex:none;font-size:var(--fs-xs);font-family:var(--u-num)}
+.kb .kxs-r .delbtn{flex:none;padding:6px 8px;font-size:var(--fs-s)}
+/* グラフ：中分類の内訳（アイコンなし） */
+.kb .irow.sbrow{grid-template-columns:minmax(0,1fr) auto;cursor:pointer}
+/* 入力の分類タイル：「水道・光熱費」のような長い名前は「・」で2行に折り返す */
+.kb #list .ie-t{height:56px}
+.kb #list .ie-tl{white-space:normal;word-break:keep-all;overflow-wrap:normal;text-align:center;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.kb .kxf .setl{flex:1}
+.kb .kxf .setl small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb .kxf .setv{flex:none;display:flex;flex-direction:column;align-items:flex-end}

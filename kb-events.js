@@ -105,8 +105,8 @@ function deleteSel() {
   toast(n + "件を削除しました", true);
   render();
 }
-function showInList(k) {
-  ledger.filter = { q: "", c: graph.by === "category" ? k : "", m: graph.by === "method" ? k : "" };
+function showInList(k, sub) {
+  ledger.filter = { q: "", c: graph.by === "category" ? k : "", s: (graph.by === "category" && sub) || "", m: graph.by === "method" ? k : "" };
   ledger.filter.q = "";
   ledger.sel.clear();
   setTab("list");
@@ -179,11 +179,11 @@ function startEdit(id) {
     $("rmin").value = r.min ?? "";
     $("rmax").value = r.max ?? "";
     $("snm").value = r.set.memo;
-    $("scat").value = r.set.category;
+    $("scat").value = r.set.category ? csVal(r.set.category, r.set.sub) : "";
     $("smet").value = r.set.method;
   } else {
     $("rf").value = r.from;
-    $("rt").value = r.to;
+    $("rt").value = csVal(r.to, r.toSub);
     $("ra").value = r.amt;
     $("rm").value = r.max;
   }
@@ -205,7 +205,7 @@ function saveRuleForm() {
       met: $("rmet").value,
       min: nn($("rmin").value),
       max: nn($("rmax").value),
-      set: { memo: $("snm").value.trim(), category: $("scat").value, method: $("smet").value },
+      set: { memo: $("snm").value.trim(), category: csSplit($("scat").value)[0], sub: csSplit($("scat").value)[1], method: $("smet").value },
       auto: old ? old.auto !== false : true,
     };
     if (!r.kw && !r.cat && !r.met && r.min == null && r.max == null) {
@@ -219,7 +219,8 @@ function saveRuleForm() {
   } else {
     const amt = Math.round(Number($("ra").value) || 0),
       mx = Math.max(1, Math.round(Number($("rm").value) || 1));
-    if (amt <= 0 || $("rf").value === $("rt").value) {
+    const [to, toSub] = csSplit($("rt").value);
+    if (amt <= 0 || $("rf").value === to) {
       setR("金額と分類を確認してください", 1);
       return;
     }
@@ -228,7 +229,8 @@ function saveRuleForm() {
       kind: "split",
       from: $("rf").value,
       amt,
-      to: $("rt").value,
+      to,
+      toSub,
       max: mx,
       auto: old ? old.auto !== false : true,
     };
@@ -395,7 +397,7 @@ document.addEventListener("u-theme", paintTheme);
 document.addEventListener("click", e => {
   if (e.target.closest(".pay, #st-pay, #ie")) return; // 支払いの部品は pay.js、明細の入力欄は kb-entry.js が受け持つ
   if (clickListCheck(e)) return;
-  const t = e.target.closest("button,[data-edit],[data-day],[data-memo],[data-gm],[data-g],.pvr") || e.target;
+  const t = e.target.closest("button,[data-edit],[data-day],[data-memo],[data-gm],[data-g],[data-gsub],.pvr") || e.target;
   /* 画面全体（body）へのクリックは無視する（body の data-tab を画面の切り替えと取り違えないように） */
   if (t === document.body || t === document.documentElement) return;
   const d = t.dataset || {};
@@ -564,6 +566,8 @@ function clickGraph(t, d) {
     renderGraph();
   } else if (d.gview !== undefined) {
     showInList(d.gview);
+  } else if (d.gsub !== undefined) {
+    showInList(graph.sel, d.gsub); // 中分類の内訳の行：その中分類の明細
   } else if (d.g !== undefined) {
     graph.sel = d.g;
     graph.m = "";
