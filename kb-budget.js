@@ -244,7 +244,7 @@ function bgCatsHTML(g) {
           })
           .join("")
       : `<div class="mu">この月度の明細はまだありません。</div>`
-  }${fg ? `<p class="mu fd-note">食費・外食などをまとめた目標（${yen(fg)}）は<button type="button" class="lnk" data-tab="food">食費の画面</button>で見られます。</p>` : ""}`;
+  }`;
 }
 /* 予算を書きかえる：分類ごとの入力欄（空にすると予算なし） */
 function bgEditHTML(g) {

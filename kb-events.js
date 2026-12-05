@@ -296,6 +296,7 @@ function mRenameApply(kind, old, nn) {
   });
   if (ex >= 0) L.splice(idx, 1);
   else L[idx].n = nn;
+  if (typeof kbRenameRef === "function") kbRenameRef(kind, old, nn); // 毎月決まって出るお金の分類・支払い方法も付け替える（kb2.js）
   if (kind === "cats" && ledger.filter.c === old) ledger.filter.c = nn;
   if (kind === "mets" && ledger.filter.m === old) ledger.filter.m = nn;
   if (graph.sel === old) graph.sel = nn;
@@ -347,10 +348,11 @@ function mDelete(i, btn) {
   if (!x) return;
   const u = mUse(setting.kind, x.n);
   if (u.c + u.r) {
-    setM(
-      `「${x.n}」は明細${u.c}件${u.r ? `・ルール${u.r}件` : ""}で使われているため削除できません。名前を別の項目と同じにすると統合できます。`,
-      1,
-    );
+    /* 使われているときは、移す先を選んでから消す（明細・ルールを移す先に付け替える＝統合） */
+    if (L.length <= 1) return setM("最後の1件は削除できません", 1);
+    setting.merge = { kind: setting.kind, old: x.n, nn: (L.find(y => y.n !== x.n && (y.n === "その他" || y.n === FIN.CASH)) || L.find(y => y.n !== x.n)).n, del: true };
+    render();
+    $("mconf").scrollIntoView({ block: "nearest", behavior: "smooth" });
     return;
   }
   if (L.length <= 1) {
@@ -437,7 +439,7 @@ function clickHeader(t, d) {
   } else if (t.id === "hback") {
     /* 戻る：ホームから開いたページなら、ブラウザの履歴で戻る（スマホの「戻る」と同じ動き） */
     if (history.state && history.state.d > 0) history.back();
-    else setTab(parentTab(view.tab));
+    else setTab("dash");
   } else if (d.theme) {
     U.setTheme(d.theme);
   } else if (d.setedit === "rules" || d.setedit === "master" || d.setedit === "paym") {
@@ -645,7 +647,9 @@ document.addEventListener("change", e => {
   const t = e.target,
     d = t.dataset || {},
     v = t.value;
-  if (t.id === "month") {
+  if (t.id === "mcto") {
+    if (setting.merge) setting.merge.nn = v;
+  } else if (t.id === "month") {
     setBarMonth(v);
   } else if (t.id === "qc") {
     quickSet("category", v);
@@ -751,7 +755,7 @@ Object.assign(FIN.kb, {
   MASTER = m ? normMaster(m) : null;
 }
 if (!MASTER) MASTER = { cats: CATS.map(mkE), mets: METHODS.map(mkE) };
-KS = normKS(lsGet(KKS, null));
+KS = normKS(lsGet(KKS, null)); // 家計簿の設定（毎月決まって出るお金など。kb2.js）
 applyMaster();
 rules =
   lsRaw(KR) === null
@@ -761,13 +765,13 @@ if (!Array.isArray(rules)) rules = [];
 rules = rules.map(normRule).filter(Boolean);
 rkUpdate();
 {
-  view.tab = "top"; // 開いたときはいつもホーム
+  view.tab = "list"; // 開いたときはいつも家計簿の明細
 }
 setSidebar(lsRaw(KSBC) === "1");
 paintTheme();
 history.replaceState({ t: view.tab, d: 0 }, "");
 /* スマホ・ブラウザの「戻る」：前に開いていたページへ */
-addEventListener("popstate", e => setTab((e.state && e.state.t) || "top", true));
+addEventListener("popstate", e => setTab((e.state && e.state.t) || "list", true));
 setTab(view.tab, true);
 load();
 items.forEach(learn);

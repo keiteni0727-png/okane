@@ -4,12 +4,8 @@ let prevPay = false;
 function setTab(t, fromPop) {
   if (t === "kb") t = KBV.includes(lsRaw(KKB)) ? lsRaw(KKB) : "list"; // 家計簿は前回の画面を開く
   if (t === "pay") t = "home"; // 旧「支払い管理」からの移行
-  if (t === "dash") t = "top"; // 旧ホーム → 新しいホーム（life-view.js）
-  /* 下のタブを3つ（家計簿・支払い・食事と買い物）にしたので、前の画面は今の画面へ */
-  if (t === "rec" || t === "money" || t === "food") t = "top";
-  if (t === "stock") t = "shop";
-  if (t === "list") t = "klist";
-  if (t === "graph") t = "ksum";
+  /* 下のメニューは「家計簿」と「支払い」の2つ。ホームと食費の画面はなくした */
+  if (t === "dash" || t === "food") t = "list";
   if (t === "an") t = AN.includes(lsRaw(KAN)) ? lsRaw(KAN) : "graph"; // 旧「分析」からの移行
   if (t === "rules") {
     openRules();
@@ -20,7 +16,7 @@ function setTab(t, fromPop) {
   if (!fromPop && view.tab !== t) {
     const st = history.state || { d: 0 };
     if ((KBV.includes(t) && KBV.includes(view.tab)) || (PAYV.includes(t) && PAYV.includes(view.tab))) history.replaceState({ t, d: st.d || 0 }, "");
-    else if (LIFE_T.includes(t)) history.replaceState({ t, d: 0 }, ""); // 下のタブ（ホーム・記録・ストック・お金・返済）は積まない
+    else if (KBV.includes(t) || PAYV.includes(t)) history.replaceState({ t, d: 0 }, ""); // 下のメニュー（家計簿・支払い）は積まない
     else history.pushState({ t, d: (st.d || 0) + 1 }, "");
   }
   if (t === "rules" && view.tab !== "rules") view.prevTab = view.tab;
@@ -39,13 +35,7 @@ function setTab(t, fromPop) {
   FIN.pay.show && FIN.pay.show(PAYT.includes(t) ? t : "none");
   scrollTo(0, 0);
   if ($("month")) renderMonthBar();
-  FIN.lifeTab && FIN.lifeTab(t); // 新しい画面（life-view.js）
 }
-/* 下のタブで開く画面と、そこから開く詳しいページの戻り先 */
-const LIFE_T = ["top", "shop", "repay"];
-/* 家計簿の設定・集計（kb2.js）。お金・設定から開く */
-const KB2_T = ["top", "klist", "kset", "kcat", "kmet", "kfix", "kexp", "ksum"];
-const parentTab = t => (t === "kset" || t === "ksum" || t === "klist" ? "top" : KB2_T.includes(t) ? "kset" : PAYV.includes(t) || t === "budget" ? "repay" : "top");
 /* 下のメニュー・左メニュー・分類内の切り替えで、いまの画面に印をつける（分類のボタンにも） */
 function markTabs(t) {
   markCurrent(".tabbar [data-tab], .sb [data-tab], .anseg [data-tab], .pseg [data-tab]", "tab", t);
@@ -54,14 +44,12 @@ function markTabs(t) {
   const ic = document.querySelector(`.sb .mic.${key}`);
   const hc = $("hcur");
   if (hc && ic) hc.innerHTML = `<span class="mic ${key}" aria-hidden="true">${ic.innerHTML}</span><span class="hname">${TAB_NAME[t] || ""}</span>`;
-  const hb = $("hback");
-  if (hb) hb.querySelector("span").textContent = TAB_NAME[parentTab(t)] || "ホーム";
   document
     .querySelectorAll('[data-tab="kb"]')
     .forEach(b => (KBV.includes(t) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
 }
 /* 上の帯：今いる画面の名前（エンタメ管理と同じく、アイコンと名前を出す） */
-const TAB_NAME = { top: "家計簿", klist: "明細", shop: "食事と買い物", repay: "支払い", dash: "ホーム", list: "明細", home: "支払い", graph: "家計簿のグラフ", food: "食費", budget: "予算", balance: "借入と完済", plan: "計画", rules: "設定", kset: "家計簿の設定", kcat: "分類", kmet: "支払い方法と種類", kfix: "毎月決まって出るお金", kexp: "書き出し", ksum: "集計" };
+const TAB_NAME = { dash: "ホーム", list: "家計簿", home: "支払い", graph: "家計簿のグラフ", food: "食費", budget: "予算", balance: "返済", plan: "計画", rules: "設定" };
 /* 家計簿の一番上の支出カード：総額の行だけ出して、内訳・件数などはたたむ（最初はたたむ。この端末に保存） */
 const KSUMF = "okane.sumfold";
 const sumFolded = () => lsRaw(KSUMF) !== "0";
@@ -154,7 +142,6 @@ function render(fromAll) {
   updateSel();
   fillMemos();
   if (!fromAll && PAYT.includes(view.tab) && FIN.pay.render) FIN.pay.render(); // 現金の支出が変わる（ホームの今月の支出も）
-  FIN.lifeRender && FIN.lifeRender(); // 新しい画面（life-view.js）
 }
 /* 月度の選択肢：明細・支払いのある月度から、いまの12か月度先まで（新しい順に最大120） */
 function periodChoices(shown) {
@@ -260,7 +247,7 @@ function renderStreak() {
     vps = sumOf(vp),
     dv = vs - vps;
   el.innerHTML = `<div class="st-top"><div class="st-today"><span class="st-eb">この月度の支出</span><span class="st-tot"><b class="num">${yen(vs)}</b>${vps ? `<span class="delta ${dcls(dv)}">${cmpLabel(vm)} ${dstr(dv, vps)}</span>` : ""}</span>
-    <span class="st-sub">${isNow ? (ti.length ? `今日 <b class="num">${yen(sumOf(ti))}</b>（${ti.length}件）記録済み ✓` : "今日はまだ記録がありません") : `${vi.length}件`}</span></div><button type="button" class="st-calbtn" data-stcal="1" aria-label="記録カレンダーを開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></div>
+    <span class="st-sub">${isNow ? (ti.length ? `今日 <b class="num">${yen(sumOf(ti))}</b>（${ti.length}件）記録済み ✓` : "今日はまだ記録がありません") : `${vi.length}件`}</span>${typeof kariItems === "function" && kariItems().length ? `<button type="button" class="st-kari" data-kxopen="1">仮のまま ${kariItems().length}件（${esc([...new Set(kariItems().map(i => i.memo))].join("・"))}）→ 直す</button>` : ""}</div><button type="button" class="st-calbtn" data-stcal="1" aria-label="記録カレンダーを開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></div>
     <div class="st-cal" role="img" aria-label="${FIN.periodLabel(m)}の記録カレンダー：${past.length}日中${rec}日記録"><div class="st-wd">${"月火水木金土日".split("").map(w => `<span>${w}</span>`).join("")}</div>
     <div class="st-grid">${"<i></i>".repeat(lead)}${days.map(x => `<button type="button" class="st-d l${lv(x)}${x === td ? " td" : ""}${x > td ? " fu" : ""}" data-jump="${x}" title="${x.slice(5).replace("-", "/")} ${by[x] ? yen(by[x]) : "記録なし"}"${x > td ? " disabled" : ""}>${+x.slice(8)}</button>`).join("")}</div>
     <div class="st-foot"><span>${FIN.periodLabel(m)}は <b class="num">${past.length}日中 ${rec}日</b> 記録</span><span class="st-lg"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> 多い</span></div></div>`;
@@ -384,7 +371,7 @@ function itemHTML(i, rc) {
   if (entry.open && entry.mode === "edit" && i.id === entry.id) return entryHTML();
   const inRc = rc != null,
     memo = i.memo && i.memo !== i.category && (!inRc || i.memo !== rc);
-  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.category)}</b><span class="i-s">${memo ? `<span class="i-c" style="${hs(i.category)}">${esc(i.category)}</span>` : ""}${USES.includes(i.use) ? `<span class="i-u">${USE_EMO[i.use]} ${i.use}</span>` : ""}${inRc ? "" : `<span class="i-m">${emo(i.method)} ${esc(i.method)}</span>`}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
+  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.category)}</b><span class="i-s">${memo ? `<span class="i-c" style="${hs(i.category)}">${esc(i.category)}</span>` : ""}${i.kari ? `<span class="i-k">仮</span>` : ""}${inRc ? "" : `<span class="i-m">${emo(i.method)} ${esc(i.method)}</span>`}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
 }
 function fillMemos() {
   $("memos").innerHTML = recentMemos("", MEMO_LIST)
@@ -637,6 +624,8 @@ function weekdayHTML(g) {
 
 /* ---------- 設定：項目の切り替え・マスタ ---------- */
 const SET_IC = {
+  fix: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/>',
+  kexp: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>',
   theme: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   rules: '<path d="M4 6h16M4 12h10M4 18h6"/><path d="m15 16 2 2 4-4"/>',
   cats: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
@@ -651,7 +640,7 @@ const SET_IC = {
 };
 const setIc = k => `<svg class="seti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_IC[k]}</svg>`;
 const SET_CV = `<svg class="setcv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
-const SET_PG = { home: "設定", rules: "自動分類ルール", cats: "分類", mets: "明細の支払い方法", inc: "収入と給料日", paym: "支払いの方法", gen: "支払予定の作成", imp: "Notionから取り込む", exp: "分析用に書き出す" };
+const SET_PG = { home: "設定", rules: "自動分類ルール", cats: "分類", mets: "明細の支払い方法", fix: "毎月決まって出るお金", kexp: "家計簿の書き出し", inc: "収入と給料日", paym: "支払いの方法", gen: "支払予定の作成", imp: "Notionから取り込む", exp: "分析用に書き出す" };
 const SET_EDIT = { rules: "rules", cats: "master", mets: "master", paym: "paym" };
 const PAY_PG = ["inc", "paym", "gen", "imp", "exp"];
 /* 設定の一覧（家計簿の設定・支払い管理の設定・共通） */
@@ -661,7 +650,7 @@ function renderSetHome() {
   const row = (k, lab, val) => `<button type="button" class="setrow" data-stab="${k}">${setIc(k)}<span class="setl">${lab}</span><span class="setv">${val}</span>${SET_CV}</button>`;
   const sv = $("saveSt");
   $("st-home").innerHTML = `<div class="setsec">家計簿の設定</div>
-    <div class="setgrp">${row("cats", "分類", CATS.length)}${row("mets", "明細の支払い方法", METHODS.length)}${row("rules", "自動分類ルール", `${rules.length}件`)}</div>
+    <div class="setgrp">${row("cats", "分類", CATS.length)}${row("mets", "明細の支払い方法", METHODS.length)}${row("rules", "自動分類ルール", `${rules.length}件`)}${row("fix", "毎月決まって出るお金", typeof fixSummary === "function" ? fixSummary() : "")}${row("kexp", "家計簿の書き出し", "設定と明細を1つのファイルに")}</div>
     <div class="setsec">支払い・返済の設定</div>
     <div class="setgrp">${row("inc", "収入と給料日", `${cfg.income ? yen(cfg.income) + "・" : ""}${FIN.paydayNum()}日`)}${row("paym", "支払いの方法", (cfg.methods || []).length)}${row("gen", "支払予定の作成", "作り直す・作成")}${row("imp", "Notionから取り込む", "支払いの履歴")}${row("exp", "分析用に書き出す", "支払い・家計簿")}</div>
     <div class="setsec">共通</div>
@@ -681,6 +670,8 @@ function renderSettings() {
   $("st-rules").hidden = pg !== "rules";
   $("st-master").hidden = pg !== "cats" && pg !== "mets";
   $("st-pay").hidden = !PAY_PG.includes(pg);
+  $("st-kb2").hidden = pg !== "fix" && pg !== "kexp";
+  if ((pg === "fix" || pg === "kexp") && typeof kb2Settings === "function") kb2Settings(pg); // kb2.js
   document.querySelectorAll("#st-pay [data-pg]").forEach(e => (e.hidden = e.dataset.pg !== pg));
   $("mMethods").classList.toggle("editing", setting.edit.paym);
   if (pg === "home") renderSetHome();
@@ -714,9 +705,12 @@ function renderMaster() {
       used = u.c + u.r > 0;
     if (!ed)
       return `<div class="mrow view" data-sortrow data-mi="${i}">${GRIP("kbm")}<span class="me" style="${hs(x.n)}" aria-hidden="true">${esc(x.e)}</span><span class="mn">${esc(x.n)}</span><span class="cnt">明細 ${u.c}件${u.r ? ` ・ ルール ${u.r}件` : ""}</span></div>`;
-    return `<div class="mrow${used ? " used" : ""}" data-sortrow data-mi="${i}">${GRIP("kbm")}<input type="text" class="me" data-me="${i}" value="${esc(x.e)}" maxlength="4" style="${hs(x.n)}" aria-label="${esc(x.n)}のアイコン"><input type="text" class="mn" data-mn="${i}" value="${esc(x.n)}" aria-label="名前"><button class="ghost mdel" data-mdel="${i}"${used ? ` title="使用中のため削除できません" aria-disabled="true"` : ""}>削除</button><div class="info"><span class="cnt">明細 ${u.c}件${u.r ? ` ・ ルール ${u.r}件` : ""}</span></div></div>`;
+    return `<div class="mrow${used ? " used" : ""}" data-sortrow data-mi="${i}">${GRIP("kbm")}<input type="text" class="me" data-me="${i}" value="${esc(x.e)}" maxlength="4" style="${hs(x.n)}" aria-label="${esc(x.n)}のアイコン"><input type="text" class="mn" data-mn="${i}" value="${esc(x.n)}" aria-label="名前"><button class="ghost mdel" data-mdel="${i}">削除</button><div class="info"><span class="cnt">明細 ${u.c}件${u.r ? ` ・ ルール ${u.r}件` : ""}</span></div></div>`;
   }).join("");
-  $("mconf").innerHTML = setting.merge
+  const mg = setting.merge;
+  $("mconf").innerHTML = mg && mg.del
+    ? `<div class="mcf">「${esc(mg.old)}」を削除します。明細 ${mUse(mg.kind, mg.old).c}件${mUse(mg.kind, mg.old).r ? `・ルール ${mUse(mg.kind, mg.old).r}件` : ""}の${mg.kind === "cats" ? "分類" : "支払い方法"}を、選んだ先に移します。<label class="mcto">移す先<select id="mcto">${MASTER[mg.kind].filter(y => y.n !== mg.old).map(y => `<option${y.n === mg.nn ? " selected" : ""}>${esc(y.n)}</option>`).join("")}</select></label><div class="row"><button class="pri" data-mcok="1">移して削除する</button><button class="ghost" data-mcno="1">やめる</button></div></div>`
+    : setting.merge
     ? `<div class="mcf">「${esc(setting.merge.old)}」を「${esc(setting.merge.nn)}」に統合します。明細 ${mUse(setting.merge.kind, setting.merge.old).c}件の${setting.merge.kind === "cats" ? "分類" : "支払い方法"}が「${esc(setting.merge.nn)}」に変わり、「${esc(setting.merge.old)}」はマスタから消えます。<div class="row"><button class="pri" data-mcok="1">統合する</button><button class="ghost" data-mcno="1">やめる</button></div></div>`
     : "";
 }

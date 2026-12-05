@@ -95,8 +95,6 @@ function entryHTML() {
   <div class="ie-cats" role="group" aria-label="分類">${catOrder()
     .map(c => `<button type="button" class="ie-t${x.category === c ? " on" : ""}" data-iecat="${esc(c)}" aria-pressed="${x.category === c}"><span class="ie-te" aria-hidden="true">${emo(c)}</span><span class="ie-tl">${esc(c)}</span></button>`)
     .join("")}</div>
-  <div class="ie-row ie-subs" id="ieSubs" role="group" aria-label="小分類">${subChipsHTML()}</div>
-  <div id="ieUse">${useRowHTML()}</div>
   <div id="ieSplit">${splitHTML()}</div>
   <div class="ie-row ie-mets" role="group" aria-label="支払い方法">${METHODS.map(
     m => `<button type="button" class="ie-c${x.method === m ? " on" : ""}" data-iemet="${esc(m)}" aria-pressed="${x.method === m}"><span aria-hidden="true">${emo(m)}</span>${esc(m)}</button>`,
@@ -106,11 +104,6 @@ function entryHTML() {
   <div class="ie-row ie-mcs" id="ieMcs" role="group" aria-label="直近のメモ">${memoChipsHTML()}</div>
   ${ed ? `<div class="ie-ft"><label class="ie-date">日付<input type="date" id="ieDate" value="${esc(x.date)}" max="${today()}"></label><button type="button" class="u-btn txt danger ie-del" data-iedel="1">削除</button></div>` : ""}
 </div>`;
-}
-/* 小分類（kb2.js）：選んでいる大分類の小分類。選ばなくてもよい */
-function subChipsHTML() {
-  const subs = typeof subsOf === "function" ? subsOf(entry.d.category) : [];
-  return subs.map(c => `<button type="button" class="ie-c${entry.d.sub === c ? " on" : ""}" data-iesub="${esc(c)}" aria-pressed="${entry.d.sub === c}">${esc(c)}</button>`).join("");
 }
 function memoChipsHTML() {
   return recentMemos(entry.d.category, MEMO_CHIPS)
@@ -133,9 +126,7 @@ function paintEntry() {
     b.setAttribute("aria-pressed", on);
   });
   if ($("ieMemo").value !== (x.memo || "")) $("ieMemo").value = x.memo || "";
-  if ($("ieSubs")) $("ieSubs").innerHTML = subChipsHTML();
   $("ieMcs").innerHTML = memoChipsHTML();
-  paintUseRow();
   paintSplit();
   paintHint();
 }
@@ -146,7 +137,7 @@ function paintHint() {
 /* ---------- レシートを分ける ---------- */
 /* 行の分類の選択肢：食費・外食などは「いつの分」つきの選択肢も並べる（値は「分類|いつの分」） */
 const splitOpts = (c0, u0) =>
-  CATS.flatMap(c => [[c, ""], ...(isFood(c) ? USES.map(u => [c, u]) : [])])
+  CATS.map(c => [c, ""]) // 食事の「いつの分」は使わなくなった
     .map(([c, u]) => `<option value="${esc(c)}|${u}"${c === c0 && u === (u0 || "") ? " selected" : ""}>${emo(c)} ${esc(c)}${u ? `・${USE_EMO[u]}${u}` : ""}</option>`)
     .join("");
 function splitHTML() {
@@ -161,7 +152,7 @@ function splitHTML() {
       )
       .join("")}
     <button type="button" class="ie-sadd" data-sladd="1">＋ 行を足す</button>
-    <div class="ie-srest">残り <b id="ieSpRest" class="num"></b> は ${emo(x.category)} ${esc(x.category)}${isFood(x.category) ? `（${x.use || "共通"}）` : ""}</div>
+    <div class="ie-srest">残り <b id="ieSpRest" class="num"></b> は ${emo(x.category)} ${esc(x.category)}</div>
   </div>`;
 }
 function paintSplitRest() {
@@ -209,7 +200,7 @@ function splitItems(x) {
     return o;
   };
   const out = lines.map(l => mk(l.c, l.u, l.a, uid()));
-  if (rest > 0) out.unshift(mk(x.category, x.use || "共通", rest, entry.mode === "edit" ? entry.id : uid()));
+  if (rest > 0) out.unshift(mk(x.category, x.use, rest, entry.mode === "edit" ? entry.id : uid()));
   return out;
 }
 
@@ -238,16 +229,12 @@ function entrySave() {
     if (k >= 0) {
       snap();
       items[k] = { ...x, id: entry.id };
-      delete items[k].kari; // 直して保存したら「仮」は外す
+      delete items[k].kari; // 直して保存したら「仮」（毎月決まって出るお金を前回の額で入れた分）は外す
       learn(items[k]);
       save();
       toast("保存しました" + budgetToast([items[k]]), true);
     }
   } else {
-    if (!x.sub && typeof guessCatSub === "function") {
-      const g = guessCatSub(x.memo, x.shop, x.category);
-      if (g && g.cat === x.category) x.sub = g.sub;
-    }
     const nw = runRules([{ ...x, id: uid() }]);
     items = items.concat(nw.out);
     nw.out.forEach(learn);
@@ -262,7 +249,7 @@ function entrySave() {
 document.addEventListener("click", e => {
   const f = e.target.closest("#ie");
   if (!f) return;
-  const b = e.target.closest("[data-iesave],[data-iex],[data-iecat],[data-iesub],[data-iemet],[data-iememo],[data-iedel],[data-iesplit],[data-sladd],[data-sld]");
+  const b = e.target.closest("[data-iesave],[data-iex],[data-iecat],[data-iemet],[data-iememo],[data-iedel],[data-iesplit],[data-sladd],[data-sld]");
   if (!b) return;
   const d = b.dataset;
   e.stopPropagation();
@@ -279,8 +266,7 @@ document.addEventListener("click", e => {
       if (!entry.split.length) entry.split = null;
     }
     UI.calcClose && UI.calcClose();
-    paintUseRow();
-    paintSplit();
+      paintSplit();
     /* 足した行（分け始めは最初の行）の金額に入る */
     const ins = document.querySelectorAll("#ie [data-sla]");
     const t = d.sladd ? ins[ins.length - 1] : d.iesplit ? ins[0] : null;
@@ -300,10 +286,6 @@ document.addEventListener("click", e => {
     if (d.iecat) {
       entry.d.category = d.iecat;
       entry.catTouched = true;
-      if (typeof subsOf === "function" && !subsOf(d.iecat).includes(entry.d.sub)) delete entry.d.sub;
-    } else if (d.iesub) {
-      if (entry.d.sub === d.iesub) delete entry.d.sub;
-      else entry.d.sub = d.iesub;
     } else if (d.iemet) entry.d.method = d.iemet;
     else if (d.iememo) {
       entry.d.memo = d.iememo;

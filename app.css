@@ -490,7 +490,6 @@ body.sel .kb .layout{padding-bottom:190px}
 .kb .mrow .mv{display:flex;gap:2px}
 .kb .mrow .mv button{width:36px;height:36px;padding:0;font-size:var(--fs-l)}
 .kb .mrow .mdel{padding:6px 8px;font-size:var(--fs-s)}
-.kb .mrow.used .mdel{opacity:.4;cursor:default}
 .kb .mrow .info{grid-column:3/-1;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .kb .madd{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:6px;margin-top:12px}
 .kb .madd #madde{text-align:center;font-size:var(--fs-xl);padding:4px}
@@ -2242,7 +2241,7 @@ body{padding-left:0!important}
 .kb .abin{position:relative;gap:8px}
 .kb .hback{display:none;align-items:center;gap:2px;flex:none;height:36px;padding:0 10px 0 4px;border:0;border-radius:var(--r-full);background:none;color:var(--u-acct);font:inherit;font-size:var(--fs-base);font-weight:600;cursor:pointer}
 .kb .hback svg{width:20px;height:20px}
-body:not([data-tab="dash"]) .kb .hback{display:inline-flex}
+/* ホームの画面はなくしたので「ホームに戻る」は出さない */
 .kb .brand{display:flex!important;align-items:center;gap:8px;margin-right:auto!important;font-weight:700;font-size:var(--fs-l)!important;min-width:0}
 .kb .brand .u-mark.sb-logo{display:block!important;width:28px;height:28px;flex:none}
 body:not([data-tab="dash"]) .kb .brand{display:none!important}
@@ -2496,8 +2495,6 @@ body[data-tab="list"] .kb #list .ie-memo input,body[data-tab="list"] .kb #list .
 /* 支払い方法は折り返す（数が少ないので横スクロールにしない） */
 .kb #list .ie-mets{flex-wrap:wrap;overflow-x:visible}
 .kb #list .ie-mets .ie-c{touch-action:manipulation}
-.kb #list .ie-subs{flex-wrap:wrap;overflow-x:visible}
-.kb #list .ie-subs:empty{display:none}
 /* スマホ：入力中は絞り込みの行を上に貼りつかせない（電卓の上に金額〜支払い方法を収めるため） */
 @media (max-width:899px){html.ieopen .kb #lhead{position:static}}
 .kb #list .ie-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--u-soft)}
@@ -3940,3 +3937,26 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .kb #v-budget .bg-cn .num{white-space:nowrap}
 .kb #v-budget .bg-en .lnk{padding:0;font-size:inherit}
 @media (max-width:400px){.kb #list .ie-sla{flex-basis:5.6em}}
+
+/* ===== 毎月決まって出るお金・家計簿の書き出し（kb2.js）・明細の「仮」 ===== */
+.kb .itm3 .i-k{font-weight:700;color:var(--u-acct);background:var(--u-accent2);border-radius:6px;padding:0 6px}
+.kb .st-kari{display:block;margin-top:6px;border:0;border-radius:10px;padding:6px 10px;background:var(--u-accent2);color:var(--u-acct);font:inherit;font-size:var(--fs-s,13px);font-weight:700;text-align:left;cursor:pointer;max-width:100%}
+.kb .kxf{align-items:center}
+.kb .kxf-d{flex:none;width:40px;text-align:center;font-size:18px;font-weight:700;color:var(--u-acct)}
+.kb .kxf-d small{font-size:11px;font-weight:600}
+.kb .kxf .setl{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kb .kxf .setl small,.kb .kxf .setv small{font-size:12px;font-weight:400}
+.kb .kxf .setv{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.kb .kxf.end{opacity:.55}
+.kb .kxtot{float:right;font-weight:700}
+.kb .kxk{padding:10px 14px;border-top:1px solid var(--u-soft);display:flex;flex-direction:column;gap:8px}
+.kb .kxk:first-child{border-top:0}
+.kb .kxk-t{display:flex;flex-direction:column;gap:2px}
+.kb .kxk-r{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.kb .kxk-r input{flex:1 1 120px;min-width:0;font-size:16px}
+.kb label.kxck{display:flex;align-items:center;gap:10px;cursor:pointer}
+.kb label.kxck input{width:20px;height:20px;flex:none;margin:0}
+.kb .kxform{margin-top:12px}
+.kb .kxfoot{justify-content:space-between;margin-top:6px}
+.kb .mcto{display:flex;align-items:center;gap:8px;margin-top:8px}
+.kb .mcto select{flex:1;min-width:0}

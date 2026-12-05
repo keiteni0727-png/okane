@@ -3,7 +3,7 @@
 const CATS = ["食費", "外食", "日用品", "交通費", "光熱費", "通信費", "サブスク", "娯楽", "美容/衣服", "医療費"];
 const METHODS = ["クレカ", "電子マネー", "現金"];
 const CH = { 食費: 130, 外食: 8, 日用品: 205, 交通費: 190, 光熱費: 50, 通信費: 262, サブスク: 245, 娯楽: 280, "美容/衣服": 350, 医療費: 100, クレカ: 225, 電子マネー: 355, 現金: 140, 不明: -1, その他: -1 };
-const EMO = { 食費: "🛒", 外食: "🍜", 日用品: "🧴", 交通費: "🚃", 光熱費: "💡", 通信費: "📱", サブスク: "📺", 娯楽: "🎮", "美容/衣服": "👕", 医療費: "💊", クレカ: "💳", 電子マネー: "📲", 現金: "💴", 不明: "❔", その他: "…" };
+const EMO = { 食費: "🛒", 外食: "🍜", 日用品: "🧴", 交通費: "🚃", 光熱費: "💡", 通信費: "📱", サブスク: "📺", 娯楽: "🎮", "娯楽・交際": "🎮", "美容/衣服": "👕", "美容・衣服": "👕", 住まい: "🏠", 医療費: "💊", クレカ: "💳", 電子マネー: "📲", 現金: "💴", 不明: "❔", その他: "…" };
 const CHS = {};
 
 /* ---------- 端末内の保存キー（localStorage） ---------- */
@@ -255,13 +255,7 @@ function normKS(x) {
   x = x && typeof x === "object" ? x : {};
   const str = v => String(v == null ? "" : v).trim();
   const uniq = a => [...new Set((Array.isArray(a) ? a : []).map(str).filter(Boolean))];
-  const o = { v: Number(x.v) || 0, subs: {}, look: {}, kinds: Array.isArray(x.kinds) ? uniq(x.kinds) : KINDS0.slice(), mkind: {}, fixed: [], watch: {} };
-  /* 見張る大分類：{大分類: {n: 月度の回数の目標（0は決めない）}} */
-  if (x.watch && typeof x.watch === "object")
-    Object.keys(x.watch).forEach(k => {
-      const n = Math.max(0, Math.round(Number((x.watch[k] || {}).n)) || 0);
-      if (str(k)) o.watch[str(k)] = n ? { n } : {};
-    });
+  const o = { v: Number(x.v) || 0, subs: {}, look: {}, kinds: Array.isArray(x.kinds) ? uniq(x.kinds) : KINDS0.slice(), mkind: {}, fixed: [] };
   if (x.subs && typeof x.subs === "object") Object.keys(x.subs).forEach(k => (o.subs[k] = uniq(x.subs[k])));
   if (x.look && typeof x.look === "object")
     Object.keys(x.look).forEach(k => {

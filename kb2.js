@@ -1,186 +1,27 @@
-/* ===================== 家計簿（下のタブ「家計簿」） =====================
-  トップ：今月度に使った額・減らしたい分類の見張り（金額と回数の目標）・今日の支出・入れるボタン
-  入力：1つの画面（金額・分類・支払い方法・日付・メモ）。食費と日用品が混ざったレシートは「分ける」で2行に
-  集計：分類別・支払い方法別。いまの月度は前の月度の「同じ日まで」と比べる。明細：月度の一覧
-  設定：分類（予算・回数の目標・見張る）・支払い方法と種類・毎月決まって出るお金・書き出し（歯車から開く）
-  データは kb.js の items（明細）・MASTER（分類と支払い方法の名前・並び・予算）・KS（印・種類・決まって出るお金・見張り）。
-  小分類（KS.subs・明細の sub）は前の版の名残。画面では使わない。
-  画面の枠・下からの画面（シート）・知らせは life-view.js のものを使う */
+/* ===================== 家計簿の設定に足したもの =====================
+  ・毎月決まって出るお金：家賃・携帯などを登録すると、その日に明細へ自動で入る。毎回変わるもの（電気・ガス）は前回の額で「仮」として入り、届いたら直す
+  ・家計簿の書き出し：分類・支払い方法・毎月決まって出るお金・明細を1つのファイル（JSON / CSV）に
+  ・はじめての移行：分類をたたき台にそろえる（前の名前は合わせ、足りない分類を足す）
+  画面は設定（歯車）の中。データは kb.js の KS（家計簿の設定。マスタとは別の文書）と items（明細）。
+  KS の小分類（subs）・印（look）・種類（kinds, mkind）・見張り（watch）は前の版の名残で、今は使わない */
 
-/* ===================== たたき台（はじめての移行で入れる） ===================== */
-/* [大分類, 印, 前の名前, [[小分類, 品名に含まれる言葉…]]] */
+/* ===================== はじめての移行（分類をたたき台にそろえる） ===================== */
+/* [分類, 前の名前] */
 const KB_DRAFT = [
-  ["食費", "食", [], [
-    ["主食", "米,ごはん,ご飯,パン,食パン,麺,うどん,そば,蕎麦,パスタ,スパゲ,ラーメン,もち,餅,シリアル,オートミール,焼きそば"],
-    ["肉・魚・卵", "肉,鶏,豚,牛,ひき肉,ハム,ベーコン,ソーセージ,ウインナー,魚,鮭,さけ,サバ,さば,まぐろ,刺身,えび,いか,たこ,卵,たまご,玉子,ツナ,しらす,ちくわ,かまぼこ"],
-    ["野菜・果物", "野菜,キャベツ,レタス,玉ねぎ,たまねぎ,にんじん,人参,じゃがいも,大根,ねぎ,もやし,トマト,きゅうり,なす,ピーマン,白菜,ほうれん,小松菜,ブロッコリー,きのこ,しめじ,えのき,しいたけ,椎茸,バナナ,りんご,みかん,いちご,果物,フルーツ,サラダ"],
-    ["乳製品・豆腐など", "牛乳,ミルク,ヨーグルト,チーズ,バター,豆腐,納豆,豆乳,油揚げ,厚揚げ"],
-    ["調味料・油", "醤油,しょうゆ,味噌,みそ,塩,砂糖,酢,油,オイル,マヨ,ケチャップ,ソース,ドレッシング,だし,スパイス,胡椒,こしょう,みりん,料理酒,つゆ,ポン酢,カレールー"],
-    ["惣菜・冷凍食品", "惣菜,弁当,冷凍,おにぎり,唐揚げ,からあげ,コロッケ,餃子,ぎょうざ,サンドイッチ,寿司,カップ麺,カップラーメン,カップ焼きそば,レトルト"],
-    ["お菓子・飲み物", "菓子,チョコ,ポテト,スナック,クッキー,アイス,ガム,飴,グミ,ジュース,お茶,緑茶,麦茶,コーヒー,水,炭酸,コーラ,ビール,酒,飲料,ドリンク"],
-  ]],
-  ["外食", "外", [], [
-    ["お店で食べる", "定食,レストラン,ランチ,ディナー,焼肉,居酒屋,ラーメン屋,牛丼,寿司屋,ファミレス"],
-    ["コンビニ・テイクアウト", "コンビニ,セブン,ローソン,ファミマ,ファミリーマート,テイクアウト,持ち帰り,マック,マクドナルド,ウーバー,出前,デリバリー"],
-    ["カフェ", "カフェ,スタバ,スターバックス,ドトール,タリーズ,コメダ,喫茶"],
-  ]],
-  ["配達", "配", ["デリバリー", "出前"], []],
-  ["日用品", "日", [], [
-    ["洗剤・掃除", "洗剤,柔軟剤,漂白,スポンジ,掃除,ゴミ袋,ごみ袋,クリーナー,除菌"],
-    ["紙類", "ティッシュ,トイレット,キッチンペーパー,ペーパー"],
-    ["体のケア", "シャンプー,リンス,コンディショナー,ボディ,石鹸,せっけん,歯ブラシ,歯磨き,ハミガキ,綿棒,マスク,生理,カミソリ,ハンドソープ"],
-    ["台所用品", "ラップ,アルミ,ホイル,保存袋,ジップ,食器,フライパン"],
-    ["その他", ""],
-  ]],
-  ["住まい", "住", [], [
-    ["家賃", "家賃,管理費,共益費"],
-    ["家具・家電", "家具,家電,ニトリ,イケア,ikea,電球,カーテン"],
-  ]],
-  ["光熱費", "光", [], [
-    ["電気", "電気"],
-    ["ガス", "ガス"],
-    ["水道", "水道"],
-  ]],
-  ["通信費", "通", [], [
-    ["携帯", "携帯,スマホ,ドコモ,docomo,ahamo,au,povo,ソフトバンク,ワイモバイル,linemo,楽天モバイル,uq"],
-    ["ネット", "ネット,光回線,wifi,wi-fi,プロバイダ"],
-  ]],
-  ["サブスク", "サ", [], [
-    ["動画・音楽", "netflix,ネトフリ,プライム,hulu,u-next,disney,ディズニー,spotify,apple music,youtube,abema,dazn,動画,音楽"],
-    ["アプリ", "アプリ,icloud,google one,chatgpt,claude"],
-    ["その他", ""],
-  ]],
-  ["交通費", "交", [], [
-    ["電車・バス", "電車,バス,suica,pasmo,icoca,定期,jr,地下鉄,新幹線"],
-    ["タクシー", "タクシー"],
-    ["車", "ガソリン,駐車,高速,車検"],
-  ]],
-  ["美容・衣服", "美", ["美容/衣服"], [
-    ["服・靴", "服,シャツ,パンツ,ズボン,靴,スニーカー,ユニクロ,しまむら,靴下,下着,コート"],
-    ["美容院", "美容院,カット,ヘア"],
-    ["化粧品", "化粧,コスメ,ファンデ,リップ,化粧水,乳液,日焼け止め"],
-  ]],
-  ["医療費", "医", [], [
-    ["病院", "病院,クリニック,医院,歯科,診察"],
-    ["薬", "薬,湿布,目薬,サプリ"],
-  ]],
-  ["娯楽・交際", "娯", ["娯楽"], [
-    ["趣味", "本,漫画,マンガ,ゲーム,dvd"],
-    ["遊び・旅行", "映画,カラオケ,旅行,ホテル,チケット,ライブ"],
-    ["プレゼント・付き合い", "プレゼント,ギフト,飲み会,お祝い,香典"],
-  ]],
-  ["その他", "他", [], []],
+  ["食費", []],
+  ["外食", []],
+  ["日用品", []],
+  ["住まい", []],
+  ["光熱費", []],
+  ["通信費", []],
+  ["サブスク", []],
+  ["交通費", []],
+  ["美容・衣服", ["美容/衣服"]],
+  ["医療費", []],
+  ["娯楽・交際", ["娯楽"]],
+  ["その他", []],
 ];
-/* 印の色（明るい背景・濃い文字／ダーク表示の背景・文字）。分類ごとに番号で選ぶ */
-const KB_PAL = [
-  ["#DDEFE7", "#14503D", "#173528", "#8FE0BE"],
-  ["#FCE9D9", "#A3410A", "#3A2717", "#F6BB82"],
-  ["#E3ECF7", "#2D5A8A", "#1B2A3D", "#A9C8EE"],
-  ["#F0E6DA", "#6B4A2B", "#33281D", "#E0C6A6"],
-  ["#FBF1CC", "#6E5100", "#352C10", "#EBD27A"],
-  ["#EDE5F5", "#5B3E8A", "#2B2238", "#CDB6EE"],
-  ["#F7E1EA", "#8A2E55", "#3A1F2A", "#F0B3CC"],
-  ["#E0F0F2", "#1D6670", "#17312F", "#95D8DE"],
-  ["#F8E3DF", "#9A3B2C", "#3A221E", "#F2B2A6"],
-  ["#E6EEE0", "#3F6B2A", "#222F1B", "#B5D9A0"],
-  ["#E8E6F7", "#43408A", "#24233A", "#BDB9F0"],
-  ["#EAE6DD", "#3A4048", "#2A2E33", "#C9CDD2"],
-];
-/* 支払い方法の名前から種類を推測する（移行・追加のとき。あとで変えられる） */
-const KIND_GUESS = [
-  ["後払い", /バンドル|後払い|ペイディ|paidy|atone/i],
-  ["スマホ決済", /d払い|paypay|ペイペイ|楽天ペイ|au ?pay|メルペイ|line ?pay|電子マネー|ペイ$/i],
-  ["チャージ式", /suica|pasmo|icoca|nanaco|waon|edy|チャージ|プリペ/i],
-  ["デビット", /デビット/],
-  ["口座", /口座|振込|振替|引き落とし|銀行/],
-  ["現金", /現金/],
-  ["カード", /カード|クレカ|クレジット|エポス|セゾン|ライフ|visa|jcb|楽天|イオン|三井住友|アメックス|ビュー/i],
-];
-const guessKind = n => {
-  const g = KIND_GUESS.find(([k, re]) => re.test(n) && KS.kinds.includes(k));
-  return g ? g[0] : "";
-};
-
-/* ===================== 小さな関数 ===================== */
-const subsOf = c => (KS && KS.subs[c]) || [];
-const metKind = n => (KS && KS.mkind[n]) || "";
-const kuniq = a => [...new Set(a.filter(Boolean))];
-function lookOf(c) {
-  const l = (KS && KS.look[c]) || {};
-  const di = KB_DRAFT.findIndex(d => d[0] === c);
-  const ch = [...String(c).replace(/[\u{1F000}-\u{1FFFF}☀-➿️]/gu, "").trim()][0] || "・";
-  return { k: l.k || (di >= 0 ? KB_DRAFT[di][1] : ch), c: Number.isInteger(l.c) ? l.c % KB_PAL.length : di >= 0 ? di : hashHue(c) % KB_PAL.length };
-}
-function markHTML(c, sm) {
-  const l = lookOf(c),
-    p = KB_PAL[l.c];
-  return `<span class="kmk${sm ? " sm" : ""}" style="--a:${p[0]};--b:${p[1]};--c:${p[2]};--d:${p[3]}" aria-hidden="true">${esc(l.k)}</span>`;
-}
-const kPeriodRange = p => {
-  const [s, e] = FIN.periodRange(p);
-  return `${md(s)}〜${md(e)}`;
-};
-/* 差の文字と色：増えたらオレンジ、減ったら緑 */
-const kdiff = (d, short) => {
-  const v = short ? Math.abs(d).toLocaleString("ja-JP") : yen(Math.abs(d));
-  return d > 0 ? `<span class="kd kup">+${v}</span>` : d < 0 ? `<span class="kd kdn">−${v}</span>` : `<span class="kd keq">±0</span>`;
-};
-const SV = (d, w = 20) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const KI = {
-  back: SV('<path d="M15 5l-7 7 7 7"/>', 24),
-  chev: `<span class="kchev">${SV('<path d="M9 5l7 7-7 7"/>', 18)}</span>`,
-  cat: SV('<path d="M4 6h16M4 12h10M4 18h6"/>'),
-  card: SV('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>'),
-  cal: SV('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
-  dl: SV('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
-  more: SV('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'),
-  warn: SV('<path d="M12 3l10 18H2zM12 10v5M12 18v.5"/>'),
-  ok: SV('<path d="M5 12l5 5 9-10"/>', 16),
-  yen: SV('<path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/>'),
-};
-const khead = (title, back, right = "") => `<header class="lh kh"><button type="button" class="kback" data-tab="${back}" aria-label="戻る">${KI.back}</button><div class="lh-t"><h1>${title}</h1></div>${right}</header>`;
-const kitemsIn = p => items.filter(i => inPeriod(i.date, p));
-
-/* ===================== 品名から小分類を選ぶ ===================== */
-let KB_KW = null; // {大分類: [[言葉, 小分類]]}（長い言葉から先に比べる）
-function kwIndex() {
-  if (KB_KW) return KB_KW;
-  KB_KW = {};
-  KB_DRAFT.forEach(([n, , alias, subs]) => {
-    const list = [];
-    subs.forEach(([s, kws]) => kws.split(",").filter(Boolean).forEach(k => list.push([normName(k), s])));
-    list.sort((a, b) => b[0].length - a[0].length);
-    [n, ...alias].forEach(x => (KB_KW[x] = list));
-  });
-  return KB_KW;
-}
-/* 品名・お店の言葉から（その大分類にある小分類だけ） */
-function dictSub(text, cat) {
-  const list = kwIndex()[cat];
-  if (!list) return "";
-  const t = normName(text),
-    have = subsOf(cat);
-  const hit = list.find(([k, s]) => k && t.includes(k) && have.includes(s));
-  return hit ? hit[1] : "";
-}
-/* 品名を先に見て、なければお店の名前で */
-const dictSub2 = (memo, shop, cat) => dictSub(memo || "", cat) || dictSub(shop || "", cat);
-/* 前に同じ品名を入れたときの分類 → なければ言葉から。{cat, sub, why} */
-function guessCatSub(memo, shop, cat) {
-  const n = normName(memo);
-  if (n) {
-    const prev = items
-      .filter(i => i.sub && normName(i.memo) === n && CATS.includes(i.category) && subsOf(i.category).includes(i.sub))
-      .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-    if (prev) return { cat: prev.category, sub: prev.sub, why: "前に同じ品名をそう分けたため" };
-  }
-  const s = dictSub2(memo, shop, cat);
-  return s ? { cat, sub: s, why: "品名の言葉から" } : null;
-}
-
-/* ===================== はじめての移行 =====================
-  ・たたき台の大分類を足し、前の名前（娯楽・美容/衣服）はたたき台の名前に合わせる。並びもたたき台の順に
-  ・小分類・印を入れる。支払い方法の種類は名前から推測。今までの明細は品名から小分類を振る */
+/* 分類の名前を変える（同じ名前があればまとめる）。明細・ルール・決まって出るお金も付け替える */
 function catRenameCore(old, nn) {
   const L = MASTER.cats,
     idx = L.findIndex(x => x.n === old),
@@ -199,81 +40,38 @@ function catRenameCore(old, nn) {
   if (ex >= 0) {
     if (!L[ex].b && L[idx].b) L[ex].b = L[idx].b;
     L.splice(idx, 1);
-    KS.subs[nn] = kuniq([...subsOf(nn), ...subsOf(old)]);
-    if (!KS.look[nn] && KS.look[old]) KS.look[nn] = KS.look[old];
-    if (!KS.watch[nn] && KS.watch[old]) KS.watch[nn] = KS.watch[old];
-  } else {
-    L[idx].n = nn;
-    if (KS.subs[old]) KS.subs[nn] = KS.subs[old];
-    if (KS.look[old]) KS.look[nn] = KS.look[old];
-    if (KS.watch[old]) KS.watch[nn] = KS.watch[old];
-  }
-  delete KS.subs[old];
-  delete KS.look[old];
-  delete KS.watch[old];
-  KS.fixed.forEach(f => f.cat === old && (f.cat = nn));
-  if (ledger.filter.c === old) ledger.filter.c = nn;
-  if (graph.sel === old) graph.sel = nn;
-  if (entry.open && entry.d.category === old) entry.d.category = nn;
+  } else L[idx].n = nn;
+  kbRenameRef("cats", old, nn);
   applyMaster();
   return k;
 }
-function kbMigrate() {
-  if (!KS || KS.v >= 2) return false;
-  if (KS.v < 1) kbMigrate1();
-  kbMigrate2();
-  KS.v = 2;
-  kbSaveAll();
-  return true;
-}
-/* 2つめの移行：「配達」を足して、ウーバー・出前などの明細を移す。外食と配達を見張る */
-const DELIV_RE = /ウーバー|uber|出前|デリバリー|wolt|ウォルト|\bmenu\b|ドアダッシュ|doordash/i;
-function kbMigrate2() {
-  if (!CATS.includes("配達")) {
-    const at = MASTER.cats.findIndex(x => x.n === "外食");
-    MASTER.cats.splice(at >= 0 ? at + 1 : MASTER.cats.length, 0, mkE("配達"));
-    applyMaster();
-  }
-  if (!KS.look["配達"]) KS.look["配達"] = { k: "配", c: 8 };
-  items = items.map(i => {
-    if (i.category !== "外食" && i.category !== "食費") return i;
-    if (!DELIV_RE.test(`${i.memo || ""} ${i.shop || ""} ${i.sub === "コンビニ・テイクアウト" ? "" : i.sub || ""}`)) return i;
-    const x = { ...i, category: "配達" };
-    delete x.sub;
-    return x;
+/* 設定で分類・支払い方法の名前を変えた（まとめた）とき：決まって出るお金の分も付け替える（kb-events.js の mRenameApply から） */
+function kbRenameRef(kind, old, nn) {
+  if (!KS) return;
+  let ch = false;
+  KS.fixed.forEach(f => {
+    if (kind === "cats" && f.cat === old) (f.cat = nn), (ch = true);
+    if (kind === "mets" && f.met === old) (f.met = nn), (ch = true);
   });
-  ["外食", "配達"].forEach(c => CATS.includes(c) && !KS.watch[c] && (KS.watch[c] = {}));
+  if (ch) saveKS();
 }
-function kbMigrate1() {
-  KB_DRAFT.forEach(([n, , alias]) => {
+function kbMigrate() {
+  if (!KS || KS.v >= 1) return false;
+  KB_DRAFT.forEach(([n, alias]) => {
     if (CATS.includes(n)) return;
     const a = alias.find(x => CATS.includes(x));
     if (a) catRenameCore(a, n);
     else MASTER.cats.push(mkE(n));
   });
-  /* 並び：たたき台の順 → ほかの大分類 → その他 */
+  /* 並び：たたき台の順 → ほかの分類 → その他 */
   const order = KB_DRAFT.map(d => d[0]);
   const draft = order.filter(n => n !== "その他").map(n => MASTER.cats.find(x => x.n === n));
   const rest = MASTER.cats.filter(x => !order.includes(x.n));
   MASTER.cats = [...draft, ...rest, MASTER.cats.find(x => x.n === "その他")].filter(Boolean);
   applyMaster();
-  KB_DRAFT.forEach(([n, k, , subs], i) => {
-    if (!KS.subs[n]) KS.subs[n] = subs.map(s => s[0]);
-    if (!KS.look[n]) KS.look[n] = { k, c: i };
-  });
-  CATS.forEach(c => KS.subs[c] || (KS.subs[c] = []));
-  METHODS.forEach(m => {
-    if (!KS.mkind[m]) {
-      const g = guessKind(m);
-      if (g) KS.mkind[m] = g;
-    }
-  });
-  items = items.map(i => {
-    if (i.sub || !subsOf(i.category).length) return i;
-    const s = dictSub2(i.memo, i.shop, i.category);
-    return s ? { ...i, sub: s } : i;
-  });
   KS.v = 1;
+  kbSaveAll();
+  return true;
 }
 /* 明細・マスタ・ルール・家計簿の設定をまとめて保存（送るのは変わったところだけ） */
 function kbSaveAll() {
@@ -284,9 +82,9 @@ function kbSaveAll() {
 }
 
 /* ===================== 毎月決まって出るお金 =====================
-  {id, n:名前, a:金額（毎回変わるものは最初の額）, cat, sub, day:毎月何日（31=末日）, met, vary:毎回変わる, memo, last:入れ終わった月 YYYY-MM, until:この月で終わり}
+  {id, n:名前, a:金額（毎回変わるものは最初の額）, cat, day:毎月何日（31=末日）, met, vary:毎回変わる, memo, last:入れ終わった月 YYYY-MM, until:この月で終わり}
   その日になると明細に入る（明細の ID は "fx-<id>-<月>" にして、2台で同時に入れても1件になるように）。
-  毎回変わるものは前回の額で「仮」（kari）として入り、直すまでお知らせを出す */
+  毎回変わるものは前回の額で「仮」（kari）として入り、直すまで明細に「仮」が付く */
 function fixedDate(m, day) {
   const [y, mm] = m.split("-").map(Number);
   const last = new Date(y, mm, 0).getDate();
@@ -338,636 +136,131 @@ function fixedStart(f, past) {
   else f.last = fixedDate(cur, f.day) <= td ? cur : prev;
 }
 const kariItems = () => items.filter(i => i.kari).sort((a, b) => (a.date < b.date ? -1 : 1));
+/* クラウドから読み込んだあと（kb.js の onRemote）：移行と自動入力 */
 function kbAfterSync() {
   const a = kbMigrate(),
     b = fixedRun();
   if (a || b) render();
 }
+/* 設定の一覧に出す一言 */
+function fixSummary() {
+  if (!KS) return "";
+  const act = KS.fixed.filter(f => !fxEnded(f)),
+    k = kariItems().length;
+  return act.length ? `${act.length}件・月 ${yen(act.reduce((s, f) => s + fxAmount(f), 0))}${k ? `・仮 ${k}件` : ""}` : "まだありません";
+}
 
-/* ===================== 画面の状態 ===================== */
-const KB2_PAGES = { top: renderKhome, klist: renderKlist, kset: renderKset, kcat: renderKcat, kmet: renderKmet, kfix: renderKfix, kexp: renderKexp, ksum: renderKsum };
-const k2 = {
-  menu: null, // 開いている ⋯ のメニュー
-  edit: null, // その場で名前を入れている欄 {t, n?}
-  metAdd: null, // 支払い方法を追加する欄 {n, kind}
-  armed: null, // 2回押すと消す
-  p: null, // 集計・明細の月度（null は今の月度）
-  sum: "cat", // 集計の切り替え cat / met
-  sopen: new Set(), // 集計で開いている行
-  exp: { secs: { cats: true, kinds: true, mets: true, fixed: true, items: true }, per: "all", pm: "", fmt: "json" },
+/* ===================== 設定の画面（#st-kb2） ===================== */
+const kx = {
+  form: null, // 決まって出るお金の入力欄 {id, past, f}
+  armed: null,
+  exp: { secs: { cats: true, mets: true, fixed: true, items: true }, per: "all", pm: "", fmt: "json" },
 };
-function kb2Render(t) {
-  const f = KB2_PAGES[t];
-  if (!f || !KS) return;
-  f();
+function kb2Settings(pg) {
+  const el = $("st-kb2");
+  if (!el || !KS) return;
+  el.innerHTML = pg === "kexp" ? expHTML() : fixHTML();
 }
-const kRe = () => kb2Render(view.tab);
-const menuKey = (...a) => a.join("\u0001");
-const watchCats = () => CATS.filter(c => KS.watch[c]);
-
-/* ===================== 家計簿のトップ ===================== */
-/* 見張る分類の、この月度の額・回数・目標・ペース */
-function watchData(p) {
-  const cur = kitemsIn(p),
-    prev = prevItems(p),
-    isNow = p === thisPeriod(),
-    dim = FIN.periodDays(p),
-    upto = isNow ? FIN.dayIndex(today(), p) + 1 : dim;
-  return watchCats().map(c => {
-    const ci = cur.filter(i => i.category === c),
-      pi = prev.filter(i => i.category === c);
-    const v = sumOf(ci),
-      n = ci.length,
-      b = budgetOf(c),
-      nmax = (KS.watch[c] || {}).n || 0;
-    /* このペースで月度の終わりまで使ったら */
-    const proj = isNow && upto > 0 ? Math.round((v / upto) * dim) : v,
-      nproj = isNow && upto > 0 ? Math.round((n / upto) * dim) : n;
-    return { c, v, n, b, nmax, pv: sumOf(pi), pn: pi.length, proj, nproj, mark: upto / dim, isNow };
-  });
-}
-function renderKhome() {
-  const p = thisPeriod(),
-    td = today(),
-    cur = kitemsIn(p),
-    prev = prevItems(p);
-  const tot = sumOf(cur),
-    ptot = sumOf(prev),
-    left = FIN.periodDays(p) - FIN.dayIndex(td, p);
-  const kari = kariItems();
-  const banner = kari.length
-    ? `<button type="button" class="kbanner kbtn" data-tab="kfix">${KI.warn}<span><b>仮のまま ${kari.length}件</b><br>${esc(kuniq(kari.map(i => i.memo)).join("・"))}を届いた額に直してください</span>${KI.chev}</button>`
-    : "";
-  const hero = `<section class="kcard khero"><div class="khero-t"><div><small>今月度に使った額</small><b class="num">${yen(tot)}</b></div><div class="khero-r"><small>${cmpLabel(p)} ${yen(ptot)}</small>${kdiff(tot - ptot)}</div></div>
-    <button type="button" class="lbtn pri big kplus" data-kentry="">${SV('<path d="M12 5v14M5 12h14"/>', 22)}支出を入れる</button>
-    <span class="khero-s">${kPeriodRange(p)}・あと${left}日</span></section>`;
-  $("v-top").innerHTML = `<div class="kwrap kwide"><header class="lh"><div class="lh-t"><h1>家計簿</h1><span class="lh-s">${md(td)}（${lwd(td)}）</span></div><button type="button" class="lh-gear" data-tab="kset" aria-label="家計簿の設定">${GEAR}</button></header>
-  <div class="lgrid"><div class="lcol">${banner}${hero}${watchHTML(p)}</div><div class="lcol">${todayHTML(td)}${homeLinksHTML()}</div></div></div>`;
-}
-function watchHTML(p) {
-  const ws = watchData(p);
-  if (!ws.length)
-    return sec("減らしたいもの", "", `<p class="lp">外食・配達のように減らしたい分類を選ぶと、ここで今月の金額と回数を見張れます。</p><button type="button" class="lbtn" data-tab="kcat">減らしたい分類を選ぶ</button>`);
-  const rows = ws
-    .map(w => {
-      const over = w.b && w.v > w.b,
-        warn = !over && w.b && w.proj > w.b;
-      const nover = w.nmax && w.n > w.nmax,
-        nwarn = !nover && w.nmax && w.nproj > w.nmax;
-      const lines = [];
-      if (w.b) lines.push(over ? `<span class="bad">予算 ${yen(w.b)} を ${yen(w.v - w.b)} 超えています</span>` : `予算 ${yen(w.b)} まで あと <b class="num">${yen(w.b - w.v)}</b>`);
-      if (w.nmax) lines.push(nover ? `<span class="bad">${w.nmax}回までを ${w.n - w.nmax}回 超えています</span>` : `${w.nmax}回まで あと <b class="num">${w.nmax - w.n}回</b>`);
-      const tip = w.isNow && (warn || nwarn) ? `<span class="kwarn">このペースだと${warn ? `月 ${yen(w.proj)}` : ""}${warn && nwarn ? "・" : ""}${nwarn ? `${w.nproj}回` : ""}になります</span>` : "";
-      const bar = w.b ? `<div class="lbar${over ? " bad" : warn ? " warn" : ""}"><i style="width:${pct(w.v, w.b)}%"></i>${w.isNow ? `<u style="left:${(w.mark * 100).toFixed(1)}%"></u>` : ""}</div>` : "";
-      return `<button type="button" class="kwt" data-kitems="c" data-kc="${esc(w.c)}"><span class="kwt-t">${markHTML(w.c)}<span class="kwt-n"><b>${esc(w.c)}</b><small>${w.n}回・前の月度 ${w.pn}回</small></span><span class="kwt-v"><b class="num">${yen(w.v)}</b>${kdiff(w.v - w.pv)}</span></span>${bar}${lines.length ? `<span class="kwt-s">${lines.join("<i>・</i>")}</span>` : `<span class="kwt-s mu">予算と回数の目標は、設定の「分類」で決められます</span>`}${tip}</button>`;
-    })
-    .join("");
-  return sec("減らしたいもの", `<button type="button" class="llink" data-tab="kcat">変える</button>`, `<div class="kwts">${rows}</div>`);
-}
-function itemRow(i, withDate) {
-  const sub = [withDate ? `${md(i.date)}（${lwd(i.date)}）` : "", i.category, i.method].filter(Boolean).join("・");
-  const name = i.memo && i.memo !== i.category ? i.memo : i.category;
-  return `<button type="button" class="krc" data-kedit="${esc(i.id)}">${markHTML(i.category, 1)}<span class="krc-t"><b>${esc(name)}${i.kari ? `<em class="ltag">仮</em>` : ""}</b><small>${esc(sub)}</small></span><span class="num">${yen(i.amount)}</span></button>`;
-}
-function todayHTML(td) {
-  const its = items.filter(i => i.date === td);
-  return sec(
-    "今日の支出",
-    its.length ? `<b class="num">${yen(sumOf(its))}</b>` : "",
-    its.length ? `<div class="krcs">${its.map(i => itemRow(i)).join("")}</div>` : `<p class="lp mu">今日はまだ入っていません</p>`,
-  );
-}
-function homeLinksHTML() {
-  const L = (tab, t, s) => `<button type="button" class="llk" data-tab="${tab}"><b>${t}</b><small>${s}</small></button>`;
-  return sec("詳しく見る", "", `<div class="llks">${L("ksum", "集計", "分類・支払い方法ごと")}${L("klist", "明細", "1件ずつ見る・直す")}${L("kfix", "決まって出るお金", "家賃・携帯など")}${L("kset", "家計簿の設定", "分類・目標・支払い方法")}</div>`);
-}
-
-/* ===================== 明細（月度の一覧） ===================== */
-function perNavHTML(p) {
-  const canNext = p < thisPeriod();
-  return `<div class="kper"><button type="button" data-kper="-1" aria-label="前の月度">‹</button><div><b>${FIN.periodLabel(p)}</b><small>${kPeriodRange(p)}${p === thisPeriod() ? `・今日 ${md(today())}` : ""}</small></div><button type="button" data-kper="1" aria-label="次の月度"${canNext ? "" : " disabled"}>›</button></div>`;
-}
-function renderKlist() {
-  const p = k2.p || thisPeriod(),
-    list = kitemsIn(p).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  const days = [];
-  list.forEach(i => {
-    const last = days[days.length - 1];
-    if (last && last.d === i.date) last.list.push(i);
-    else days.push({ d: i.date, list: [i] });
-  });
-  const body = days.length
-    ? days.map(g => `<h2 class="kday"><span>${md(g.d)}（${lwd(g.d)}）</span><b class="num">${yen(sumOf(g.list))}</b></h2><div class="kcard krcs">${g.list.map(i => itemRow(i)).join("")}</div>`).join("")
-    : `<section class="lc"><p class="lp mu">この月度の明細はまだありません</p></section>`;
-  $("v-klist").innerHTML = `<div class="kwrap">${khead("明細", "top", `<button type="button" class="lbtn sm pri" data-kentry="">＋ 入れる</button>`)}
-  ${perNavHTML(p)}
-  <div class="kcard ktot"><div class="ktot-l"><small>${list.length}件</small><b class="num">${yen(sumOf(list))}</b></div></div>
-  ${body}</div>`;
-}
-
-/* ===================== 設定のトップ ===================== */
-function renderKset() {
-  const fx = KS.fixed.filter(f => !fxEnded(f));
-  const kari = kariItems().length;
-  const nw = watchCats().length;
-  const row = (tab, ic, t, s, extra = "", g) =>
-    `<button type="button" class="krow" data-tab="${tab}"><span class="kic${g ? " g" : ""}">${ic}</span><span class="kt"><b>${t}</b><small>${s}</small></span>${extra}${KI.chev}</button>`;
-  $("v-kset").innerHTML = `<div class="kwrap">${khead("家計簿の設定", "top")}
-  <h2 class="ksec">家計簿のしくみ</h2>
-  <div class="kcard">${row("kcat", KI.cat, "分類と目標", `${CATS.length}の分類・見張り ${nw}つ・予算と回数の目標`)}${row("kmet", KI.card, "支払い方法と種類", `${METHODS.length}の支払い方法・${KS.kinds.length}の種類`)}${row(
-    "kfix",
-    KI.cal,
-    "毎月決まって出るお金",
-    fx.length ? `${fx.length}件・月 ${yen(fx.reduce((s, f) => s + fxAmount(f), 0))}` : "まだありません",
-    kari ? `<span class="kbadge">仮 ${kari}件</span>` : "",
-  )}</div>
-  <h2 class="ksec">月度</h2>
-  <div class="kcard"><button type="button" class="krow" data-lsettings="inc"><span class="kt"><b>月度の始まり（給料日）</b><small>今の月度 ${kPeriodRange(thisPeriod())}</small></span><span class="kval num">${FIN.paydayNum()}日</span>${KI.chev}</button></div>
-  <h2 class="ksec">データ</h2>
-  <div class="kcard">${row("kexp", KI.dl, "書き出し", "分類・支払い方法・固定費・明細を1つのファイルに", "", 1)}${row("rules", KI.more, "そのほかの設定", "自動分類ルール・収入・支払いの設定など", "", 1)}</div></div>`;
-}
-
-/* ===================== 分類（予算・回数の目標・見張る） ===================== */
-function renderKcat() {
-  const p = thisPeriod();
-  const cnt = {};
-  kitemsIn(p).forEach(i => (cnt[i.category] = (cnt[i.category] || 0) + 1));
-  const rows = CATS.map(c => {
-    const x = MASTER.cats.find(m => m.n === c) || {},
-      w = KS.watch[c];
-    const sub = [`今月度 ${cnt[c] || 0}回`, x.b ? `予算 ${yen(x.b)}` : "", w && w.n ? `${w.n}回まで` : ""].filter(Boolean).join("・");
-    return `<div class="ksr kcr" data-sortrow data-kc="${esc(c)}">${GRIP("kcat")}<button type="button" class="kcr-t" data-kcedit="${esc(c)}">${markHTML(c)}<span class="ksr-n"><b>${esc(c)}</b><small>${sub}</small></span>${w ? `<span class="kchip on">見張る</span>` : ""}${KI.chev}</button></div>`;
-  }).join("");
-  $("v-kcat").innerHTML = `<div class="kwrap">${khead("分類と目標", "kset")}
-  <p class="khint">分類をタップで、名前・色・予算・回数の目標・見張るかを変えられます。⠿ を押さえたまま上下に動かすと並べ替え。「見張る」にした分類は、家計簿のトップに金額と回数が出ます。</p>
-  <div class="kcard kcats1">${rows}</div>
-  <button type="button" class="kaddbig" data-kcnew="1">＋ 分類を追加</button></div>`;
-}
-function editRowHTML(v, label) {
-  return `<div class="kedit"><input type="text" id="k-edit" value="${esc(v)}" aria-label="${label}" placeholder="${label}" enterkeyhint="done" autocomplete="off"><button type="button" class="lbtn sm pri" data-keditok="1">保存</button><button type="button" class="lbtn sm" data-keditno="1">やめる</button></div>`;
-}
-function focusEdit() {
-  const el = $("k-edit");
-  if (el && document.activeElement !== el) {
-    el.focus();
-    el.select();
-  }
-}
-SORT_DONE.kcat = (box, rows) => {
-  const order = rows.map(r => r.dataset.kc);
-  const nl = order.map(n => MASTER.cats.find(x => x.n === n)).filter(Boolean);
-  if (nl.length === MASTER.cats.length) {
-    MASTER.cats = nl;
-    applyMaster();
-    saveMaster();
-  }
-  render();
-};
-/* 名前の確定（その場の欄） */
-function editCommit() {
-  const e = k2.edit,
-    el = $("k-edit");
-  if (!e || !el) return;
-  const v = el.value.trim();
-  if (!v) return ltoast("名前を入れてください");
-  if (e.t === "met") {
-    if (v !== e.n) metRename(e.n, v);
-    k2.edit = null;
-  } else if (e.t === "addkind") {
-    if (KS.kinds.includes(v)) return ltoast(`「${v}」はもうあります`);
-    KS.kinds.push(v);
-    k2.edit = null;
-    saveKS();
-  } else if (e.t === "kind") {
-    if (v !== e.n) kindRename(e.n, v);
-    k2.edit = null;
-  }
-  render();
-}
-/* 分類の名前・印・色・予算・回数の目標・見張るのシート（追加も同じ） */
-function catEditOpen(c) {
-  const x = c ? MASTER.cats.find(m => m.n === c) : null;
-  const l = c ? lookOf(c) : { k: "", c: CATS.length % KB_PAL.length };
-  const w = c ? KS.watch[c] : null;
-  openSheet({ k: "kcatedit", orig: c || null, f: { n: c || "", k: c ? l.k : "", c: l.c, b: x && x.b ? x.b : "", w: !!w, nmax: w && w.n ? w.n : "" } });
-}
-function catEditHTML() {
-  const s = lv.sheet,
-    f = s.f;
-  const sw = KB_PAL.map(
-    (p, i) => `<button type="button" class="ksw${f.c === i ? " on" : ""}" data-kcol="${i}" style="--a:${p[0]};--c:${p[2]}" aria-label="色 ${i + 1}" aria-pressed="${f.c === i}"></button>`,
-  ).join("");
-  const p = KB_PAL[f.c];
-  const prev = `<span class="kmk big" style="--a:${p[0]};--b:${p[1]};--c:${p[2]};--d:${p[3]}" aria-hidden="true">${esc(f.k || [...f.n][0] || "・")}</span>`;
-  return {
-    t: s.orig ? `「${s.orig}」を変える` : "分類を追加",
-    b: `<div class="kprev">${prev}<label class="lfld" style="flex:1">名前<input type="text" data-kff="n" value="${esc(f.n)}" placeholder="例：タバコ・飲み会"${s.orig ? "" : " data-focus"}></label></div>
-    <label class="kswitch"><input type="checkbox" data-kfw${f.w ? " checked" : ""}><span><b>減らしたいものとして見張る</b><small>家計簿のトップに、今月の金額と回数が出ます</small></span></label>
-    <div class="lfld2"><label class="lfld">予算（月度）<span class="ldl-a big"><span aria-hidden="true">¥</span><input type="number" inputmode="numeric" data-nocalc data-kff="b" value="${esc(f.b)}" placeholder="なし"></span></label>
-    <label class="lfld">回数の目標（月度）<span class="ldl-a big"><input type="number" inputmode="numeric" data-nocalc data-kff="nmax" value="${esc(f.nmax)}" placeholder="なし"><span aria-hidden="true">回まで</span></span></label></div>
-    <label class="lfld">印（1文字）<input type="text" data-kff="k" value="${esc(f.k)}" maxlength="2" placeholder="空なら名前の1文字目"></label>
-    <div class="lfld">色<div class="ksws">${sw}</div></div>
-    ${s.orig ? `<button type="button" class="llink bad kdel" data-kcdel="${esc(s.orig)}">この分類を消す</button>` : ""}`,
-    f: `<button type="button" class="lbtn pri big" data-kcsave="1">${s.orig ? "保存する" : "追加する"}</button>`,
-  };
-}
-function catEditSave() {
-  const s = lv.sheet,
-    f = s.f,
-    n = String(f.n || "").trim();
-  if (!n) return ltoast("名前を入れてください");
-  if (n !== s.orig && (CATS.includes(n) || METHODS.includes(n))) return ltoast(`「${n}」はもうあります`);
-  let c = s.orig;
-  if (!c) {
-    MASTER.cats.push(mkE(n));
-    c = n;
-  } else if (n !== c) {
-    const k = catRenameCore(c, n);
-    ltoast(`「${c}」を「${n}」に変えました（明細 ${k}件）`);
-    c = n;
-  }
-  const m = MASTER.cats.find(x => x.n === c);
-  const b = Math.round(Number(f.b) || 0);
-  if (b > 0) m.b = b;
-  else delete m.b;
-  const k = [...String(f.k || "").trim()][0];
-  KS.look[c] = { c: f.c };
-  if (k) KS.look[c].k = k;
-  const nmax = Math.round(Number(f.nmax) || 0);
-  if (f.w) KS.watch[c] = nmax > 0 ? { n: nmax } : {};
-  else delete KS.watch[c];
-  applyMaster();
-  closeSheet();
-  kbSaveAll();
-  render();
-}
-/* 分類を消す：明細を別の分類へ移してから */
-function catDelHTML() {
-  const s = lv.sheet,
-    c = s.c,
-    n = items.filter(i => i.category === c).length;
-  const others = CATS.filter(x => x !== c);
-  const nfx = KS.fixed.filter(f => f.cat === c).length;
-  return {
-    t: `「${c}」を消す`,
-    b: `<p class="lp">${n ? `この分類の明細が <b>${n}件</b>あります。消す前に移す先を選んでください。` : "この分類の明細はありません。"}</p>
-    ${n || nfx ? `<label class="lfld">移す先の分類<select data-native data-kto>${others.map(x => `<option${x === s.to ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label>` : ""}
-    <p class="lp lfoot">決まって出るお金・自動分類ルールでこの分類を使っている分も、移す先に付け替えます。予算と目標はなくなります。</p>`,
-    f: `<div class="lrow2"><button type="button" class="lbtn" data-lclose>やめる</button><button type="button" class="lbtn kdanger" data-kcdelok="1">${n ? `${n}件を移して消す` : "消す"}</button></div>`,
-  };
-}
-function catDelete() {
-  const s = lv.sheet,
-    c = s.c,
-    to = s.to;
-  if (CATS.length <= 1) return ltoast("最後の1つは消せません");
-  if (!CATS.includes(to) || to === c) return ltoast("移す先を選んでください");
-  const undo = lifeSnapKS();
-  let k = 0;
-  items = items.map(i => {
-    if (i.category !== c) return i;
-    k++;
-    const x = { ...i, category: to };
-    delete x.sub;
-    return x;
-  });
-  KS.fixed.forEach(f => {
-    if (f.cat === c) {
-      f.cat = to;
-      f.sub = "";
-    }
-  });
-  rules = rules.map(r => {
-    const x = JSON.parse(JSON.stringify(r));
-    if (x.cat === c) x.cat = to;
-    if (x.from === c) x.from = to;
-    if (x.to === c) x.to = to;
-    if (x.set && x.set.category === c) x.set.category = to;
-    return x;
-  });
-  MASTER.cats = MASTER.cats.filter(x => x.n !== c);
-  delete KS.subs[c];
-  delete KS.look[c];
-  delete KS.watch[c];
-  k2.menu = null;
-  if (ledger.filter.c === c) ledger.filter.c = "";
-  applyMaster();
-  closeSheet();
-  kbSaveAll();
-  render();
-  ltoast(`「${c}」を消しました（明細 ${k}件を「${to}」へ）`, undo);
-}
-/* 取り消し用：明細・マスタ・ルール・家計簿の設定を控える */
-function lifeSnapKS() {
-  const s = { it: cj(items), ms: cj(MASTER), ru: cj(rules), ks: cj(KS) };
-  return () => {
-    items = JSON.parse(s.it);
-    MASTER = normMaster(JSON.parse(s.ms));
-    rules = JSON.parse(s.ru);
-    KS = normKS(JSON.parse(s.ks));
-    applyMaster();
-    kbSaveAll();
-    render();
-  };
-}
-
-/* ===================== 支払い方法と種類 ===================== */
-function renderKmet() {
-  const p = thisPeriod();
-  const cnt = {};
-  kitemsIn(p).forEach(i => (cnt[i.method] = (cnt[i.method] || 0) + 1));
-  const rows = METHODS.map(n => {
-    const mk = menuKey("m", n),
-      kd = metKind(n);
-    if (k2.edit && k2.edit.t === "met" && k2.edit.n === n) return editRowHTML(n, "支払い方法の名前");
-    const menu =
-      k2.menu === mk
-        ? `<div class="kmenu"><span class="klbl kfull">種類</span>${KS.kinds.map(k => `<button type="button" class="kc sm" data-kmk="${esc(k)}" data-kn="${esc(n)}" aria-pressed="${kd === k}">${esc(k)}</button>`).join("")}<span class="kbr"></span><button type="button" data-kmren="${esc(n)}">名前を変える</button><button type="button" class="bad" data-kmdel="${esc(n)}">消す</button></div>`
-        : "";
-    return (
-      `<div class="ksr km" data-sortrow data-kn="${esc(n)}">${GRIP("kmet")}<span class="ksr-n"><b>${esc(n)}</b><small>今月度 ${cnt[n] || 0}件</small></span>${kd ? `<span class="kchip">${esc(kd)}</span>` : `<span class="kchip wn">種類なし</span>`}<button type="button" class="kdot" data-kmenu="m" data-kn="${esc(n)}" aria-label="${esc(n)}のメニュー" aria-expanded="${k2.menu === mk}">⋯</button></div>` + menu
-    );
-  }).join("");
-  const a = k2.metAdd;
-  const add = a
-    ? `<div class="kcard kform kon"><b>支払い方法を追加</b><label class="lfld">名前<input type="text" id="k-metn" value="${esc(a.n)}" placeholder="例：楽天カード" autocomplete="off"></label><div class="klbl">種類</div><div class="kchips" role="group" aria-label="種類">${KS.kinds
-        .map(k => `<button type="button" class="kc" data-kmak="${esc(k)}" aria-pressed="${a.kind === k}">${esc(k)}</button>`)
-        .join("")}</div><div class="lrow2"><button type="button" class="lbtn" data-kmano="1">やめる</button><button type="button" class="lbtn pri" data-kmaok="1">追加する</button></div></div>`
-    : `<button type="button" class="kaddbig" data-kmadd="1">＋ 支払い方法を追加</button>`;
-  const kc = {};
-  METHODS.forEach(n => metKind(n) && (kc[metKind(n)] = (kc[metKind(n)] || 0) + 1));
-  const kinds = KS.kinds
-    .map(k => {
-      const mk = menuKey("k", k);
-      if (k2.edit && k2.edit.t === "kind" && k2.edit.n === k) return editRowHTML(k, "種類の名前");
-      return (
-        `<div class="ksr" data-sortrow data-kk="${esc(k)}">${GRIP("kkind")}<span class="ksr-n">${esc(k)}</span><small>${kc[k] || 0}つ</small><button type="button" class="kdot" data-kmenu="k" data-kk="${esc(k)}" aria-label="${esc(k)}のメニュー" aria-expanded="${k2.menu === mk}">⋯</button></div>` +
-        (k2.menu === mk
-          ? `<div class="kmenu sub"><button type="button" data-kkren="${esc(k)}">名前を変える</button><button type="button" class="bad" data-kkdel="${esc(k)}">${k2.armed === "kk" + k ? "もう一度押すと消す" : "消す"}</button></div>`
-          : "")
-      );
-    })
-    .join("");
-  const addKind = k2.edit && k2.edit.t === "addkind" ? editRowHTML("", "新しい種類の名前") : `<button type="button" class="kadd" data-kkadd="1">＋ 種類を追加</button>`;
-  $("v-kmet").innerHTML = `<div class="kwrap">${khead("支払い方法と種類", "kset")}
-  <h2 class="ksec">支払い方法 <small>並び順＝入力するときの並び</small></h2>
-  <div class="kcard kmets">${rows}</div>${add}
-  <h2 class="ksec">種類 <small>⠿ で並べ替え・⋯ で名前を変える／消す</small></h2>
-  <div class="kcard"><div class="kkinds">${kinds}</div>${addKind}</div>
-  <p class="knote">「d払いはdカードから払われる」のようなつながりや、締め日・支払日は、次の「支払い・返済」の段階で設定します。</p></div>`;
-  focusEdit();
-}
-SORT_DONE.kmet = (box, rows) => {
-  const nl = rows.map(r => MASTER.mets.find(x => x.n === r.dataset.kn)).filter(Boolean);
-  if (nl.length === MASTER.mets.length) {
-    MASTER.mets = nl;
-    applyMaster();
-    saveMaster();
-  }
-  render();
-};
-SORT_DONE.kkind = (box, rows) => {
-  const nl = rows.map(r => r.dataset.kk);
-  if (nl.length === KS.kinds.length) {
-    KS.kinds = nl;
-    saveKS();
-  }
-  render();
-};
-function metRenameCore(old, nn) {
-  const L = MASTER.mets,
-    idx = L.findIndex(x => x.n === old),
-    ex = L.findIndex(x => x.n === nn);
-  if (idx < 0) return 0;
-  let k = 0;
-  items = items.map(i => (i.method === old ? (k++, { ...i, method: nn }) : i));
-  rules = rules.map(r => {
-    const x = JSON.parse(JSON.stringify(r));
-    if (x.met === old) x.met = nn;
-    if (x.set && x.set.method === old) x.set.method = nn;
-    return x;
-  });
-  if (ex >= 0) L.splice(idx, 1);
-  else L[idx].n = nn;
-  if (KS.mkind[old] && !KS.mkind[nn]) KS.mkind[nn] = KS.mkind[old];
-  delete KS.mkind[old];
-  KS.fixed.forEach(f => f.met === old && (f.met = nn));
-  if (ledger.filter.m === old) ledger.filter.m = nn;
-  if (entry.open && entry.d.method === old) entry.d.method = nn;
-  applyMaster();
-  return k;
-}
-function metRename(old, nn) {
-  if (CATS.includes(nn)) return ltoast(`「${nn}」は分類の名前にあります`);
-  const ex = METHODS.includes(nn);
-  const k = metRenameCore(old, nn);
-  kbSaveAll();
-  ltoast(ex ? `「${old}」を「${nn}」にまとめました（明細 ${k}件）` : `「${old}」を「${nn}」に変えました（明細 ${k}件）`);
-}
-function metDelHTML() {
-  const s = lv.sheet,
-    n = items.filter(i => i.method === s.n).length,
-    nfx = KS.fixed.filter(f => f.met === s.n).length;
-  return {
-    t: `「${s.n}」を消す`,
-    b: n || nfx
-      ? `<p class="lp">この支払い方法の明細が <b>${n}件</b>${nfx ? `、決まって出るお金が ${nfx}件` : ""}あります。消す前に移す先を選んでください。</p><label class="lfld">移す先<select data-native data-kto>${METHODS.filter(x => x !== s.n)
-          .map(x => `<option${x === s.to ? " selected" : ""}>${esc(x)}</option>`)
-          .join("")}</select></label><p class="lp lfoot">カードの締め日などの設定はなくなります。</p>`
-      : `<p class="lp">この支払い方法の明細はありません。消してよいですか？</p>`,
-    f: `<div class="lrow2"><button type="button" class="lbtn" data-lclose>やめる</button><button type="button" class="lbtn kdanger" data-kmdelok="1">${n ? `${n}件を移して消す` : "消す"}</button></div>`,
-  };
-}
-function metDelete() {
-  const s = lv.sheet;
-  if (METHODS.length <= 1) return ltoast("最後の1つは消せません");
-  const undo = lifeSnapKS();
-  const used = items.some(i => i.method === s.n) || KS.fixed.some(f => f.met === s.n);
-  let k = 0;
-  if (used) {
-    if (!METHODS.includes(s.to) || s.to === s.n) return ltoast("移す先を選んでください");
-    k = metRenameCore(s.n, s.to);
-  } else {
-    MASTER.mets = MASTER.mets.filter(x => x.n !== s.n);
-    delete KS.mkind[s.n];
-    applyMaster();
-  }
-  k2.menu = null;
-  closeSheet();
-  kbSaveAll();
-  render();
-  ltoast(`「${s.n}」を消しました${k ? `（明細 ${k}件を「${s.to}」へ）` : ""}`, undo);
-}
-function metAddSave() {
-  const a = k2.metAdd,
-    n = ($("k-metn") ? $("k-metn").value : a.n).trim();
-  if (!n) return ltoast("名前を入れてください");
-  if (CATS.includes(n) || METHODS.includes(n)) return ltoast(`「${n}」はもうあります`);
-  MASTER.mets.push(mkE(n));
-  if (a.kind) KS.mkind[n] = a.kind;
-  k2.metAdd = null;
-  applyMaster();
-  kbSaveAll();
-  render();
-  ltoast(`「${n}」を追加しました`);
-}
-function kindRename(old, nn) {
-  const ex = KS.kinds.includes(nn);
-  KS.kinds = ex ? KS.kinds.filter(k => k !== old) : KS.kinds.map(k => (k === old ? nn : k));
-  Object.keys(KS.mkind).forEach(m => KS.mkind[m] === old && (KS.mkind[m] = nn));
-  saveKS();
-  ltoast(ex ? `「${old}」を「${nn}」にまとめました` : `「${old}」を「${nn}」に変えました`);
-}
-function kindDelHTML() {
-  const s = lv.sheet;
-  const used = METHODS.filter(m => metKind(m) === s.n);
-  return {
-    t: `種類「${s.n}」を消す`,
-    b: `<p class="lp">${esc(used.join("・"))} がこの種類です。付け替える先を選んでください。</p><label class="lfld">付け替える先<select data-native data-kto><option value="">種類なし</option>${KS.kinds
-      .filter(k => k !== s.n)
-      .map(k => `<option${k === s.to ? " selected" : ""}>${esc(k)}</option>`)
-      .join("")}</select></label>`,
-    f: `<div class="lrow2"><button type="button" class="lbtn" data-lclose>やめる</button><button type="button" class="lbtn kdanger" data-kkdelok="1">付け替えて消す</button></div>`,
-  };
-}
-function kindDelete(k, to) {
-  KS.kinds = KS.kinds.filter(x => x !== k);
-  Object.keys(KS.mkind).forEach(m => {
-    if (KS.mkind[m] !== k) return;
-    if (to) KS.mkind[m] = to;
-    else delete KS.mkind[m];
-  });
-  k2.menu = null;
-  k2.armed = null;
-  saveKS();
-  render();
-  ltoast(`種類「${k}」を消しました`);
-}
-
-/* ===================== 毎月決まって出るお金 ===================== */
-function renderKfix() {
-  const p = thisPeriod(),
-    [ps, pe] = FIN.periodRange(p),
-    td = today();
-  const kari = kariItems();
-  const done = [],
-    soon = [],
-    later = [],
-    ended = [];
-  KS.fixed.forEach(f => {
-    const inP = fxItems(f).filter(i => i.date >= ps && i.date <= pe);
-    inP.forEach(i => done.push({ f, i, d: i.date }));
-    if (fxEnded(f)) return ended.push({ f, d: f.until });
-    const nx = fxNext(f);
-    if (!nx) return ended.push({ f, d: f.until });
-    if (nx <= pe) soon.push({ f, d: nx });
-    else later.push({ f, d: nx });
-  });
-  const by = (a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
-  const row = (x, kind) => {
-    const f = x.f,
-      i = x.i,
-      isK = i && i.kari;
-    const sub = [f.cat, f.met, f.vary ? "毎回変わる" : ""].filter(Boolean).join("・");
-    const amt = i ? i.amount : fxAmount(f);
-    const st =
-      kind === "done"
-        ? isK
-          ? `<small class="kw">仮 前回の額</small>`
-          : `<small>${md(i.date)} 入った</small>`
-        : kind === "end"
-          ? `<small>${f.until ? `${+f.until.slice(5)}月で終わり` : "終わり"}</small>`
-          : `<small>${md(x.d)} に入る</small>`;
-    return `<button type="button" class="kfx${isK ? " kari" : ""}${kind === "end" ? " end" : ""}" data-kfx="${esc(f.id)}"><span class="kfx-d"><b>${f.day === 31 ? "末" : f.day}</b>日</span><span class="kt"><b>${esc(f.n)}</b><small>${esc(sub)}</small></span><span class="kfx-a num">${yen(amt)}${st}</span></button>`;
-  };
-  const list = (title, arr, kind) => (arr.length ? `<h2 class="ksec">${title}</h2><div class="kcard">${arr.sort(by).map(x => row(x, kind)).join("")}</div>` : "");
-  const act = KS.fixed.filter(f => !fxEnded(f));
-  const tot = act.reduce((s, f) => s + fxAmount(f), 0),
-    got = done.reduce((s, x) => s + x.i.amount, 0),
-    rest = soon.reduce((s, x) => s + fxAmount(x.f), 0);
-  const banner = kari.length
-    ? `<div class="kbanner">${KI.warn}<span><b>仮のまま ${kari.length}件</b><br>${esc(kuniq(kari.map(i => i.memo)).join("・"))}は前回の額で入っています。届いた額に直してください。</span></div>`
-    : "";
-  $("v-kfix").innerHTML = `<div class="kwrap">${khead("毎月決まって出るお金", "kset", `<button type="button" class="lbtn sm pri" data-kfxnew="1">＋ 追加</button>`)}
-  ${banner}
-  ${
-    KS.fixed.length
-      ? `<div class="kcard ktri"><div><small>月の合計</small><b class="num">${yen(tot)}</b></div><div><small>今月度 入った</small><b class="num">${yen(got)}</b></div><div><small>これから</small><b class="num">${yen(rest)}</b></div></div>`
-      : `<section class="lc"><p class="lp">家賃・携帯・サブスクのように毎月出るお金を登録すると、その日に明細へ自動で入ります。電気・ガスのように毎回変わるものは、前回の額で「仮」として入ります。</p><button type="button" class="lbtn pri" data-kfxnew="1">＋ 最初の1件を登録する</button></section>`
-  }
-  ${list("これから入る", soon, "soon")}${list(`今月度もう入った（${md(ps)}〜）`, done, "done")}${list("次の月度から", later, "later")}${list("終わったもの", ended, "end")}
-  ${KS.fixed.length ? `<p class="khint">額が決まっているものは、その日に明細へ自動で入ります。毎回変わるものは前回の額で「仮」として入り、直すまでホームにお知らせが出ます。</p>` : ""}</div>`;
-}
+const kRe = () => kb2Settings(setting.tab);
+const optsOf = (arr, v) => arr.map(x => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join("");
 const DAY_OPTS = v => Array.from({ length: 31 }, (_, k) => k + 1).map(d => `<option value="${d}"${d === v ? " selected" : ""}>${d === 31 ? "末日" : d + "日"}</option>`).join("");
-function fixOpen(id) {
-  const f = id ? KS.fixed.find(x => x.id === id) : null;
-  const cat = CATS[0];
-  openSheet({
-    k: "kfixed",
-    id: f ? f.id : null,
-    past: true,
-    f: f ? { ...f } : { n: "", a: "", vary: false, cat, sub: "", day: Number(today().slice(8)), met: lastMethod(), memo: "" },
-  });
-}
+
 function fixHTML() {
-  const s = lv.sheet,
+  const p = thisPeriod(),
+    [ps, pe] = FIN.periodRange(p);
+  const kari = kariItems();
+  const kb = kari.length
+    ? `<div class="setsec">仮のまま（届いた額に直してください）</div><div class="setgrp">${kari
+        .map(
+          i => `<div class="kxk"><div class="kxk-t"><b>${esc(i.memo)}</b><span class="mu">${md(i.date)} に前回の額 ${yen(i.amount)} で入った分</span></div><div class="kxk-r"><input type="number" inputmode="numeric" data-nocalc id="kxk-${esc(i.id)}" placeholder="届いた額" aria-label="${esc(i.memo)}の届いた額"><button type="button" class="pri" data-kxkfix="${esc(i.id)}">直す</button><button type="button" class="ghost" data-kxkok="${esc(i.id)}">この額で合っている</button></div></div>`,
+        )
+        .join("")}</div>`
+    : "";
+  const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const rows = KS.fixed
+    .map(f => {
+      const ended = fxEnded(f),
+        nx = ended ? null : fxNext(f),
+        got = fxItems(f).filter(i => i.date >= ps && i.date <= pe)[0];
+      const st = ended || !nx ? `${f.until ? `${+f.until.slice(5)}月で終わり` : "終わり"}` : got ? `${md(got.date)} 入った${got.kari ? "（仮）" : ""}` : `${md(nx)} に入る`;
+      return {
+        key: ended || !nx ? "9" : nx,
+        html: `<button type="button" class="setrow kxf${ended ? " end" : ""}" data-kxf="${esc(f.id)}"><span class="kxf-d">${f.day === 31 ? "末" : f.day}<small>日</small></span><span class="setl"><b>${esc(f.n)}</b><small class="mu">${esc([f.cat, f.met, f.vary ? "毎回変わる" : ""].filter(Boolean).join("・"))}</small></span><span class="setv"><b class="num">${yen(fxAmount(f))}</b><small class="mu">${st}</small></span>${SET_CV}</button>`,
+      };
+    })
+    .sort((a, b) => by(a.key, b.key))
+    .map(x => x.html)
+    .join("");
+  const act = KS.fixed.filter(f => !fxEnded(f));
+  const tot = act.reduce((s, f) => s + fxAmount(f), 0);
+  return `<div class="mu st-desc">家賃・携帯・サブスクのように毎月出るお金を登録すると、その日に明細へ自動で入ります。電気・ガスのように毎回変わるものは、前回の額で「仮」として入ります（明細に「仮」と付きます）。</div>
+  ${kb}
+  ${KS.fixed.length ? `<div class="setsec">登録したもの<span class="kxtot">月 ${yen(tot)}</span></div><div class="setgrp">${rows}</div>` : ""}
+  ${kx.form ? fixFormHTML() : `<div class="row mt8"><button type="button" class="pri grow" data-kxnew="1">＋ 決まって出るお金を追加</button></div>`}`;
+}
+function fixFormHTML() {
+  const s = kx.form,
     f = s.f,
     orig = s.id ? KS.fixed.find(x => x.id === s.id) : null;
-  const kari = orig ? fxItems(orig).filter(i => i.kari) : [];
-  const kb = kari
-    .map(
-      i => `<div class="kkari"><b>${md(i.date)} に仮で入った分</b><div class="kkari-r"><s class="num">${yen(i.amount)}</s><span aria-hidden="true">→</span><input type="number" inputmode="numeric" data-nocalc id="kk-${esc(i.id)}" placeholder="届いた額" aria-label="${md(i.date)}の届いた額"><button type="button" class="lbtn sm kwbtn" data-kkfix="${esc(i.id)}">直す</button></div><button type="button" class="llink" data-kkok="${esc(i.id)}">この額で合っている</button></div>`,
-    )
-    .join("");
-  return {
-    t: s.id ? "決まって出るお金を直す" : "決まって出るお金を登録",
-    b: `<label class="lfld">名前<input type="text" data-kff="n" value="${esc(f.n)}" placeholder="例：家賃・携帯・電気"${s.id ? "" : " data-focus"}></label>
-    <div class="lfld">金額<div class="lseg sm" role="radiogroup" aria-label="金額の決まり方"><button type="button" role="radio" data-kvary="0" aria-checked="${!f.vary}" ${!f.vary ? 'aria-current="page"' : ""}>毎月同じ額</button><button type="button" role="radio" data-kvary="1" aria-checked="${!!f.vary}" ${f.vary ? 'aria-current="page"' : ""}>毎回変わる</button></div>
-    <input type="number" inputmode="numeric" data-nocalc data-kff="a" value="${esc(f.a)}" placeholder="${f.vary ? "前回（いちばん最近）の額" : "毎月の額"}" aria-label="金額">
-    <span class="kfs">${f.vary ? "その日に前回の額で「仮」として入ります。届いたら直します。" : "その日に、この額で明細に入ります。"}</span></div>
-    ${kb}
-    <div class="lfld2"><label class="lfld">分類<select data-native data-kff="cat">${CATS.map(c => `<option${c === f.cat ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
-    <label class="lfld">毎月<select data-native data-kff="day">${DAY_OPTS(Number(f.day))}</select></label></div>
-    <div class="lfld">支払い方法<div class="kchips" role="group" aria-label="支払い方法">${METHODS.map(m => `<button type="button" class="kc" data-kfmet="${esc(m)}" aria-pressed="${f.met === m}">${esc(m)}</button>`).join("")}</div></div>
-    <label class="lfld">メモ<input type="text" data-kff="memo" value="${esc(f.memo)}" placeholder="例：契約番号の下4けた"></label>
-    ${!s.id ? `<label class="kck0"><input type="checkbox" data-kpast${s.past ? " checked" : ""}>今月度にもう過ぎた日の分も入れる</label>` : ""}
-    ${
-      s.id
-        ? `<div class="kfoot"><button type="button" class="llink" data-kfxend="1">${orig && orig.until ? (fxEnded(orig) ? "再開する" : `${+orig.until.slice(5)}月で終わり（取り消す）`) : "今月で終わりにする"}</button><button type="button" class="llink bad" data-kfxdel="1">${lv.armed === "fxdel" ? "もう一度押すと消す" : "消す"}</button></div><p class="lp lfoot">「終わりにする」は来月から入らなくなるだけで、今までの明細は残ります。消しても今までの明細は残ります。</p>`
-        : ""
-    }`,
-    f: `<button type="button" class="lbtn pri big" data-kfxsave="1">${s.id ? "保存する" : "登録する"}</button>`,
-  };
+  return `<div class="rform kxform" id="kxform"><b>${s.id ? `「${esc(orig ? orig.n : "")}」を直す` : "決まって出るお金を追加"}</b>
+  <div class="rv">
+    <label class="full">名前<input type="text" data-kxf2="n" value="${esc(f.n)}" placeholder="例：家賃・携帯・電気" autocomplete="off"></label>
+    <label>金額<input type="number" inputmode="numeric" data-nocalc data-kxf2="a" value="${esc(f.a)}" placeholder="${f.vary ? "前回の額" : "毎月の額"}"></label>
+    <label>毎月<select data-kxf2="day">${DAY_OPTS(Number(f.day))}</select></label>
+    <label class="full kxck"><input type="checkbox" class="ck" data-kxvary${f.vary ? " checked" : ""}> 毎回額が変わる（前回の額で「仮」として入れる）</label>
+    <label>分類<select data-kxf2="cat">${optsOf(CATS, f.cat)}</select></label>
+    <label>支払い方法<select data-kxf2="met">${optsOf(METHODS, f.met)}</select></label>
+    <label class="full">メモ<input type="text" data-kxf2="memo" value="${esc(f.memo)}" placeholder="なくてもよい" autocomplete="off"></label>
+    ${s.id ? "" : `<label class="full kxck"><input type="checkbox" class="ck" data-kxpast${s.past ? " checked" : ""}> 今月度にもう過ぎた日の分も入れる</label>`}
+  </div>
+  <div class="row"><button type="button" class="pri grow" data-kxsave="1">${s.id ? "保存する" : "登録する"}</button><button type="button" class="ghost" data-kxno="1">やめる</button></div>
+  ${
+    s.id
+      ? `<div class="row kxfoot"><button type="button" class="ghost" data-kxend="1">${orig && orig.until ? (fxEnded(orig) ? "再開する" : `${+orig.until.slice(5)}月で終わり（取り消す）`) : "今月で終わりにする"}</button><button type="button" class="ghost delbtn" data-kxdel="1">消す</button></div><div class="mu">「終わりにする」は来月から入らなくなるだけで、今までの明細は残ります。消しても今までの明細は残ります。</div>`
+      : ""
+  }</div>`;
+}
+function fixOpen(id) {
+  const f = id ? KS.fixed.find(x => x.id === id) : null;
+  const last = [...items].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  kx.form = { id: f ? f.id : null, past: true, f: f ? { ...f } : { n: "", a: "", vary: false, cat: CATS[0], day: Number(today().slice(8)), met: last && METHODS.includes(last.method) ? last.method : METHODS[0], memo: "" } };
+  kx.armed = null;
+  kRe();
+  const el = $("kxform");
+  if (el) {
+    el.scrollIntoView({ block: "nearest" });
+    if (!id) el.querySelector('[data-kxf2="n"]').focus();
+  }
 }
 function fixedSave() {
-  const s = lv.sheet,
+  const s = kx.form,
     f = s.f;
   const n = String(f.n || "").trim(),
     a = Math.round(Number(f.a) || 0);
-  if (!n) return ltoast("名前を入れてください");
-  if (!(a > 0)) return ltoast("金額を入れてください");
-  if (!CATS.includes(f.cat)) return ltoast("分類を選んでください");
-  if (!METHODS.includes(f.met)) return ltoast("支払い方法を選んでください");
+  if (!n) return toast("名前を入れてください");
+  if (!(a > 0)) return toast("金額を入れてください");
+  if (!CATS.includes(f.cat)) return toast("分類を選んでください");
+  if (!METHODS.includes(f.met)) return toast("支払い方法を選んでください");
   const r = { n, a, vary: !!f.vary, cat: f.cat, sub: "", day: Math.min(31, Math.max(1, Number(f.day) || 1)), met: f.met, memo: String(f.memo || "").trim() };
-  if (s.id) {
-    const o = KS.fixed.find(x => x.id === s.id);
-    Object.assign(o, r);
-  } else {
+  if (!KS.v) KS.v = 1; // 移行の前でも保存できるように
+  if (s.id) Object.assign(KS.fixed.find(x => x.id === s.id), r);
+  else {
     const x = { id: uid(), ...r };
     fixedStart(x, s.past);
     KS.fixed.push(x);
   }
-  closeSheet();
+  kx.form = null;
   saveKS();
   fixedRun();
   render();
-  ltoast(s.id ? `「${n}」を保存しました` : `「${n}」を登録しました`);
+  kRe();
+  toast(s.id ? `「${n}」を保存しました` : `「${n}」を登録しました`);
 }
 /* 仮の額を直す（v が null なら、いまの額で合っている） */
 function kariFix(id, v) {
   const i = items.find(x => x.id === id);
   if (!i) return;
-  const undo = lifeSnapKS();
+  snap();
   items = items.map(x => {
     if (x.id !== id) return x;
     const y = { ...x };
@@ -976,66 +269,52 @@ function kariFix(id, v) {
     return y;
   });
   save();
-  lifeRender();
-  if (lv.sheet) renderSheet();
-  ltoast(`${i.memo} を ${yen(v != null ? v : i.amount)} にしました`, undo);
+  render();
+  kRe();
+  toast(`${i.memo} を ${yen(v != null ? v : i.amount)} にしました`, true);
 }
 
-/* ===================== 書き出し ===================== */
-function expPeriods() {
-  return [...new Set(items.map(i => FIN.periodOf(i.date)))].sort().reverse();
-}
+/* ===================== 家計簿の書き出し ===================== */
+const expPeriods = () => [...new Set(items.map(i => FIN.periodOf(i.date)))].sort().reverse();
 function expItems() {
-  const e = k2.exp;
-  if (e.per === "cur") return kitemsIn(thisPeriod());
-  if (e.per === "pick") return kitemsIn(e.pm || thisPeriod());
+  const e = kx.exp;
+  if (e.per === "cur") return items.filter(i => inPeriod(i.date, thisPeriod()));
+  if (e.per === "pick") return items.filter(i => inPeriod(i.date, e.pm || thisPeriod()));
   return items.slice();
 }
-function renderKexp() {
-  const e = k2.exp;
-  const ck = (k, t, n) => `<label class="kck"><input type="checkbox" data-kexs="${k}"${e.secs[k] ? " checked" : ""}>${t}<small>${n}</small></label>`;
-  const ps = expPeriods();
+function expHTML() {
+  const e = kx.exp,
+    ps = expPeriods();
   if (!e.pm) e.pm = ps[0] || thisPeriod();
-  const n = expItems().length;
-  const fname = `okane-kakeibo-${today()}.${e.fmt}`;
-  $("v-kexp").innerHTML = `<div class="kwrap">${khead("書き出し", "kset")}
-  <p class="khint">家計簿の設定と明細を1つのファイルにまとめます。</p>
-  <h2 class="ksec">入れるもの</h2>
-  <div class="kcard">${ck("cats", "分類と目標", CATS.length)}${ck("kinds", "支払い方法の種類", KS.kinds.length)}${ck("mets", "支払い方法", METHODS.length)}${ck("fixed", "毎月決まって出るお金", KS.fixed.length)}${ck("items", "明細", `${n.toLocaleString("ja-JP")}件`)}</div>
-  <h2 class="ksec">明細の期間</h2>
-  <div class="lseg k3" role="radiogroup" aria-label="明細の期間">${[
-    ["all", "全部"],
-    ["cur", "今の月度"],
-    ["pick", "月度を選ぶ"],
-  ]
-    .map(([k, t]) => `<button type="button" role="radio" data-kexper="${k}" aria-checked="${e.per === k}"${e.per === k ? ' aria-current="page"' : ""}>${t}</button>`)
-    .join("")}</div>
-  ${e.per === "pick" ? `<label class="lfld kpick">月度<select data-native data-kexpm>${ps.map(p => `<option value="${p}"${p === e.pm ? " selected" : ""}>${FIN.periodLabel(p)}（${kPeriodRange(p)}）</option>`).join("")}</select></label>` : ""}
-  <h2 class="ksec">形式</h2>
-  <div class="kcard">
-    <label class="kck top"><input type="radio" name="kfmt" data-kexf="json"${e.fmt === "json" ? " checked" : ""}><span><b>JSON</b>（おすすめ）<small>全部入り。設計にそのまま使える</small></span></label>
-    <label class="kck top"><input type="radio" name="kfmt" data-kexf="csv"${e.fmt === "csv" ? " checked" : ""}><span><b>CSV</b><small>明細だけを表にする。表計算ソフトで開く用</small></span></label>
-  </div>
-  <div class="kfile"><span>${fname}</span></div>
-  <button type="button" class="lbtn pri big" data-kexgo="1">${KI.dl}ファイルに書き出す</button></div>`;
+  const ck = (k, t, n) => `<label class="setrow kxck"><input type="checkbox" class="ck" data-kxs="${k}"${e.secs[k] ? " checked" : ""}><span class="setl">${t}</span><span class="setv">${n}</span></label>`;
+  const rd = (name, k, v, t) => `<label class="setrow kxck"><input type="radio" name="${name}" data-${name}="${k}"${v === k ? " checked" : ""}><span class="setl">${t}</span></label>`;
+  return `<div class="mu st-desc">家計簿の設定と明細を1つのファイルにまとめます。</div>
+  <div class="setsec">入れるもの</div>
+  <div class="setgrp">${ck("cats", "分類（予算も）", CATS.length)}${ck("mets", "明細の支払い方法", METHODS.length)}${ck("fixed", "毎月決まって出るお金", KS.fixed.length)}${ck("items", "明細", `${expItems().length.toLocaleString("ja-JP")}件`)}</div>
+  <div class="setsec">明細の期間</div>
+  <div class="setgrp">${rd("kxper", "all", e.per, "全部")}${rd("kxper", "cur", e.per, `今の月度（${FIN.periodLabel(thisPeriod())}）`)}${rd("kxper", "pick", e.per, "月度を選ぶ")}${
+    e.per === "pick" ? `<div class="setrow static"><select data-kxpm aria-label="月度">${ps.map(p => `<option value="${p}"${p === e.pm ? " selected" : ""}>${FIN.periodLabel(p)}</option>`).join("")}</select></div>` : ""
+  }</div>
+  <div class="setsec">形式</div>
+  <div class="setgrp">${rd("kxfmt", "json", e.fmt, "JSON（全部入り）")}${rd("kxfmt", "csv", e.fmt, "CSV（明細だけ。表計算ソフトで開く用）")}</div>
+  <div class="row mt8"><button type="button" class="pri grow" data-kxgo="1">okane-kakeibo-${today()}.${e.fmt} を書き出す</button></div>`;
 }
 function expData() {
-  const e = k2.exp,
-    out = { app: "おかね手帳", kind: "家計簿の書き出し", v: 1, at: new Date().toISOString(), payday: FIN.paydayNum(), period: { now: thisPeriod(), range: FIN.periodRange(thisPeriod()) } };
-  if (e.secs.cats) out.categories = MASTER.cats.map(x => ({ name: x.n, mark: lookOf(x.n).k, color: lookOf(x.n).c, budget: x.b || null, watch: !!KS.watch[x.n], countGoal: (KS.watch[x.n] || {}).n || null }));
-  if (e.secs.kinds) out.kinds = KS.kinds.slice();
-  if (e.secs.mets) out.methods = MASTER.mets.map(x => ({ name: x.n, kind: metKind(x.n) || null, card: x.card || null }));
-  if (e.secs.fixed) out.fixed = KS.fixed.map(f => ({ ...f }));
+  const e = kx.exp,
+    out = { app: "おかね手帳", kind: "家計簿の書き出し", v: 2, at: new Date().toISOString(), payday: FIN.paydayNum(), period: { now: thisPeriod(), range: FIN.periodRange(thisPeriod()) } };
+  if (e.secs.cats) out.categories = MASTER.cats.map(x => ({ name: x.n, icon: x.e, budget: x.b || null }));
+  if (e.secs.mets) out.methods = MASTER.mets.map(x => ({ name: x.n, icon: x.e, card: x.card || null }));
+  if (e.secs.fixed) out.fixed = KS.fixed.map(f => ({ id: f.id, name: f.n, amount: f.a, varies: f.vary, category: f.cat, method: f.met, day: f.day, memo: f.memo, last: f.last || null, until: f.until || null }));
   if (e.secs.items) {
     out.itemsPeriod = e.per === "all" ? "all" : e.per === "cur" ? thisPeriod() : e.pm;
     out.items = expItems()
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
       .map(i => {
-        const o = { id: i.id, date: i.date, period: FIN.periodOf(i.date), amount: i.amount, category: i.category, method: i.method, kind: metKind(i.method) || "", memo: i.memo && i.memo !== i.category ? i.memo : "" };
+        const o = { id: i.id, date: i.date, period: FIN.periodOf(i.date), amount: i.amount, category: i.category, method: i.method, memo: i.memo && i.memo !== i.category ? i.memo : "" };
         if (i.shop) o.shop = i.shop;
-        if (i.note) o.note = i.note;
         if (i.fx) o.fixed = i.fx;
         if (i.kari) o.kari = true;
+        if (i.rid) o.receipt = i.rid;
         return o;
       });
   }
@@ -1046,19 +325,18 @@ function expCSV() {
     const s = String(v == null ? "" : v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const head = ["日付", "月度", "金額", "分類", "支払い方法", "種類", "メモ", "仮", "決まって出るお金"];
+  const head = ["日付", "月度", "金額", "分類", "支払い方法", "メモ", "仮", "決まって出るお金"];
   const rows = expItems()
     .sort((a, b) => (a.date < b.date ? -1 : 1))
-    .map(i => [i.date, FIN.periodOf(i.date), i.amount, i.category, i.method, metKind(i.method), [i.memo && i.memo !== i.category ? i.memo : "", i.shop || "", i.note || ""].filter(Boolean).join(" "), i.kari ? "仮" : "", i.fx ? (KS.fixed.find(f => f.id === i.fx) || {}).n || "" : ""]);
+    .map(i => [i.date, FIN.periodOf(i.date), i.amount, i.category, i.method, i.memo && i.memo !== i.category ? i.memo : "", i.kari ? "仮" : "", i.fx ? (KS.fixed.find(f => f.id === i.fx) || {}).n || "" : ""]);
   return "﻿" + [head, ...rows].map(r => r.map(q).join(",")).join("\r\n");
 }
 function expGo() {
-  const e = k2.exp;
-  if (!Object.values(e.secs).some(Boolean)) return ltoast("入れるものを選んでください");
+  const e = kx.exp;
+  if (!Object.values(e.secs).some(Boolean)) return toast("入れるものを選んでください");
   const text = e.fmt === "csv" ? expCSV() : JSON.stringify(expData(), null, 1);
-  const blob = new Blob([text], { type: e.fmt === "csv" ? "text/csv" : "application/json" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = URL.createObjectURL(new Blob([text], { type: e.fmt === "csv" ? "text/csv" : "application/json" }));
   a.download = `okane-kakeibo-${today()}.${e.fmt}`;
   document.body.appendChild(a);
   a.click();
@@ -1066,462 +344,87 @@ function expGo() {
     URL.revokeObjectURL(a.href);
     a.remove();
   }, 1000);
-  ltoast("書き出しました");
+  toast("書き出しました");
 }
-
-/* ===================== 集計 ===================== */
-function renderKsum() {
-  const p = k2.p || thisPeriod(),
-    cur = kitemsIn(p),
-    prev = prevItems(p);
-  const tot = sumOf(cur),
-    ptot = sumOf(prev);
-  const tabs = [
-    ["cat", "分類"],
-    ["met", "支払い方法"],
-  ]
-    .map(([k, t]) => `<button type="button" data-ksum="${k}"${k2.sum === k ? ' aria-current="page"' : ""}>${t}</button>`)
-    .join("");
-  const body = k2.sum === "met" ? sumMetHTML(cur, prev) : sumCatHTML(p, cur, prev);
-  $("v-ksum").innerHTML = `<div class="kwrap">${khead("集計", "top", `<button type="button" class="lh-gear" data-tab="kset" aria-label="家計簿の設定">${GEAR}</button>`)}
-  ${perNavHTML(p)}
-  <div class="kcard ktot"><div class="ktot-l"><small>使った額</small><b class="num">${yen(tot)}</b></div><div class="ktot-r"><small>${cmpLabel(p)} ${yen(ptot)}</small>${kdiff(tot - ptot)}</div></div>
-  <div class="lseg" role="tablist" aria-label="集計の切り替え">${tabs}</div>
-  ${body}</div>`;
-}
-const kbar = (v, mx, lt) => `<span class="kbar${lt ? " lt" : ""}"><i style="width:${mx > 0 ? Math.max(1, Math.min(100, (v / mx) * 100)).toFixed(1) : 0}%"></i></span>`;
-function groupSum(arr, key) {
-  const m = new Map();
-  arr.forEach(i => {
-    const k = key(i);
-    m.set(k, (m.get(k) || 0) + i.amount);
-  });
-  return m;
-}
-function sumCatHTML(p, cur, prev) {
-  const cs = groupSum(cur, i => i.category),
-    pc = groupSum(prev, i => i.category);
-  const rows = [...cs.entries()].sort((a, b) => b[1] - a[1]);
-  if (!rows.length) return `<section class="lc"><p class="lp mu">この月度の明細はまだありません</p></section>`;
-  const mx = rows[0][1];
-  const html = rows
-    .map(([c, v]) => {
-      const b = budgetOf(c),
-        n = cur.filter(i => i.category === c).length,
-        pn = prev.filter(i => i.category === c).length,
-        kari = cur.some(i => i.category === c && i.kari);
-      const info = [`${n}回（${pn}回）`, b ? (v <= b ? `予算 ${yen(b)} の ${Math.round((v / b) * 100)}%` : `<span class="bad">予算を ${yen(v - b)} 超え</span>`) : ""].filter(Boolean).join("・");
-      return `<button type="button" class="ksumr" data-kitems="c" data-kc="${esc(c)}"><span class="ksumr-t">${markHTML(c, 1)}<span>${esc(c)}</span>${KS.watch[c] ? `<span class="kchip on">見張る</span>` : ""}${kari ? `<span class="kchip wn">仮あり</span>` : ""}<b class="num">${yen(v)}</b></span><span class="ksumr-u">${kbar(v, mx)}${kdiff(v - (pc.get(c) || 0))}</span><span class="ksmall">${info}</span></button>`;
-    })
-    .join("");
-  const unused = CATS.filter(c => !cs.has(c));
-  return `<div class="kcard ksum">${html}</div><p class="khint">回数のかっこは${cmpLabel(p)}の回数。分類をタップでその明細へ。${unused.length ? `<br>この月度まだ使っていない：${esc(unused.join("・"))}` : ""}</p>`;
-}
-const catChips = cats =>
-  `<span class="kcc">${Object.entries(cats)
-    .sort((a, b) => b[1] - a[1])
-    .map(([c, v]) => {
-      const p = KB_PAL[lookOf(c).c];
-      return `<span class="kcchip" style="--a:${p[0]};--b:${p[1]};--c:${p[2]};--d:${p[3]}">${esc(c)} ${yen(v)}</span>`;
-    })
-    .join("")}</span>`;
-function sumMetHTML(cur, prev) {
-  const ms = groupSum(cur, i => i.method),
-    pm = groupSum(prev, i => i.method);
-  if (!ms.size) return `<section class="lc"><p class="lp mu">この月度の明細はまだありません</p></section>`;
-  const mx = Math.max(...ms.values(), 1);
-  const kinds = [...KS.kinds, ""];
-  const html = kinds
-    .map(k => {
-      const list = [...ms.entries()].filter(([n]) => (metKind(n) || "") === k || (k === "" && !KS.kinds.includes(metKind(n)) && metKind(n))).sort((a, b) => b[1] - a[1]);
-      if (!list.length) return "";
-      const sub = list.reduce((s, x) => s + x[1], 0);
-      return (
-        `<div class="kgrp"><span>${k ? esc(k) : "種類なし"}</span><b class="num">${yen(sub)}</b></div>` +
-        list
-          .map(([n, v]) => {
-            const open = k2.sopen.has("m" + n),
-              kari = cur.some(i => i.method === n && i.kari);
-            const cats = {};
-            if (open) cur.filter(i => i.method === n).forEach(i => (cats[i.category] = (cats[i.category] || 0) + i.amount));
-            return `<button type="button" class="ksumr${open ? " open" : ""}" data-kso="m${esc(n)}" aria-expanded="${open}"><span class="ksumr-t"><span>${esc(n)}</span>${kari ? `<span class="kchip wn">仮あり</span>` : ""}<b class="num">${yen(v)}</b></span><span class="ksumr-u">${kbar(v, mx)}${kdiff(v - (pm.get(n) || 0))}</span></button>${
-              open ? `<div class="kopen">${catChips(cats)}<button type="button" class="llink" data-kitems="m" data-kn="${esc(n)}">明細を見る ›</button></div>` : ""
-            }`;
-          })
-          .join("")
-      );
-    })
-    .join("");
-  return `<div class="kcard ksum">${html}</div><p class="khint">ここは「買った日」で数えた額です。カードごとの請求額・引き落とし日は「支払い」で出します。</p>`;
-}
-/* 明細の一覧（トップ・集計から開く） */
-function kitemsHTML() {
-  const s = lv.sheet,
-    p = s.p;
-  const list = kitemsIn(p)
-    .filter(s.match)
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  return { t: `${esc(s.title)}（${FIN.periodLabel(p)}）`, b: `<div class="ldsum"><span>${list.length}件</span><b class="num">${yen(sumOf(list))}</b></div><div class="krcs">${list.map(i => itemRow(i, 1)).join("") || `<p class="lp mu">明細はありません</p>`}</div>` };
-}
-
-/* ===================== 支出を入れる・直す =====================
-  金額・分類・支払い方法・日付・メモの1画面。「分ける」で、1回の買い物を分類ごとの行にできる
-  （例：スーパーで 食費 ¥2,300 と 日用品 ¥480）。行ごとに1件の明細になる */
-function entryOpen(id, back, date) {
-  if (id) {
-    const i = items.find(x => x.id === id);
-    if (!i) return;
-    openSheet({ k: "kentry", id, back, d: { date: i.date, method: i.method, memo: i.memo && i.memo !== i.category ? i.memo : "", rows: [{ amount: i.amount, category: i.category }] } });
-  } else {
-    openSheet({ k: "kentry", id: null, back, d: { date: date || today(), method: lastMethod(), memo: "", rows: [{ amount: "", category: "" }] } });
-  }
-}
-const catChipsIn = (r, k) =>
-  `<div class="kchips" role="group" aria-label="分類">${catOrder()
-    .map(c => `<button type="button" class="kc" data-kfc="${esc(c)}" data-kr="${k}" aria-pressed="${r.category === c}">${esc(c)}</button>`)
-    .join("")}</div>`;
-function entryHTML2() {
-  const s = lv.sheet,
-    x = s.d,
-    ed = !!s.id;
-  const orig = ed ? items.find(i => i.id === s.id) : null;
-  const multi = x.rows.length > 1;
-  const r0 = x.rows[0];
-  const more = x.rows
-    .slice(1)
-    .map(
-      (r, k) => `<div class="ksplit"><div class="ksplit-h"><span class="ldl-a"><span aria-hidden="true">¥</span><input type="number" inputmode="numeric" data-nocalc data-kfa="${k + 1}" value="${esc(r.amount)}" placeholder="0" aria-label="${k + 2}行目の金額"></span><button type="button" class="lx" data-kfrm="${k + 1}" aria-label="${k + 2}行目を消す">×</button></div>${catChipsIn(r, k + 1)}</div>`,
-    )
-    .join("");
-  const tot = x.rows.reduce((t, r) => t + (Math.round(Number(r.amount)) || 0), 0);
-  return {
-    t: ed ? "支出を直す" : "支出を入れる",
-    b: `<div class="kamt"><span>${multi ? "1つめの金額" : "払った額"}</span><input type="number" inputmode="numeric" data-nocalc id="kf-amount" data-kfa="0" value="${esc(r0.amount)}" placeholder="0" aria-label="払った額"${ed ? "" : " data-focus"}></div>
-    ${orig && orig.kari ? `<p class="kwhy kw">${KI.warn}<span>前回の額で仮に入っています。届いた額にして保存すると「仮」が外れます。</span></p>` : ""}
-    <div class="lfld">分類${catChipsIn(r0, 0)}</div>
-    ${more}
-    <button type="button" class="kaddbig ksplit-add" data-kfsplit="1">＋ 分ける（食費と日用品など、別の分類も入れる）</button>
-    <div class="lfld">支払い方法<div class="kchips" role="group" aria-label="支払い方法">${METHODS.map(m => `<button type="button" class="kc" data-kfm="${esc(m)}" aria-pressed="${x.method === m}">${esc(m)}</button>`).join("")}</div></div>
-    <div class="lfld2"><label class="lfld">日付<input type="date" data-kfe="date" value="${esc(x.date)}" max="${today()}"></label><label class="lfld">メモ<input type="text" data-kfe="memo" value="${esc(x.memo)}" placeholder="なくてもよい" autocomplete="off"></label></div>
-    ${ed ? `<button type="button" class="llink bad kdel" data-kfdel="1">${lv.armed === "kfdel" ? "もう一度押すと消す" : "この支出を消す"}</button>` : ""}`,
-    f: `${multi ? `<div class="ldsum" id="kf-tot"><span>${x.rows.length}つの分類</span><b class="num">合計 ${yen(tot)}</b></div>` : ""}<button type="button" class="lbtn pri big" data-kfsave="1">保存</button>`,
-  };
-}
-function kfTot() {
-  const el = $("kf-tot");
-  if (!el) return;
-  const x = lv.sheet.d;
-  el.querySelector("b").textContent = `合計 ${yen(x.rows.reduce((t, r) => t + (Math.round(Number(r.amount)) || 0), 0))}`;
-}
-function kfSave() {
-  const s = lv.sheet,
-    x = s.d;
-  const rows = x.rows.map(r => ({ amount: Math.round(Number(r.amount) || 0), category: r.category }));
-  if (rows.some(r => !(r.amount > 0))) return ltoast(rows.length > 1 ? "どの行にも金額を入れてください" : "払った額を入れてください");
-  if (rows.some(r => !CATS.includes(r.category))) return ltoast("分類を選んでください");
-  if (!x.date) return ltoast("日付を入れてください");
-  if (!METHODS.includes(x.method)) return ltoast("支払い方法を選んでください");
-  const undo = lifeSnapKS();
-  const memo = String(x.memo || "").trim();
-  const out = rows.map((r, k) => {
-    const base = k === 0 && s.id ? { ...items.find(i => i.id === s.id) } : { id: uid() };
-    const it = Object.assign(base, { date: x.date, amount: r.amount, category: r.category, method: x.method, memo: memo || r.category });
-    delete it.sub; // 小分類は使わなくなった
-    delete it.kari;
-    return it;
-  });
-  if (s.id) items = items.map(i => (i.id === s.id ? out[0] : i)).concat(out.slice(1));
-  else items = items.concat(out);
-  out.forEach(learn);
-  save();
-  const tot = out.reduce((t, i) => t + i.amount, 0);
-  ltoast(`${out.map(i => i.category).join("・")} ${yen(tot)} を${s.id ? "保存" : "入れ"}ました${typeof budgetToast === "function" ? budgetToast(out) : ""}`, undo);
-  const back = s.back;
-  closeSheet();
-  render();
-  if (back) openSheet(back);
-}
-
-/* ===================== シートの登録（life-view.js の renderSheet が使う） ===================== */
-Object.assign(LSHEETS, {
-  kcatedit: catEditHTML,
-  kcatdel: catDelHTML,
-  kmetdel: metDelHTML,
-  kkinddel: kindDelHTML,
-  kfixed: fixHTML,
-  kitems: kitemsHTML,
-  kentry: entryHTML2,
-});
 
 /* ===================== 操作 ===================== */
+/* 明細の上の「仮のまま」から開く */
 document.addEventListener("click", e => {
-  const root = e.target.closest("#life, #lsheet");
-  if (!root) return;
-  const b = e.target.closest("button");
+  if (e.target.closest("[data-kxopen]")) openRules("fix");
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("#st-kb2 button");
   if (!b) return;
   const d = b.dataset;
-  const S = lv.sheet;
-  /* ---- 分類 ---- */
-  if (d.kmenu) {
-    const key = d.kmenu === "m" ? menuKey("m", d.kn) : menuKey("k", d.kk);
-    k2.menu = k2.menu === key ? null : key;
-    k2.edit = null;
-    k2.armed = null;
+  if (d.kxnew) return fixOpen(null);
+  if (d.kxf) return fixOpen(d.kxf);
+  if (d.kxno) {
+    kx.form = null;
     return kRe();
   }
-  if (d.kcedit) return catEditOpen(d.kcedit);
-  if (d.kcnew) return catEditOpen(null);
-  if (d.kcol) {
-    S.f.c = Number(d.kcol);
-    return renderSheet();
-  }
-  if (d.kcsave) return catEditSave();
-  if (d.kcdel) {
-    if (CATS.length <= 1) return ltoast("最後の1つは消せません");
-    return openSheet({ k: "kcatdel", c: d.kcdel, to: CATS.find(x => x !== d.kcdel && x === "その他") || CATS.find(x => x !== d.kcdel) });
-  }
-  if (d.kcdelok) return catDelete();
-  if (d.keditok) return editCommit();
-  if (d.keditno) {
-    k2.edit = null;
-    return kRe();
-  }
-  /* ---- 支払い方法・種類 ---- */
-  if (d.kmk) {
-    if (KS.mkind[d.kn] === d.kmk) delete KS.mkind[d.kn];
-    else KS.mkind[d.kn] = d.kmk;
-    saveKS();
-    return kRe();
-  }
-  if (d.kmren) {
-    k2.edit = { t: "met", n: d.kmren };
-    k2.menu = null;
-    return kRe();
-  }
-  if (d.kmdel) {
-    if (METHODS.length <= 1) return ltoast("最後の1つは消せません");
-    return openSheet({ k: "kmetdel", n: d.kmdel, to: METHODS.find(x => x !== d.kmdel && x === FIN.CASH) || METHODS.find(x => x !== d.kmdel) });
-  }
-  if (d.kmdelok) return metDelete();
-  if (d.kmadd) {
-    k2.metAdd = { n: "", kind: KS.kinds[0] || "" };
-    kRe();
-    const el = $("k-metn");
-    if (el) el.focus();
-    return;
-  }
-  if (d.kmak) {
-    k2.metAdd.n = $("k-metn") ? $("k-metn").value : k2.metAdd.n;
-    k2.metAdd.kind = k2.metAdd.kind === d.kmak ? "" : d.kmak;
-    return kRe();
-  }
-  if (d.kmano) {
-    k2.metAdd = null;
-    return kRe();
-  }
-  if (d.kmaok) return metAddSave();
-  if (d.kkadd) {
-    k2.edit = { t: "addkind" };
-    return kRe();
-  }
-  if (d.kkren) {
-    k2.edit = { t: "kind", n: d.kkren };
-    k2.menu = null;
-    return kRe();
-  }
-  if (d.kkdel) {
-    const k = d.kkdel;
-    if (METHODS.some(m => metKind(m) === k)) return openSheet({ k: "kkinddel", n: k, to: KS.kinds.find(x => x !== k) || "" });
-    if (k2.armed !== "kk" + k) {
-      k2.armed = "kk" + k;
-      return kRe();
-    }
-    return kindDelete(k, "");
-  }
-  if (d.kkdelok) {
-    const n = S.n,
-      to = S.to;
-    closeSheet();
-    return kindDelete(n, to);
-  }
-  /* ---- 決まって出るお金 ---- */
-  if (d.kfxnew) return fixOpen(null);
-  if (d.kfx) return fixOpen(d.kfx);
-  if (d.kvary !== undefined) {
-    S.f.vary = d.kvary === "1";
-    return renderSheet();
-  }
-  if (d.kfmet) {
-    S.f.met = d.kfmet;
-    return renderSheet();
-  }
-  if (d.kfxsave) return fixedSave();
-  if (d.kfxend) {
-    const o = KS.fixed.find(x => x.id === S.id);
+  if (d.kxsave) return fixedSave();
+  if (d.kxend) {
+    const o = KS.fixed.find(x => x.id === kx.form.id);
     if (!o) return;
     if (o.until) {
       delete o.until;
-      ltoast(`「${o.n}」をまた入るようにしました`);
+      toast(`「${o.n}」をまた入るようにしました`);
     } else {
       o.until = today().slice(0, 7);
-      ltoast(`「${o.n}」は今月で終わりにしました（来月から入りません）`);
+      toast(`「${o.n}」は今月で終わりにしました（来月から入りません）`);
     }
+    kx.form = null;
     saveKS();
     fixedRun();
-    closeSheet();
-    return render();
+    render();
+    return kRe();
   }
-  if (d.kfxdel) {
-    if (lv.armed !== "fxdel") {
-      lv.armed = "fxdel";
-      return renderSheet();
+  if (d.kxdel) {
+    if (kx.armed !== "del") {
+      kx.armed = "del";
+      b.textContent = "もう一度押すと消す";
+      b.classList.add("armed");
+      return;
     }
-    const undo = lifeSnapKS();
-    const o = KS.fixed.find(x => x.id === S.id);
-    KS.fixed = KS.fixed.filter(x => x.id !== S.id);
+    const o = KS.fixed.find(x => x.id === kx.form.id);
+    KS.fixed = KS.fixed.filter(x => x.id !== kx.form.id);
+    kx.form = null;
     saveKS();
-    closeSheet();
-    render();
-    return ltoast(`「${o ? o.n : ""}」を消しました（今までの明細は残ります）`, undo);
+    kRe();
+    return toast(`「${o ? o.n : ""}」を消しました（今までの明細は残ります）`);
   }
-  if (d.kkfix) {
-    const el = $("kk-" + d.kkfix),
+  if (d.kxkfix) {
+    const el = $("kxk-" + d.kxkfix),
       v = Math.round(Number(el && el.value) || 0);
-    if (!(v > 0)) return ltoast("届いた額を入れてください");
-    return kariFix(d.kkfix, v);
+    if (!(v > 0)) return toast("届いた額を入れてください");
+    return kariFix(d.kxkfix, v);
   }
-  if (d.kkok) return kariFix(d.kkok, null);
-  /* ---- 書き出し ---- */
-  if (d.kexper) {
-    k2.exp.per = d.kexper;
-    return kRe();
-  }
-  if (d.kexgo) return expGo();
-  /* ---- 集計 ---- */
-  if (d.kper) {
-    const p = shiftM(k2.p || thisPeriod(), Number(d.kper));
-    if (p > thisPeriod()) return;
-    k2.p = p === thisPeriod() ? null : p;
-    k2.sopen.clear();
-    return kRe();
-  }
-  if (d.ksum) {
-    k2.sum = d.ksum;
-    return kRe();
-  }
-  if (d.kso) {
-    k2.sopen.has(d.kso) ? k2.sopen.delete(d.kso) : k2.sopen.add(d.kso);
-    return kRe();
-  }
-  if (d.kitems) {
-    const p = view.tab === "top" ? thisPeriod() : k2.p || thisPeriod();
-    let match, title;
-    if (d.kitems === "c") {
-      const c = d.kc;
-      match = i => i.category === c;
-      title = c;
-    } else {
-      const n = d.kn;
-      match = i => i.method === n;
-      title = n;
-    }
-    return openSheet({ k: "kitems", p, match, title });
-  }
-  /* ---- 入力 ---- */
-  if (d.kedit) return entryOpen(d.kedit, S && S.k === "kitems" ? S : null);
-  if (d.kentry !== undefined) return entryOpen(null, null, d.kentry || null);
-  if (d.kfc) {
-    const r = S.d.rows[Number(d.kr) || 0];
-    if (r) r.category = d.kfc;
-    return renderSheet();
-  }
-  if (d.kfm) {
-    S.d.method = d.kfm;
-    return renderSheet();
-  }
-  if (d.kfsplit) {
-    S.d.rows.push({ amount: "", category: "" });
-    renderSheet();
-    const el = $("lsheet").querySelector(`[data-kfa="${S.d.rows.length - 1}"]`);
-    if (el) el.focus();
-    return;
-  }
-  if (d.kfrm) {
-    S.d.rows.splice(Number(d.kfrm), 1);
-    return renderSheet();
-  }
-  if (d.kfsave) return kfSave();
-  if (d.kfdel) {
-    if (lv.armed !== "kfdel") {
-      lv.armed = "kfdel";
-      return renderSheet();
-    }
-    const undo = lifeSnapKS();
-    const it = items.find(i => i.id === S.id);
-    items = items.filter(i => i.id !== S.id);
-    save();
-    const back = S.back;
-    closeSheet();
-    render();
-    if (back) openSheet(back);
-    return ltoast(`${it ? it.memo : "明細"} を消しました`, undo);
-  }
+  if (d.kxkok) return kariFix(d.kxkok, null);
+  if (d.kxgo) return expGo();
 });
-/* 入力欄の書きかえ（描き直さずに中身だけ覚える。計算が要る所だけその欄を書きかえる） */
 document.addEventListener("input", e => {
-  const t = e.target,
-    S = lv.sheet;
-  if (!S || !t.closest("#lsheet")) return;
-  const d = t.dataset;
-  if (d.kff !== undefined) {
-    S.f[d.kff] = t.value;
-    if (d.kff === "n" || d.kff === "k") {
-      const pv = $("lsheet").querySelector(".kmk.big");
-      if (pv) pv.textContent = [...String(S.f.k || "").trim()][0] || [...String(S.f.n || "")][0] || "・";
-    }
-    return;
-  }
-  if (d.kfe !== undefined) S.d[d.kfe] = t.value;
-  if (d.kfa !== undefined) {
-    const r = S.d.rows[Number(d.kfa)];
-    if (r) r.amount = t.value;
-    kfTot();
-  }
+  const t = e.target;
+  if (!t.closest("#st-kb2") || !kx.form) return;
+  if (t.dataset.kxf2 !== undefined) kx.form.f[t.dataset.kxf2] = t.value;
 });
 document.addEventListener("change", e => {
   const t = e.target,
-    S = lv.sheet,
     d = t.dataset || {};
-  if (t.closest && t.closest("#lsheet") && S) {
-    if (d.kff === "cat") return (S.f.cat = t.value);
-    if (d.kff === "day") return (S.f.day = Number(t.value));
-    if (d.kfw !== undefined) return (S.f.w = t.checked);
-    if (d.kpast !== undefined) return (S.past = t.checked);
-    if (d.kto !== undefined) return (S.to = t.value);
-  }
-  if (t.closest && t.closest("#v-kexp")) {
-    if (d.kexs) k2.exp.secs[d.kexs] = t.checked;
-    if (d.kexf) k2.exp.fmt = d.kexf;
-    if (d.kexpm !== undefined) k2.exp.pm = t.value;
-    return kRe();
-  }
-});
-document.addEventListener("keydown", e => {
-  if (e.target.id === "k-edit") {
-    if (e.key === "Enter" && !e.isComposing) {
-      e.preventDefault();
-      editCommit();
-    } else if (e.key === "Escape") {
-      k2.edit = null;
-      kRe();
+  if (!t.closest || !t.closest("#st-kb2")) return;
+  if (kx.form) {
+    if (d.kxf2 !== undefined) kx.form.f[d.kxf2] = d.kxf2 === "day" ? Number(t.value) : t.value;
+    if (d.kxvary !== undefined) {
+      kx.form.f.vary = t.checked;
+      return kRe();
     }
-  } else if (e.target.id === "k-metn" && e.key === "Enter" && !e.isComposing) {
-    e.preventDefault();
-    metAddSave();
+    if (d.kxpast !== undefined) kx.form.past = t.checked;
   }
+  if (d.kxs) kx.exp.secs[d.kxs] = t.checked;
+  if (d.kxper) kx.exp.per = d.kxper;
+  if (d.kxfmt) kx.exp.fmt = d.kxfmt;
+  if (d.kxpm !== undefined) kx.exp.pm = t.value;
+  if (d.kxs || d.kxper || d.kxfmt || d.kxpm !== undefined) kRe();
 });
 
-/* 開いた画面が家計簿なら、ここで描く（life-view.js が先に読み込まれて、まだ描けていないため） */
-if (KB2_T.includes(view.tab)) kRe();
 /* クラウドに接続できなかったとき（kb.js の initSync）は、ここで移行・自動入力する */
 if (window.kbNoCloud) kbAfterSync();

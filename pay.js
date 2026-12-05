@@ -773,10 +773,7 @@
   /* ===================== 描画 ===================== */
   /* ---------- 全体・ヘッダー・画面の切り替え ---------- */
   function render() {
-    if (waiting()) {
-      FIN.lifeRender && FIN.lifeRender();
-      return renderWait();
-    }
+    if (waiting()) return renderWait();
     computeSched();
     const view = {
       plan: () => FIN.plan && FIN.plan.render(),
@@ -790,7 +787,6 @@
     }[S.view];
     if (view) view();
     if (FIN.kb.settingsOpen && FIN.kb.settingsOpen("pay")) renderMaster();
-    FIN.lifeRender && FIN.lifeRender(); // 新しいホーム・返済の画面（life-view.js）も描き直す
   }
   /* データが届くまで：数字の欄に「読み込み中」を出す（¥0 や「すべて済み」と見まちがえないように） */
   function renderWait() {
@@ -3350,30 +3346,6 @@
       accList()
         .filter(a => a.category === "card" && a.active !== false)
         .map(a => ({ id: a.id, name: a.name, payDay: a.payDay })),
-    /* 新しいホーム・返済の画面（life-view.js）で使う数字。まだ読み込めていなければ null */
-    life: () => {
-      if (waiting()) return null;
-      if (!S.sched) computeSched();
-      const t = today(),
-        cp = periodOf(t),
-        st = periodStats(cp),
-        g = goalData();
-      const up = allItems()
-        .filter(i => i.status === "planned" && i.date >= MGMT_START)
-        .sort(byDateAmt);
-      /* 繰上げの効果：いちばん年利の高い借入先に x 円を返したとき、早まる月数・減る利息 */
-      const top = debtAccs()
-        .filter(a => a.balance > 0 && a.repayType && a.repayType !== "none")
-        .sort((x, y) => (y.rate || 0) - (x.rate || 0))[0];
-      const prepay = x => {
-        if (!top || !(x > 0)) return null;
-        const now = payoffInfo(top);
-        const s = schedule({ ...top, balance: Math.max(0, top.balance - x) });
-        const int = s.rows.reduce((v, r) => v + r.interest, 0);
-        return { a: top, months: Math.max(0, (now ? now.months : 0) - monthsOf(s.rows)), int: Math.max(0, Math.round((now ? now.interest : 0) - int)) };
-      };
-      return { t, st, money: moneyOf(st), g, up, prepay, nextPay: periodRange(addMonths(cp, 1))[0], isKari, fxBtn, fxTag, wd };
-    },
     /* Notionからの取り込み（pay-import.js）で使う */
     imp: { S, accList, allItems, putItem, saveMonths, snapOf, render, uid, CAT, toast },
     /* 計画（plan.js）で使う */
