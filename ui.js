@@ -1491,6 +1491,48 @@ const UI = {};
   document.addEventListener("click", e => {
     if (isCalc(e.target) && !cs.el) calcOpen(e.target);
   });
+  /* 数字の欄は半角だけ：日本語入力（全角）で打った数字・記号も半角にして入れる */
+  const isNumIn = t => t && t.tagName === "INPUT" && (t.type === "number" || t.inputMode === "numeric" || t.inputMode === "decimal");
+  const toHalf = v => String(v || "").replace(/[０-９＋－＊／．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[ー−‐]/g, "-").replace(/×/g, "*").replace(/÷/g, "/");
+  function numInsert(t, txt) {
+    const h = toHalf(txt).replace(t.type === "number" || cs.el === t ? /[^0-9+\-*/.]/g : /[^0-9+\-*/.,]/g, "");
+    if (!h) return;
+    if (cs.el === t) {
+      /* 電卓の欄：キーを押したのと同じに */
+      [...h].filter(c => c !== ".").forEach(cKey);
+      return;
+    }
+    if (t.type === "number") t.value = (t.value || "") + h;
+    else t.setRangeText(h, t.selectionStart, t.selectionEnd, "end");
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  document.addEventListener("compositionstart", e => isNumIn(e.target) && (e.target.dataset.pre = e.target.value), true);
+  document.addEventListener(
+    "compositionend",
+    e => {
+      const t = e.target;
+      if (!isNumIn(t)) return;
+      const pre = t.dataset.pre || "",
+        d = e.data;
+      delete t.dataset.pre;
+      /* 変換の途中で入った全角の文字を消してから、半角にして入れなおす */
+      setTimeout(() => {
+        t.value = pre;
+        numInsert(t, d);
+      });
+    },
+    true,
+  );
+  document.addEventListener(
+    "beforeinput",
+    e => {
+      const t = e.target;
+      if (!isNumIn(t) || e.isComposing || e.inputType !== "insertText" || !e.data || toHalf(e.data) === e.data) return;
+      e.preventDefault();
+      numInsert(t, e.data);
+    },
+    true,
+  );
   /* PC：キーボードで式を打つ */
   document.addEventListener(
     "keydown",
