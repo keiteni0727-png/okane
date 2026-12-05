@@ -1530,6 +1530,10 @@ html.fshopen,html.fshopen body{overflow:hidden}
 #calc .cky.go{background:var(--u-accent);color:var(--u-on);font-family:var(--u-f);font-size:var(--fs-l);font-weight:700}
 #calc .c-hint{font-size:var(--fs-xs);color:var(--u-sub);margin-top:6px;text-align:center}
 #calc.sheet-m .c-hint{display:none}
+/* 前・次の欄がないときは上の行（金額 ‹ ›）を出さない。data-calcgo の欄（家計簿の入力）は式を欄の側に出すので表示もしまう */
+#calc.one .c-h{display:none}
+#calc.lite .c-disp{display:none}
+#calc.lite .c-keys{margin-top:0}
 #calc.pop-m .c-h{display:none}
 #calc.pop-m .c-disp{min-height:48px}
 #calc.pop-m .c-expr{font-size:var(--fs-xl)}
@@ -2468,6 +2472,32 @@ body[data-tab="list"] .kb .sum .total{font-weight:800}
 .kb #list .ie-mc{position:relative;flex:none;height:30px;padding:0 10px;border:0;border-radius:var(--r-full);background:var(--u-chip);color:var(--u-ink);font:inherit;font-size:var(--fs-s);font-weight:600;white-space:nowrap;max-width:14em;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .kb #list .ie-mc::after{inset:-7px 0}
 .kb #list .ie-mc.on{background:var(--u-accent2);color:var(--u-acct)}
+/* 家計簿の入力欄は、一覧の入力の文字の大きさ（!important）より優先する：金額は大きく、メモ・日付は16px（iPhoneで押したときに拡大されないように） */
+body[data-tab="list"] .kb #list .ie-amt input{font-size:24px!important}
+body[data-tab="list"] .kb #list .ie-memo input,body[data-tab="list"] .kb #list .ie-date input{font-size:16px!important}
+/* 入力欄の見出し（どの日の支出か・閉じる） */
+.kb #list .ie-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px -2px -2px 2px;font-size:var(--fs-base);color:var(--u-sub)}
+.kb #list .ie-hd b{font-weight:700;color:var(--u-ink)}
+.kb #list .ie-hd .ie-x{width:32px;height:32px;padding:0;font-size:18px}
+/* 金額：式（1,200 + 300 =）を左に小さく、答えを右に大きく。スマホは数字にカンマを付けて見せる（欄そのものは透明にして上に重ねる） */
+.kb #list .ie-amt{position:relative}
+.kb #list .ie-ex{flex:1;min-width:0;text-align:right;font-family:var(--u-num);font-size:var(--fs-m);font-weight:600;color:var(--u-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb #list .ie-amt:not(.ie-amt-t) input{flex:0 0 auto;width:8ch}
+.kb #list .ie-v{display:none}
+.kb #list .ie-amt-t .ie-v{display:block;flex:none;font-family:var(--u-num);font-size:24px;font-weight:700;color:var(--u-ink)}
+.kb #list .ie-amt-t .ie-ex:empty{flex:1}
+.kb #list .ie-amt-t input{position:absolute;inset:0;opacity:0;width:100%}
+/* 分類：全部をタイルで（横にはみ出さない） */
+.kb #list .ie-cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+.kb #list .ie-t{min-width:0;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 2px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:10.5px;font-weight:600;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.kb #list .ie-te{font-size:20px;line-height:1}
+.kb #list .ie-tl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb #list .ie-t.on{background:var(--u-accent2);border-color:var(--u-accent);color:var(--u-acct);font-weight:700;box-shadow:inset 0 0 0 1px var(--u-accent)}
+/* 支払い方法は折り返す（数が少ないので横スクロールにしない） */
+.kb #list .ie-mets{flex-wrap:wrap;overflow-x:visible}
+.kb #list .ie-mets .ie-c{touch-action:manipulation}
+/* スマホ：入力中は絞り込みの行を上に貼りつかせない（電卓の上に金額〜支払い方法を収めるため） */
+@media (max-width:899px){html.ieopen .kb #lhead{position:static}}
 .kb #list .ie-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--u-soft)}
 .kb #list .ie-date{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:var(--fs-s);font-weight:600;color:var(--u-sub)}
 .kb #list .ie-date input{height:var(--h-m);padding:0 10px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:16px}

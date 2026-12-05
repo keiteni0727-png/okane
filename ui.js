@@ -1241,6 +1241,8 @@ const UI = {};
     const r = evalExpr(cs.expr);
     document.getElementById("calcExpr").textContent = cs.expr ? fmt(cs.expr) : "0";
     document.getElementById("calcRes").textContent = hasOp(cs.expr) && r != null ? "= ¥" + r.toLocaleString("ja-JP") : "";
+    /* 欄の側で式を見せる画面（data-calcgo の欄）向けに、式を知らせる */
+    if (cs.el && cs.el.isConnected) cs.el.dispatchEvent(new CustomEvent("calcexpr", { bubbles: true, detail: { expr: hasOp(cs.expr) ? fmt(cs.expr) : "" } }));
   }
   /* 答えを欄に入れて、欄のイベントを出す（金額の合計などがその場で変わる） */
   function cWrite() {
@@ -1255,7 +1257,14 @@ const UI = {};
   }
   function cKey(k) {
     if (!cs.el) return;
-    if (k === "ok") return calcClose(true);
+    if (k === "ok") {
+      /* data-calcgo の欄は、右下のキーでその画面の保存まで進む（キーの名前も data-calcgo） */
+      const el = cs.el;
+      if (/[+\-*/]/.test(cs.expr)) cKey("=");
+      calcClose(true);
+      if (el.dataset.calcgo && el.isConnected) el.dispatchEvent(new CustomEvent("calcgo", { bubbles: true }));
+      return;
+    }
     if (/^\d+$/.test(k)) {
       if (cs.fresh) cs.expr = "";
       cs.fresh = false;
@@ -1298,7 +1307,8 @@ const UI = {};
       el = cs.el;
     if (!el) return;
     if (TOUCH) {
-      b.className = "sheet-m";
+      b.classList.remove("pop-m");
+      b.classList.add("sheet-m");
       document.documentElement.style.setProperty("--calch", b.offsetHeight + "px");
       /* 欄が電卓に隠れないように動かす（シートの中はシートを、ほかは画面を） */
       requestAnimationFrame(() => {
@@ -1312,7 +1322,8 @@ const UI = {};
         else scrollBy(0, d);
       });
     } else {
-      b.className = "pop-m";
+      b.classList.remove("sheet-m");
+      b.classList.add("pop-m");
       const w = b.offsetWidth,
         h = b.offsetHeight;
       /* data-calcside の枠（家計簿の明細の入力欄など）：下の選ぶボタンを隠さないよう、枠の右横に出す（入らなければいつもどおり） */
@@ -1368,6 +1379,11 @@ const UI = {};
     const l = cTargets();
     b.querySelector('[data-cnav="-1"]').disabled = l.indexOf(el) <= 0;
     b.querySelector('[data-cnav="1"]').disabled = l.indexOf(el) >= l.length - 1;
+    /* 前・次の欄がないときは、上の「金額 ‹ ›」の行を出さない */
+    b.classList.toggle("one", l.length <= 1);
+    /* data-calcgo の欄：右下のキーをその画面の操作名に、式は欄の側に出すので電卓の表示はしまう */
+    b.classList.toggle("lite", !!el.dataset.calcgo);
+    b.querySelector('[data-cky="ok"]').textContent = el.dataset.calcgo || "完了";
     cPaint();
     cPlace();
   }
@@ -1386,15 +1402,17 @@ const UI = {};
     if (blur && TOUCH && el.isConnected) el.blur();
   }
   UI.calcClose = () => calcClose();
+  /* data-calckeep の枠の中のボタン（家計簿の入力欄の分類など）は、押しても電卓を閉じない */
+  const keepOpen = t => t.closest && t.closest("[data-calckeep]") && t.closest("button") && cs.el && cs.el.closest("[data-calckeep]") === t.closest("[data-calckeep]");
   document.addEventListener("focusin", e => {
     if (isCalc(e.target)) calcOpen(e.target);
-    else if (cs.el && !e.target.closest("#calc")) calcClose();
+    else if (cs.el && !e.target.closest("#calc") && !keepOpen(e.target)) calcClose();
   });
   /* PC：ほかの所へ移ったら閉じる */
   document.addEventListener("focusout", e => {
     if (TOUCH || e.target !== cs.el) return;
     setTimeout(() => {
-      if (cs.el && document.activeElement !== cs.el && !isCalc(document.activeElement)) calcClose();
+      if (cs.el && document.activeElement !== cs.el && !isCalc(document.activeElement) && !keepOpen(document.activeElement)) calcClose();
     });
   });
   /* スマホ：欄と電卓の外を押したら閉じる */
@@ -1402,7 +1420,7 @@ const UI = {};
     "pointerdown",
     e => {
       if (!cs.el || !e.target.closest) return;
-      if (e.target.closest("#calc") || isCalc(e.target)) return;
+      if (e.target.closest("#calc") || isCalc(e.target) || keepOpen(e.target)) return;
       calcClose(true);
     },
     true,
@@ -1425,7 +1443,9 @@ const UI = {};
       else if (k === "Delete") c = "C";
       else if (k === "=") c = "=";
       else if (k === "Enter") {
-        /* 確定して閉じる（Enterで保存する画面は、そのまま保存まで進む） */
+        /* 確定して閉じる（Enterで保存する画面は、そのまま保存まで進む。data-calcgo の欄は右下のキーと同じ） */
+        e.preventDefault();
+        if (cs.el.dataset.calcgo) return cKey("ok");
         if (/[+\-*/]/.test(cs.expr)) cKey("=");
         calcClose();
         return;
