@@ -825,14 +825,59 @@ U.pick = (() => {
     document.documentElement.classList.remove("pkopen");
     if (s && refocus && !U.TOUCH && s.isConnected) s.focus();
   }
+  const optRow = (o, lab) => {
+    const on = cur.selectedIndex === o.index;
+    return `<button type="button" class="dd-row${on ? " on" : ""}" role="option" aria-selected="${on}" data-pki="${o.index}"${o.disabled ? " disabled" : ""}><span class="dd-l">${esc(lab)}</span>${on ? U.IC.check : ""}</button>`;
+  };
   function rows() {
-    const opts = [...cur.options].filter(o => !o.hidden);
-    return opts
-      .map(o => {
-        const on = cur.selectedIndex === o.index;
-        return `<button type="button" class="dd-row${on ? " on" : ""}" role="option" aria-selected="${on}" data-pki="${o.index}"${o.disabled ? " disabled" : ""}><span class="dd-l">${esc(o.textContent)}</span>${on ? U.IC.check : ""}</button>`;
-      })
+    return [...cur.options]
+      .filter(o => !o.hidden)
+      .map(o => optRow(o, o.textContent))
       .join("");
+  }
+  /* ---- 大分類 › 中分類（optgroup のある select）：PCはカーソルを当てた大分類の中分類を右に、スマホは押すと中分類へ ---- */
+  const CHEV = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
+  let T = null, // [{o: 直の選択肢} | {g: 大分類, os: [中分類の選択肢]}]
+    casG = -1; // 中分類を出している大分類
+  function tree(sel) {
+    const out = [];
+    [...sel.children].forEach(n => {
+      if (n.tagName === "OPTGROUP") {
+        /* 中分類のないもの（「食費（中分類なし）」）は最後に */
+        const os = [...n.children].filter(o => !o.hidden).sort((a, b) => a.textContent.includes(" › ") === b.textContent.includes(" › ") ? 0 : a.textContent.includes(" › ") ? -1 : 1);
+        if (os.length) out.push({ g: n.label, os });
+      } else if (!n.hidden) out.push({ o: n });
+    });
+    return out;
+  }
+  const subLab = (o, n) => {
+    const t = o.textContent,
+      k = t.indexOf(" › ");
+    return k >= 0 ? t.slice(k + 3) : n > 1 ? "中分類なし" : t;
+  };
+  const grpOf = () => T.findIndex(x => x.os && x.os.some(o => o.index === cur.selectedIndex));
+  function grpRows() {
+    const sg = grpOf();
+    return T.map((x, gi) => {
+      if (x.o) return optRow(x.o, x.o.textContent);
+      if (x.os.length === 1) return optRow(x.os[0], x.g);
+      const sel = gi === sg ? x.os.find(o => o.index === cur.selectedIndex) : null;
+      return `<button type="button" class="dd-row dd-grp${sel ? " on" : ""}${gi === casG ? " cur" : ""}" data-pkg="${gi}" aria-haspopup="listbox"><span class="dd-l">${esc(x.g)}</span>${sel ? `<span class="dd-s">${esc(subLab(sel, x.os.length))}</span>` : ""}${CHEV}</button>`;
+    }).join("");
+  }
+  const subRows = gi => (T[gi] && T[gi].os ? T[gi].os.map(o => optRow(o, subLab(o, T[gi].os.length))).join("") : "");
+  function casPaint(gi) {
+    casG = gi;
+    const box = document.getElementById("pkPop");
+    if (!box) return;
+    if (box.classList.contains("popmode")) {
+      box.querySelectorAll(".dd-grp").forEach(b => b.classList.toggle("cur", +b.dataset.pkg === gi));
+      box.querySelector("#pkSub").innerHTML = subRows(gi);
+    } else {
+      const l = box.querySelector("#pkList");
+      l.innerHTML = gi < 0 ? grpRows() : `<button type="button" class="dd-row dd-back" data-pkback="1">${CHEV}<span class="dd-l">${esc(T[gi].g)}</span></button>${subRows(gi)}`;
+      l.scrollTop = 0;
+    }
   }
   function open(sel) {
     close();
@@ -841,19 +886,22 @@ U.pick = (() => {
     at = Date.now();
     const tt = title(sel);
     const sheet = U.sheetMode();
+    T = sel.querySelector("optgroup") ? tree(sel) : null;
+    casG = T && !sheet ? grpOf() : -1;
+    const cas = T && !sheet;
     const box = document.createElement("div");
     box.id = "pkPop";
     box.className = sheet ? "sheetmode" : "popmode";
     box.innerHTML = `<div class="dd-scrim" data-pkclose="1"></div><div class="dd-box" role="dialog" aria-label="${esc(tt)}">
       ${sheet ? `<div class="dd-h"><b>${esc(tt)}</b><span>選ぶと閉じます</span><button type="button" class="dd-x" data-pkclose="1" aria-label="閉じる">${U.IC.x}</button></div>` : ""}
-      <div class="dd-list" role="listbox" id="pkList">${rows()}</div></div>`;
+      ${cas ? `<div class="dd-cas"><div class="dd-list" role="listbox" id="pkList">${grpRows()}</div><div class="dd-list dd-sub" role="listbox" id="pkSub">${subRows(casG)}</div></div>` : `<div class="dd-list" role="listbox" id="pkList">${T ? grpRows() : rows()}</div>`}</div>`;
     document.body.appendChild(box);
     if (sheet) document.documentElement.classList.add("pkopen");
     else {
       /* PC：欄のすぐ下（下に場所がなければ上）に出す */
       const r = sel.getBoundingClientRect(),
         b = box.querySelector(".dd-box");
-      const w = Math.min(Math.max(r.width, 220), 420);
+      const w = cas ? Math.min(Math.max(r.width, 200), 260) + 220 : Math.min(Math.max(r.width, 220), 420);
       b.style.width = w + "px";
       b.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
       const below = innerHeight - r.bottom - 12,
@@ -926,12 +974,20 @@ U.pick = (() => {
       }
       if (!e.target.closest || !e.target.closest("#pkPop")) return;
       e.stopPropagation();
-      const r = e.target.closest("[data-pki]");
+      const r = e.target.closest("[data-pki]"),
+        g = e.target.closest("[data-pkg]");
       if (r) pick(+r.dataset.pki);
+      else if (g) casPaint(+g.dataset.pkg);
+      else if (e.target.closest("[data-pkback]")) casPaint(-1);
       else if (e.target.closest("[data-pkclose]")) close(true);
     },
     true,
   );
+  /* PC：大分類にカーソルを当てると、その中分類を右に出す */
+  document.addEventListener("mouseover", e => {
+    const g = e.target.closest && e.target.closest("#pkPop.popmode [data-pkg]");
+    if (g && +g.dataset.pkg !== casG) casPaint(+g.dataset.pkg);
+  });
   /* キーボード：選択欄で Enter・Space・↑↓ を押すと開く。一覧の中は ↑↓・Home・End で移動、Escで閉じる。
      アプリ側の一覧（編集画面のプルダウン・絞り込みの選択肢）も同じ動き */
   document.addEventListener(

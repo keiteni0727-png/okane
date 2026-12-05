@@ -132,7 +132,7 @@ function budgetHintHTML() {
   const x = entry.d;
   if (!x) return "";
   const a = Math.round(Number(x.amount) || 0),
-    ac = entry.split ? Math.max(0, splitRest()) : a; // 分類の予算には、分けているときは残りの額だけ
+    ac = entry.split ? splitSumOf(x.category) : a; // 分類の予算には、分けているときはその分類の行の分だけ
   const orig = entry.mode === "edit" ? items.find(i => i.id === entry.id) : null;
   const out = [];
   const now = thisPeriod();
