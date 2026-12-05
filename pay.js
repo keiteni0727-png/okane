@@ -2,7 +2,7 @@
   家計簿の画面（kb.js）とは FIN（fin.js）を通してやりとりする。ここで決めた名前は外に出ない */
 (() => {
   /* ===================== 定数 ===================== */
-  /* 借入先の区分。l＝正式名、s＝一覧の短い名前。COLS は「お金の流れ」に並べる区分（個人からの借入は「その他」に入れる） */
+  /* 支払い先の区分。l＝正式名、s＝一覧の短い名前。COLS は「お金の流れ」に並べる区分（個人からの借入は「その他」に入れる） */
   const CAT = {
     card: { l: "クレジットカード", s: "カード" },
     loan: { l: "消費者金融", s: "消費者金融" },
@@ -12,7 +12,7 @@
   const COLS = ["card", "loan", "other"];
   const MGMT_START = "2026-10-01"; // この日以降の支払から管理
   const DEFAULT_PAYDAY = 25; // 給料日の既定値（設定で変えられる）
-  const DEFAULT_ACC_DAY = 27; // 借入先の支払日の既定値
+  const DEFAULT_ACC_DAY = 27; // 支払い先の支払日の既定値
   const REGEN_MONTHS = 36; // 支払予定を作り直す期間（月）
   const SCHEDULE_MAX = 600; // 返済予定表を計算する最大の回数
   const KFOLD = "shiharai.fold"; // 折りたたみの開閉（この端末だけに保存）
@@ -20,10 +20,10 @@
 
   /* ===================== 状態 ===================== */
   const S = {
-    accounts: {}, // 借入先 {借入先ID: 借入先}（クラウドの accounts/）
+    accounts: {}, // 支払い先 {支払い先ID: 支払い先}（クラウドの accounts/）
     months: {}, // 支払 {"YYYY-MM": {items: [...]}}（クラウドの months/）
     cfg: { methods: ["口座引落", "振込", "カード"], income: 0, payday: DEFAULT_PAYDAY }, // 設定（config/master）
-    sched: {}, // 借入先ごとの返済予定表（描画のたびに計算し直す）
+    sched: {}, // 支払い先ごとの返済予定表（描画のたびに計算し直す）
     _base: null, // 「もしも」の比べる元（データが変わったら捨てる）
     view: "none", // home / balance（家計簿の画面を開いているときは none）
     filter: "all", // 一覧の絞り込み all / unpaid / late
@@ -35,7 +35,7 @@
       }
     })(), // 一覧のまとめ方 week（週ごと）/ day（日付ごと）
     sim: { extra: 0, strat: "rate" }, // 「毎月あと少し返せたら」
-    ad: null, // 開いている借入先の画面 {id, tab, from, val, pp}
+    ad: null, // 開いている支払い先の画面 {id, tab, from, val, pp}
     fold: {}, // 折りたたみの開閉
     db: null,
     dbFail: false,
@@ -132,7 +132,7 @@
   };
   /* その他の内容：エポスは家賃、ほかは当月利用分（入力では選ばない） */
   const otherKind = acc => (acc && /エポス/.test(acc.name || "") ? "家賃" : "当月利用分");
-  /* 家賃の額：その支払のメモ（家賃：113,330）→ 元の請求（延滞にした分）のメモ → その借入先で最後に分かっている家賃 */
+  /* 家賃の額：その支払のメモ（家賃：113,330）→ 元の請求（延滞にした分）のメモ → その支払い先で最後に分かっている家賃 */
   function rentOf(i) {
     const fromMemo = m => {
       const mm = String(m || "").match(/家賃[：:]\s*([\d,]+)/);
@@ -213,7 +213,7 @@
   function schedule(a, opt = {}) {
     if (!a || !a.balance || a.balance <= 0 || !a.repayType || a.repayType === "none")
       return { rows: [], stalled: false };
-    // 今期までに登録済みの未払と延滞分を先に反映し、次の給料日以降は残高・年利・借入先の設定の条件で計算する
+    // 今期までに登録済みの未払と延滞分を先に反映し、次の給料日以降は残高・年利・支払い先の設定の条件で計算する
     // 延滞分（元金がわかるもの）は、払えばその分だけ残高が減るので、期日に返済として入れる
     const from = nextStart();
     const ev = allItems().filter(
@@ -302,7 +302,7 @@
     const r = s.rows;
     return { months: monthsOf(r), end: r.length ? r[r.length - 1].date : null, stalled: s.stalled };
   }
-  // 次の給料日以降の支払予定を、借入先ごとの返済予定表から作り直す（延滞分・支払済・手入力の借入先なしの支払はそのまま）
+  // 次の給料日以降の支払予定を、支払い先ごとの返済予定表から作り直す（延滞分・支払済・手入力の支払い先なしの支払はそのまま）
   function regenFuture(ids, months = REGEN_MONTHS) {
     const from = nextStart();
     const lim = addMonths(ymOf(from), months);
@@ -479,7 +479,7 @@
   }
   /* ---------- 返済の進み具合（やる気が続くように：返した額・残り日数・減らせた利息） ---------- */
   const isPrepay = i => i.memo === "繰上げ返済" || /繰上げ返済$/.test(i.name || "");
-  /* 借入先ごと：管理を始めてから返した元金（残高に反映済みの支払済）と、そのときの残高 */
+  /* 支払い先ごと：管理を始めてから返した元金（残高に反映済みの支払済）と、そのときの残高 */
   /* 取り込んだ履歴（imported）も含める。支払前残高（balanceBefore）が前回の「残高−元金」より増えていたら、
      追加借入・リボの増加として「増えた額」に数える。返した割合＝返した元金 ÷（はじめの残高＋増えた額） */
   function progressOf(a) {
@@ -511,7 +511,7 @@
     const int = s.rows.reduce((t, x) => t + x.interest, 0);
     return { int: Math.max(0, int - (now ? now.interest : 0)), months: Math.max(0, monthsOf(s.rows) - (now ? now.months : 0)) };
   }
-  /* 全体：総残高に入る借入先（個人からの借入は除く）の合計と、いちばん遅い完済日までの日数 */
+  /* 全体：総残高に入る支払い先（個人からの借入は除く）の合計と、いちばん遅い完済日までの日数 */
   function goalData() {
     const accs = accList().filter(a => a.category !== "personal" && a.balance != null && a.active !== false);
     const per = accs.map(a => {
@@ -528,7 +528,7 @@
     const saved = per.reduce((t, x) => t + x.saved.int, 0),
       savedM = Math.max(0, ...per.map(x => x.saved.months));
     const nextDone = per.filter(x => x.info && x.info.end).sort((x, y) => (x.info.end < y.info.end ? -1 : 1))[0] || null;
-    /* 段階の目標：返済予定のある借入先を、早く完済できる順に1つずつ（完済した借入先は先頭に ✓） */
+    /* 段階の目標：返済予定のある支払い先を、早く完済できる順に1つずつ（完済した支払い先は先頭に ✓） */
     const stages = [
       ...per.filter(x => x.a.balance === 0 && x.total > 0),
       ...per.filter(x => x.a.balance > 0 && x.info && x.info.end).sort((x, y) => (x.info.end < y.info.end ? -1 : 1)),
@@ -548,10 +548,10 @@
   };
   /* 毎月 extra 円ふやして、決めた順（strat）に返した場合。いまのまま（simulateBase）と同じ返済予定表の計算を使い、
      返済額をふやす計画・今月度の未払・延滞分も同じように入れて比べる。
-     ふやした分は順番の先頭の借入先に回し、完済したら、その借入先に払うはずだった額も次の借入先に回す */
+     ふやした分は順番の先頭の支払い先に回し、完済したら、その支払い先に払うはずだった額も次の支払い先に回す */
   function simulate(extra, strat) {
     const accs = debtAccs().filter(a => a.balance > 0);
-    // いまのままの返済予定。その月にその借入先へ払っていた額は、完済して浮いた分として次へ回す
+    // いまのままの返済予定。その月にその支払い先へ払っていた額は、完済して浮いた分として次へ回す
     const base = {},
       stuck = {};
     accs.forEach(a => {
@@ -559,7 +559,7 @@
       base[a.id] = sc.rows;
       stuck[a.id] = sc.stalled;
     });
-    // いまのままでは返済が進まない（返済額が利息より少ない）借入先は、ふやした分を先に回す
+    // いまのままでは返済が進まない（返済額が利息より少ない）支払い先は、ふやした分を先に回す
     const by =
       strat === "rate"
         ? (x, y) => (y.rate || 0) - (x.rate || 0) || x.balance - y.balance
@@ -575,7 +575,7 @@
       stalled = false;
     for (const a of order) {
       const before = [...prev];
-      // 先の借入先がすべて完済した月からは、ふやした分＋先の借入先の浮いた分を上乗せ
+      // 先の支払い先がすべて完済した月からは、ふやした分＋先の支払い先の浮いた分を上乗せ
       const ex = ym => (before.every(p => p.end && p.end < ym) ? extra + before.reduce((t, p) => t + payAt(p.id, ym), 0) : 0);
       const s = schedule(a, { extra: ex });
       totalInt += s.rows.reduce((t, r) => t + r.interest, 0);
@@ -590,7 +590,7 @@
     return { done, totalInt, end: stalled ? null : end, stalled, order };
   }
   function simulateBase() {
-    // 借入先ごとに今の条件のまま（計画は使わない、繰上げなし）
+    // 支払い先ごとに今の条件のまま（計画は使わない、繰上げなし）
     const accs = debtAccs().filter(a => a.balance > 0);
     let totalInt = 0,
       end = null,
@@ -653,7 +653,7 @@
         if (d < 0) p = Math.max(0, p + d);
       }
     } else {
-      // 内訳が入っていない支払（Notionから取り込んだ延滞分など）：借入先の毎月のリボ支払額までをリボ、残りをそれ以外として扱う
+      // 内訳が入っていない支払（Notionから取り込んだ延滞分など）：支払い先の毎月のリボ支払額までをリボ、残りをそれ以外として扱う
       const bal = it.balanceBefore ?? a.balance ?? 0;
       const ym = bmOf(it);
       i = interestFor(bal, a.rate, it.date);
@@ -684,7 +684,7 @@
     S.months[f.ym] = { items: S.months[f.ym].items.filter(x => x.id !== id) };
     return f.ym;
   }
-  // 「元に戻す」用に、変更前の月と借入先を控える
+  // 「元に戻す」用に、変更前の月と支払い先を控える
   function snapOf(yms, ids) {
     const m = {},
       a = {};
@@ -1287,7 +1287,7 @@
 
   /* ---------- 借入・返済：完済への道のり（いちばん上の大きな帯） ---------- */
   function goalHTML(g, ol, link) {
-    if (!g.start) return `<div class="goal empty-goal"><b>借入先を登録すると、完済までの道のりがここに出ます</b></div>`;
+    if (!g.start) return `<div class="goal empty-goal"><b>支払い先を登録すると、完済までの道のりがここに出ます</b></div>`;
     const st = (lb, v, sub, cls = "") => `<div class="g-st ${cls}"><span class="lb">${lb}</span><b class="num">${v}</b>${sub ? `<span class="s">${sub}</span>` : ""}</div>`;
     const c = g.cur;
     const n = g.stages.length,
@@ -1300,7 +1300,7 @@
     const msg = !c
       ? g.left <= 0
         ? "🎉 すべて完済しました。本当におつかれさまでした！"
-        : "返済予定のある借入先はすべて完済しました。のこりは定額の借入先です"
+        : "返済予定のある支払い先はすべて完済しました。のこりは定額の支払い先です"
       : `${esc(c.a.name)}を完済すると、毎月の返済が <b class="num">${yen(light)}</b> 軽くなります`;
     /* 目標の並び：✓ 終わった／● いま／○ これから／🏁 ゴール */
     const steps = g.stages
@@ -1317,7 +1317,7 @@
       <div class="g-top">
         <div class="g-cd">
           <span class="g-eb">${c ? `いまの目標 ${k}/${n}` : "完済への道のり"}</span>
-          <div class="g-ttl">${c ? `${esc(c.a.name)}を完済` : g.left <= 0 ? "すべて完済！" : "定額の借入先をのこすのみ"}</div>
+          <div class="g-ttl">${c ? `${esc(c.a.name)}を完済` : g.left <= 0 ? "すべて完済！" : "定額の支払い先をのこすのみ"}</div>
           ${c ? `<div class="g-when">あと <b class="num">${yen(c.a.balance)}</b>・${c.info.months}ヶ月<span class="nw">（${ymLabel(ymOf(c.info.end))}予定）</span></div>` : ""}
         </div>
         ${ring}
@@ -1326,7 +1326,7 @@
       <div class="g-msg"><span>${msg}</span>${link ? `<button type="button" class="g-link" data-tab="balance">返済を見る ›</button>` : ""}</div>
       <ol class="g-steps">${steps}${goal}</ol>
       <div class="g-stats">
-        ${st("のこり（全体）", yen(g.left), `${g.per.filter(x => x.a.balance > 0).length}借入先・全体の${Math.round(g.rate * 100)}%を返済`)}
+        ${st("のこり（全体）", yen(g.left), `${g.per.filter(x => x.a.balance > 0).length}支払い先・全体の${Math.round(g.rate * 100)}%を返済`)}
         ${st("繰上げで減らせた利息", yen(g.saved), g.saved ? `約${g.savedM}ヶ月早まった` : "", g.saved ? "hi" : "")}
         ${st("毎月の返済", yen(ol.curPay), ol.curInt ? `うち利息 約${yen(ol.curInt)}` : "")}
         ${st("すべて完済まで", g.days != null ? `あと${g.days.toLocaleString("ja-JP")}日` : "—", g.days != null ? ymd(g.last.info.end) + "予定" : "")}
@@ -1335,7 +1335,7 @@
     </div>`;
   }
 
-  /* ---------- 残高と計画：集計・借入先 ---------- */
+  /* ---------- 残高と計画：集計・支払い先 ---------- */
   function renderBalance() {
     const acc = accList();
     const debt = acc.filter(a => a.balance && a.active !== false);
@@ -1394,7 +1394,7 @@
   function renderOutlook() {
     const d = outlookData();
     if (!d.rows.length) {
-      $("olTop").innerHTML = `<div class="empty">返済中の借入先はありません</div>`;
+      $("olTop").innerHTML = `<div class="empty">返済中の支払い先はありません</div>`;
       return;
     }
     const stall = d.rows.filter(x => x.stalled && !x.end);
@@ -1403,7 +1403,7 @@
       <div class="ol-kpi"><div><span class="label">毎月の返済</span><b class="num">${yen(d.curPay)}</b></div><div><span class="label">1年後の残高</span><b class="num">${man(d.y1)}</b><small class="ok">−${man(d.now - d.y1)}</small></div></div>
     </div>
     ${stall.length ? `<div class="warnbox ol-warn">${stall.map(x => esc(x.a.name)).join("・")} は返済額が利息以下のため、残高が減りません。</div>` : ""}
-    <div class="ol-next"><span class="label">次に完済する借入先</span>${d.next
+    <div class="ol-next"><span class="label">次に完済する支払い先</span>${d.next
       .slice(0, 3)
       .map(
         x =>
@@ -1428,7 +1428,7 @@
     renderRoad();
     renderWhatIf();
   }
-  /* 1回だけ繰上げするなら：効果の大きい借入先の順 */
+  /* 1回だけ繰上げするなら：効果の大きい支払い先の順 */
   function renderRank(amt) {
     const imp = debtAccs()
       .filter(a => a.balance > 0)
@@ -1451,7 +1451,7 @@
             )
             .join("") +
           (imp.length > 3
-            ? `<div class="note rank-more">他の借入先：${imp
+            ? `<div class="note rank-more">他の支払い先：${imp
                 .slice(3, 6)
                 .map(m => `${esc(m.a.name)} 利息${man(m.interest)}減`)
                 .join("、")}…</div>`
@@ -1474,7 +1474,7 @@
       ? `<span>利息に消えているお金</span><span class="num">毎月 約${yen(ti)}（返済の${tp ? Math.round((ti / tp) * 100) : 0}%）</span>`
       : "";
   }
-  /* 毎月の返済が軽くなっていく日：借入先を完済するたびに毎月の返済額が下がるグラフと一覧 */
+  /* 毎月の返済が軽くなっていく日：支払い先を完済するたびに毎月の返済額が下がるグラフと一覧 */
   function renderRoad() {
     const accs = debtAccs().filter(a => a.balance > 0);
     const start = ymOf(nextStart());
@@ -1514,7 +1514,7 @@
           r =>
             `<div class="tl"><span class="when">${ymLabel(r.end)}</span><span class="rd"><b>${esc(r.a.name)} 完済</b><span class="note">返済 毎月 ${yen(r.before)} → <b class="num">${yen(r.after)}</b></span></span><span class="diff">−${yen(r.pay)}</span></div>`,
         )
-        .join("") || `<div class="empty">返済中の借入先はありません</div>`;
+        .join("") || `<div class="empty">返済中の支払い先はありません</div>`;
   }
   /* 毎月の返済額の階段グラフ（スマホは小さく描く） */
   function roadChartSVG(months) {
@@ -1543,7 +1543,7 @@
     <path d="${path}V${y(0)}H${x(0)}Z" fill="var(--u-accent2)"/><path d="${path}" fill="none" stroke="var(--u-accent)" stroke-width="2"/>
   </svg>`;
   }
-  /* 毎月あと少し返せたら：金利の高い借入先から返した場合と、いまのままを比べる */
+  /* 毎月あと少し返せたら：金利の高い支払い先から返した場合と、いまのままを比べる */
   function renderWhatIf() {
     $("sExtra").value = S.sim.extra;
     $("sExtraV").textContent = S.sim.extra ? `+${yen(S.sim.extra)}／月` : "いまのまま";
@@ -1559,23 +1559,23 @@
         [c1, d1] = e.split("-").map(Number);
       return (c1 - a1) * 12 + (d1 - b1);
     };
-    const lead = "金利の高い借入先から返し、完済した借入先の分も次に回すと：";
+    const lead = "金利の高い支払い先から返し、完済した支払い先の分も次に回すと：";
     if (plan.stalled) {
-      $("sResult").innerHTML = `${lead}まだ完済の見込みが立たない借入先があります（毎月の返済が利息より少ない）。もう少しふやすか、借入先の返済額を見直してください`;
+      $("sResult").innerHTML = `${lead}まだ完済の見込みが立たない支払い先があります（毎月の返済が利息より少ない）。もう少しふやすか、支払い先の返済額を見直してください`;
       return;
     }
     $("sResult").innerHTML = base.stalled
-      ? `${lead}すべての完済 <b class="num">${ymLabel(plan.end)}</b>（いまのままでは完済の見込みが立たない借入先があります）`
+      ? `${lead}すべての完済 <b class="num">${ymLabel(plan.end)}</b>（いまのままでは完済の見込みが立たない支払い先があります）`
       : `${lead}すべての完済 <b class="num">${plan.end ? ymLabel(plan.end) : "—"}</b>（${Math.max(0, ml(base.end) - ml(plan.end))}ヶ月早く）、利息 <b class="num t-ok">${yen(Math.max(0, base.totalInt - plan.totalInt))}</b> 減`;
   }
 
-  /* ---------- 借入先の画面：履歴・今後の予定・返済計画 ---------- */
+  /* ---------- 支払い先の画面：履歴・今後の予定・返済計画 ---------- */
   function openSchedule(id) {
     const a = S.accounts[id];
     if (!a) return;
     if (!S.ad || S.ad.id !== id) S.ad = { id, tab: "future", from: ymOf(nextStart()), val: null, pp: 10000 };
     openSheet(
-      `<div class="ad-top"><h3>${esc(a.name)}</h3><div class="ad-btns"><button class="u-btn sm editbtn" data-editacc="${id}" aria-label="借入先の情報を編集">情報を編集</button><button class="u-btn sm txt" data-close="1">閉じる</button></div></div><div id="adBody"></div>`,
+      `<div class="ad-top"><h3>${esc(a.name)}</h3><div class="ad-btns"><button class="u-btn sm editbtn" data-editacc="${id}" aria-label="支払い先の情報を編集">情報を編集</button><button class="u-btn sm txt" data-close="1">閉じる</button></div></div><div id="adBody"></div>`,
       () => renderAcc(),
       true,
     );
@@ -1653,16 +1653,16 @@
     return `<div class="hsum" hidden><div><span class="label">支払った合計</span><b class="num">${yen(sum("amount"))}</b></div><div><span class="label">うち元金</span><b class="num ok">${yen(sum("principal"))}</b></div><div><span class="label">うち利息</span><b class="num">${yen(sum("interest") + sum("lateFee"))}</b>${sum("lateFee") ? `<small>うち延滞 ${yen(sum("lateFee"))}</small>` : ""}</div></div>
     <div class="hlist2 h1"><div class="hr1 hh"><span>日付</span><span>残高の推移</span><span>元金</span><span>利息</span><span>その他</span><span>支払額</span></div>${h}</div>`;
   }
-  /* 今後の予定（返済中でない借入先）：登録済みの支払を12件まで */
+  /* 今後の予定（返済中でない支払い先）：登録済みの支払を12件まで */
   function accFutureHTML(a) {
     const fut = allItems()
       .filter(i => i.accountId === a.id && i.status === "planned" && i.date >= today())
       .slice(0, 12);
     return fut.length
       ? `<div class="hlist">${fut.map(i => `<button class="hrow" data-edit="${i.id}"><span class="hd num">${md(i.date)}</span><span class="hn">${esc(i.name)}<small>${esc(i.method || "")}</small></span><b class="num">${yen(i.amount)}</b></button>`).join("")}</div>`
-      : `<div class="empty">${a.repayType === "none" ? "この借入先は定額の支払として扱っています。" : "残高がないため予定はありません。"}</div>`;
+      : `<div class="empty">${a.repayType === "none" ? "この支払い先は定額の支払として扱っています。" : "残高がないため予定はありません。"}</div>`;
   }
-  /* 今後の予定（返済中の借入先）：返済予定表。13回目以降はまとめて、最後の回だけ出す */
+  /* 今後の予定（返済中の支払い先）：返済予定表。13回目以降はまとめて、最後の回だけ出す */
   function accScheduleHTML(a, s, end) {
     const r = s.rows;
     const first = r.slice(0, 12),
@@ -1794,7 +1794,7 @@
     ]);
   }
 
-  /* ---------- 金額の入力欄（返済中の借入先は、リボ支払額・それ以外・利息・元金に分ける） ---------- */
+  /* ---------- 金額の入力欄（返済中の支払い先は、リボ支払額・それ以外・利息・元金に分ける） ---------- */
   function moneyInit(it, a) {
     const late = it.kind === "late" ? { late: true, lateFee: it.lateFee ?? null } : {};
     if (!isDebt(a)) {
@@ -1811,8 +1811,8 @@
       rent = Math.min(rentOf(it), x.other || 0);
       use = Math.max(0, (x.other || 0) - rent);
     }
-    /* 家計簿で同じ名前のカードを付けていれば、その支払日に払う分（締めまでに使った額） */
-    const kbUse = FIN.kb.cardBill ? FIN.kb.cardBill(a.name, it.date) : null;
+    /* 家計簿の支払い方法をこの支払い先につないでいれば、その支払日に払う分（締めまでに使った額） */
+    const kbUse = FIN.kb.cardBill ? FIN.kb.cardBill(a.id, it.date) : null;
     return { debt: true, total, other: x.other, otherKind: kind, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, kbUse, ...late };
   }
   /* 延滞分だけ、延滞手数料の欄と根拠の一行を出す */
@@ -1888,7 +1888,7 @@
       $(P + "-feenote").innerHTML = !due
         ? "延滞利息：元の期日がわからないため、カード会社の請求額を入れてください"
         : !rate
-          ? `延滞利息：借入先の設定で「遅延損害金（年率）」を入れると自動計算します`
+          ? `延滞利息：支払い先の設定で「遅延損害金（年率）」を入れると自動計算します`
           : `延滞利息の計算：${md(due)}の期日から${daysBetween(due, pdt)}日 × ${yen(base())} × 年${rate}%${feeManual ? "（手入力中・空にすると自動）" : ""}`;
     };
     /* 支払総額を入れたら、元金を「支払総額 − 利息 − 当月利用分など − 延滞利息」で自動で合わせる */
@@ -2077,8 +2077,8 @@
         if (e.target.value !== (it.accountId || "")) {
           note.hidden = false;
           note.textContent = isDebt(na)
-            ? `借入先を変更すると、この支払の金額は「${na.name}」の返済条件で計算し直されます（保存すると反映されます）`
-            : "借入先を変更します。金額はそのままです（保存すると反映されます）";
+            ? `支払い先を変更すると、この支払の金額は「${na.name}」の返済条件で計算し直されます（保存すると反映されます）`
+            : "支払い先を変更します。金額はそのままです（保存すると反映されます）";
         } else note.hidden = true;
       });
       $("u-save").onclick = () => saveItemSettings(ctx);
@@ -2138,7 +2138,7 @@
     toast(`${esc(n.name)} を仮に戻しました`, sn);
     await saveMonth(ym);
   }
-  /* 「項目の設定」だけを保存する：金額・日付・支払方法・メモは上の欄のまま。借入先を変えたときだけ、新しい借入先の返済条件で金額を計算し直す */
+  /* 「項目の設定」だけを保存する：金額・日付・支払方法・メモは上の欄のまま。支払い先を変えたときだけ、新しい支払い先の返済条件で金額を計算し直す */
   async function saveItemSettings({ f, it }) {
     const accountId = $("u-acc").value || null;
     const a = accountId && S.accounts[accountId];
@@ -2178,7 +2178,7 @@
     render();
     toast(
       accChanged && isDebt(a)
-        ? `${esc(n.name)} の借入先を変更し、金額を「${esc(a.name)}」の返済条件で計算し直しました`
+        ? `${esc(n.name)} の支払い先を変更し、金額を「${esc(a.name)}」の返済条件で計算し直しました`
         : `${esc(n.name)} の設定を保存しました`,
       sn,
     );
@@ -2212,7 +2212,7 @@
     <div class="msec">
       <b class="msec-h">項目の設定</b>
       <div class="form">
-        <div class="field"><label for="u-acc">借入先</label><select id="u-acc">${opt([["", "（借入先なし）"], ...accList().map(x => [x.id, x.name])], it.accountId || "")}</select></div>
+        <div class="field"><label for="u-acc">支払い先</label><select id="u-acc">${opt([["", "（支払い先なし）"], ...accList().map(x => [x.id, x.name])], it.accountId || "")}</select></div>
         <div class="field"><label for="u-name">表示名</label><input id="u-name" value="${esc(it.name)}"></div>
         <div class="field" id="u-catf" ${it.accountId ? "hidden" : ""}><label for="u-cat">区分</label><select id="u-cat">${opt(["card", "loan", "other"].map(c => [c, CAT[c].l]), it.category || "other")}</select></div>
         <label class="cb"><input type="checkbox" id="u-late" ${it.kind === "late" ? "checked" : ""}>延滞分</label>
@@ -2225,7 +2225,7 @@
   </div>
   <div class="actions act-pay"><button type="button" class="u-btn pri" id="p-ok">支払済にする</button></div>`;
   }
-  /* 延滞分の振込先（借入先の設定で登録）。項目ごとにコピーできる */
+  /* 延滞分の振込先（支払い先の設定で登録）。項目ごとにコピーできる */
   function bankHTML(it, a) {
     if (it.kind !== "late" || !a) return "";
     const rows = [
@@ -2288,7 +2288,7 @@
     toast(`${esc(it.name)} を ${yen(mv.amount)}${date !== it.date ? `・${md(date)}` : ""} に変更しました`, sn);
     await Promise.all([saveMonth(ym), ym !== f.ym ? saveMonth(f.ym) : null]);
   }
-  /* 「支払済にする」：返済中の借入先なら元金の分だけ残高を減らし、今後の予定を作り直す */
+  /* 「支払済にする」：返済中の支払い先なら元金の分だけ残高を減らし、今後の予定を作り直す */
   async function payDone({ f, it, a, debt }) {
     const mv = moneyRead("p");
     const pr = debt ? mv.principal : it.principal;
@@ -2400,7 +2400,7 @@
         const showFee = () =>
           ($("d-fee").innerHTML = acc?.lateRate
             ? `延滞利息の見込み <b>${yen(feeAt())}</b>（${md(due)}の期日から${daysBetween(due, $("d-date").value || due)}日・年${acc.lateRate}%）。翌月の支払額に足しておきます`
-            : "借入先の設定で「遅延損害金（年率）」を入れると、延滞利息を自動で足します");
+            : "支払い先の設定で「遅延損害金（年率）」を入れると、延滞利息を自動で足します");
         $("d-amt").addEventListener("input", showFee);
         $("d-date").addEventListener("change", showFee);
         showFee();
@@ -2575,7 +2575,7 @@
           ),
         );
       });
-      /* 借入先を変えたら、その借入先の名前・支払方法・金額の入れ方に切り替える */
+      /* 支払い先を変えたら、その支払い先の名前・支払方法・金額の入れ方に切り替える */
       $("e-acc").addEventListener("change", e => {
         const a = S.accounts[e.target.value];
         ctx.accChangedTo = e.target.value;
@@ -2602,13 +2602,13 @@
           };
         } else m = { debt: false, amount: cur.amount || a?.payment || null, ...lt };
         mountMoney(m);
-        /* 借入先を変えたら、金額を計算し直したことを黙らずに伝える */
+        /* 支払い先を変えたら、金額を計算し直したことを黙らずに伝える */
         const an = $("e-accnote");
         if (an) {
           an.hidden = false;
           an.textContent = isDebt(a)
-            ? `借入先を変更しました。金額は「${a.name}」の返済条件で計算し直しています（保存すると反映されます）`
-            : "借入先を変更しました。金額はそのままです（保存すると反映されます）";
+            ? `支払い先を変更しました。金額は「${a.name}」の返済条件で計算し直しています（保存すると反映されます）`
+            : "支払い先を変更しました。金額はそのままです（保存すると反映されます）";
         }
       });
       if (f) $("e-del").onclick = e => armed(e.target, "もう一度押すと削除") && deleteItem(it.id);
@@ -2616,7 +2616,7 @@
     });
   }
   function editItemHTML({ f, it }) {
-    const accs = [["", "（借入先なし）"], ...accList().map(a => [a.id, a.name])];
+    const accs = [["", "（支払い先なし）"], ...accList().map(a => [a.id, a.name])];
     const stBar =
       f && it.status === "paid"
         ? `<div class="stbar paid"><span>✓ 支払済 ${it.paidDate ? md(it.paidDate) : ""}・${yen(it.paidAmount ?? it.amount)}</span><button class="u-btn sm" data-unpay="${it.id}">未払に戻す</button></div>`
@@ -2629,7 +2629,7 @@
             })()}</span><button class="u-btn sm" data-undefer="${it.id}">延滞を取り消す</button></div>`
           : "";
     const setFields = `<div class="form">
-    <div class="field"><label for="e-acc">借入先</label><select id="e-acc">${opt(accs, it.accountId || "")}</select></div>
+    <div class="field"><label for="e-acc">支払い先</label><select id="e-acc">${opt(accs, it.accountId || "")}</select></div>
     <div class="field"><label for="e-name">表示名</label><input id="e-name" value="${esc(it.name)}"></div>
     <div class="field" id="e-catf" ${it.accountId ? "hidden" : ""}><label for="e-cat">区分</label><select id="e-cat">${opt(
       ["card", "loan", "other"].map(c => [c, CAT[c].l]),
@@ -2646,7 +2646,7 @@
     <div class="form full" id="e-money"></div>
     <div class="field full"><label for="e-memo">メモ</label><input id="e-memo" value="${esc(it.memo)}" placeholder="メモ"></div>
   </div>
-  ${f ? `<button type="button" class="sheetfold-btn" data-sheetfold="e-set" aria-expanded="false"><b>項目の設定</b><span class="note">借入先・表示名・延滞分の印</span>${FOLD_IC}</button><div id="e-set" class="sfbox" hidden>${setFields}</div>` : setFields}
+  ${f ? `<button type="button" class="sheetfold-btn" data-sheetfold="e-set" aria-expanded="false"><b>項目の設定</b><span class="note">支払い先・表示名・延滞分の印</span>${FOLD_IC}</button><div id="e-set" class="sfbox" hidden>${setFields}</div>` : setFields}
   <div class="actions"><div>${f ? '<button class="u-btn danger" id="e-del">この支払を削除</button>' : ""}</div><div><button class="u-btn txt" data-close="1">キャンセル</button><button class="u-btn pri" id="e-save">保存</button></div></div>`;
   }
   /* 保存：支払済の元金が変わったら、残高に反映済みの分を戻してから引き直す */
@@ -2745,7 +2745,7 @@
     ]);
   }
 
-  /* ---------- 借入先の追加・編集 ---------- */
+  /* ---------- 支払い先の追加・編集 ---------- */
   function editAccount(id) {
     const a = id
       ? S.accounts[id]
@@ -2789,10 +2789,10 @@
     });
   }
   function editAccountHTML(id, a) {
-    return `<h3>${id ? esc(a.name) + " の設定" : "借入先を追加"}</h3>
+    return `<h3>${id ? esc(a.name) + " の設定" : "支払い先を追加"}</h3>
   <div class="form">
     <div class="sec full">基本</div>
-    <div class="field"><label for="a-name">借入先の名前</label><input id="a-name" value="${esc(a.name)}"></div>
+    <div class="field"><label for="a-name">支払い先の名前</label><input id="a-name" value="${esc(a.name)}"></div>
     <div class="field"><label for="a-cat">区分</label><select id="a-cat">${opt(
       Object.keys(CAT).map(c => [c, CAT[c].l]),
       a.category,
@@ -2800,6 +2800,20 @@
     <div class="field"><label for="a-bal">いまの残高</label><input type="number" id="a-bal" inputmode="numeric" value="${a.balance ?? ""}"></div>
     <div class="field"><label for="a-day">支払日（31=末日）</label><input type="number" id="a-day" min="1" max="31" value="${a.payDay ?? ""}"></div>
     <div class="field"><label for="a-me">支払い方法</label><select id="a-me">${mopt(a.method)}</select></div>
+    <div class="sec full">締め日（カード・後払い）</div>
+    <div class="field"><label for="a-close">締め日</label><select id="a-close">${opt(
+      [["0", "なし"], ...Array.from({ length: 30 }, (_, k) => [String(k + 1), k + 1 + "日"]), ["31", "末日"]],
+      String(a.close || 0),
+    )}</select></div>
+    <div class="field"><label for="a-off">締めた分を払う月</label><select id="a-off">${opt(
+      [
+        ["1", "翌月"],
+        ["2", "翌々月"],
+      ],
+      String(a.payOff || 1),
+    )}</select></div>
+    <div class="field"><label for="a-cap">締め1回の上限</label><input type="number" id="a-cap" inputmode="numeric" data-nocalc="1" placeholder="なし" value="${a.cap ?? ""}"></div>
+    <div class="note full">${(lk => (lk.length ? `家計簿の「${lk.map(esc).join("」「")}」で使った額を、締めごとに当月利用分へ自動で入れます（仮の予定だけ）` : "締め日を決めて、家計簿の設定（支払い方法の中分類）でこの支払い先につなぐと、使った額が当月利用分に自動で入ります"))(id && FIN.kb.linksOf ? FIN.kb.linksOf(id) : [])}</div>
     <div class="sec full">返済の条件</div>
     <div class="field"><label for="a-type">返済のしかた</label><select id="a-type">${opt(
       [
@@ -2812,7 +2826,7 @@
     <div class="field"><label for="a-rate">年利（%）</label><input type="number" id="a-rate" step="0.1" value="${a.rate ?? ""}"></div>
     <div class="field" id="a-ppf"><label for="a-pp">毎月返す元金</label><input type="number" id="a-pp" inputmode="numeric" value="${a.principalPay ?? ""}"></div>
     <div class="field" id="a-payf"><label for="a-pay">毎月の支払額（利息込み）</label><input type="number" id="a-pay" inputmode="numeric" value="${a.payment ?? ""}"></div>
-    <div class="field full"><label for="a-extra">毎月あわせて引かれる額（家賃など）</label><input type="number" id="a-extra" inputmode="numeric" value="${a.extra ?? ""}"><span class="note">返済とは別に、毎月この借入先から一緒に引かれる額。なければ空で大丈夫です</span></div>
+    <div class="field full"><label for="a-extra">毎月あわせて引かれる額（家賃など）</label><input type="number" id="a-extra" inputmode="numeric" value="${a.extra ?? ""}"><span class="note">返済とは別に、毎月この支払い先から一緒に引かれる額。なければ空で大丈夫です</span></div>
     <div class="note full">利息は、残高と年利から自動で計算します。</div>
   </div>
   <button type="button" class="sheetfold-btn" data-sheetfold="a-set" aria-expanded="false"><b>詳細設定</b><span class="note">極度額・振込先・メモ</span>${FOLD_IC}</button>
@@ -2839,7 +2853,7 @@
   </div>
   <div class="actions"><div>${id ? '<button class="u-btn danger" id="a-del">削除</button>' : ""}</div><div><button class="u-btn txt" data-close="1">キャンセル</button><button class="u-btn pri" id="a-save">保存</button></div></div>`;
   }
-  /* 保存すると、その借入先の今後の支払予定を作り直す */
+  /* 保存すると、その支払い先の今後の支払予定を作り直す */
   async function saveAccount(id, a) {
     const name = $("a-name").value.trim();
     if (!name) {
@@ -2857,6 +2871,9 @@
       principalPay: numOrNull($("a-pp").value),
       payment: numOrNull($("a-pay").value),
       payDay: numOrNull($("a-day").value),
+      close: Number($("a-close").value) || 0,
+      payOff: Number($("a-off").value) === 2 ? 2 : 1,
+      cap: numOrNull($("a-cap").value),
       method: $("a-me").value,
       limit: numOrNull($("a-lim").value),
       memo: $("a-memo").value,
@@ -2878,6 +2895,7 @@
     render();
     await Promise.all([saveAcc(aid), saveMonths(ch)]);
     if (ch.length) toast(`${esc(name)}の今後の支払予定を作り直しました`);
+    syncUse();
   }
 
   /* ---------- 返済計画：毎月の返済を増やす・1回だけ繰上げ ---------- */
@@ -2963,7 +2981,7 @@
     applyFold();
   }
 
-  /* ---------- 設定：分析用の書き出し（借入先・支払い・設定・家計簿の明細を1つのJSONに） ---------- */
+  /* ---------- 設定：分析用の書き出し（支払い先・支払い・設定・家計簿の明細を1つのJSONに） ---------- */
   async function exportAll() {
     const kb = typeof items !== "undefined" ? items : [];
     const data = {
@@ -3098,7 +3116,7 @@
     FIN.renderAll();
     saveCfg().then(ok => ok && toast("保存しました"));
   }
-  /* 引落借入先の並び替え：⠿を押さえたまま上下に動かす（しくみは共通の u-core.js） */
+  /* 引落支払い先の並び替え：⠿を押さえたまま上下に動かす（しくみは共通の u-core.js） */
   SORT_DONE.paym = (box, rows) => {
     const ms = S.cfg.methods;
     const m = rows.map(x => ms[+x.dataset.mi]).filter(x => x != null);
@@ -3223,13 +3241,13 @@
       closeSheet();
       undefer(d.undefer);
     } else if (d.edit) {
-      /* 借入先の画面の履歴から開いたときは、閉じたら借入先の画面に戻る */
+      /* 支払い先の画面の履歴から開いたときは、閉じたら支払い先の画面に戻る */
       S.backAcc = t.closest(".hlist2") && S.ad ? S.ad.id : null;
       const f = findItem(d.edit);
       if (f && f.it.status === "planned") openPay(d.edit);
       else editItem(d.edit);
     } else if (d.edetail) editItem(d.edetail);
-    /* 残高と計画・借入先の画面 */ else if (d.editacc) editAccount(d.editacc);
+    /* 残高と計画・支払い先の画面 */ else if (d.editacc) editAccount(d.editacc);
     else if (d.acc) openSchedule(d.acc);
     else if (t.id === "mAdd") editAccount(null);
     else if (d.adtab) {
@@ -3277,7 +3295,7 @@
     }
   });
 
-  /* ---------- 入力：返済計画の数字（借入先の画面は入力が止まってから描き直す） ---------- */
+  /* ---------- 入力：返済計画の数字（支払い先の画面は入力が止まってから描き直す） ---------- */
   document.addEventListener("input", e => {
     const id = e.target.id;
     if (id === "sExtra") {
@@ -3324,9 +3342,67 @@
     }
   });
 
+  /* ===================== 家計簿の利用分を、仮の支払予定の「当月利用分」に入れる =====================
+     締め日を決めた支払い先で、家計簿の支払い方法をその支払い先につないでいるとき（kb.js の KS.mlink）。
+     請求の月（bm）の「払う月」前の締め日までの1か月分を入れる。確定した予定・支払済・延滞分は変えない。
+     エポスのように家賃もいっしょに引かれる支払い先は「家賃＋利用分」 */
+  const closeOn = (ym, day) => {
+    const [y, m] = ym.split("-").map(Number);
+    return `${ym}-${pad(Math.min(day, daysIn(y, m)))}`;
+  };
+  /* 請求の月 bm に払う分の、使った期間 [はじめ, 締め日] */
+  function useRange(a, bm) {
+    const off = a.payOff === 2 ? 2 : 1;
+    const end = closeOn(addMonths(bm, -off), a.close);
+    const s = pd(closeOn(addMonths(bm, -off - 1), a.close));
+    s.setDate(s.getDate() + 1);
+    return [ds(s), end];
+  }
+  let useT = 0;
+  function syncUse() {
+    clearTimeout(useT);
+    useT = setTimeout(syncUseNow, 800);
+  }
+  function syncUseNow() {
+    if (!S.db || !S.loaded.m || !S.loaded.a || !FIN.kb.useFor || !FIN.kb.ready()) return; // 家計簿・支払いの両方がクラウドから届いてから
+    const touched = new Set();
+    accList().forEach(a => {
+      if (!(a.close > 0) || !FIN.kb.linksOf(a.id).length) return;
+      Object.keys(S.months).forEach(ym =>
+        (S.months[ym].items || []).forEach(it => {
+          if (it.accountId !== a.id || it.status !== "planned" || it.fixed || it.kind === "late") return;
+          const [s, e] = useRange(a, bmOf(it));
+          const v = FIN.kb.useFor(a.id, s, e);
+          const rentK = otherKind(a) === "家賃";
+          const rent = rentK ? (it.otherRent ?? rentOf(it) ?? 0) : 0;
+          const no = rent + v;
+          if ((it.other || 0) === no && (!rentK || it.otherUse === v)) return;
+          it.amount = Math.max(0, (it.amount || 0) - (it.other || 0) + no);
+          it.other = no;
+          if (rentK) {
+            it.otherRent = rent;
+            it.otherUse = v;
+          }
+          touched.add(ym);
+        }),
+      );
+    });
+    if (!touched.size) return;
+    saveMonths([...touched]);
+    render();
+  }
+
   /* ===================== 家計簿から呼ぶ関数 ===================== */
   Object.assign(FIN.pay, {
     render,
+    syncUse,
+    /* 家計簿の設定で、支払い方法をつなぐ先の候補・締め日のある支払い先 */
+    accs: () => accList().filter(a => a.active !== false).map(a => ({ id: a.id, name: a.name })),
+    useAccs: () =>
+      accList()
+        .filter(a => a.active !== false && a.close > 0)
+        .map(a => ({ id: a.id, name: a.name, close: a.close, off: a.payOff === 2 ? 2 : 1, pay: a.payDay || DEFAULT_ACC_DAY, cap: a.cap || 0 })),
+    editAcc: id => editAccount(id),
     show,
     renderSettings: renderMaster,
     enter,
@@ -3354,7 +3430,7 @@
   });
 
   /* ===================== 前回のデータの控え =====================
-     開いた直後はクラウドにつながるまで時間がかかるので、前回の借入先・支払・設定を端末に控えておき、まずそれで表示する。
+     開いた直後はクラウドにつながるまで時間がかかるので、前回の支払い先・支払・設定を端末に控えておき、まずそれで表示する。
      つながったらクラウドのデータに入れ替える。つながるまでは保存する操作はできない（押すと知らせる） */
   const KCACHE = "okane.paycache";
   let cacheT = 0;
@@ -3391,7 +3467,7 @@
   S.fold = loadFold();
   loadCache();
   paintSave();
-  /* クラウドに接続して、借入先・支払・設定を読み込む（他の端末の変更もここで届く） */
+  /* クラウドに接続して、支払い先・支払・設定を読み込む（他の端末の変更もここで届く） */
   (async () => {
     const { db } = await U.store();
     if (!db) {
@@ -3411,8 +3487,9 @@
         S.loaded.a = true;
         saveCache();
         render();
+        syncUse();
       },
-      () => status("借入先データを読み込めませんでした。", true),
+      () => status("支払い先データを読み込めませんでした。", true),
     );
     db.collection("months").onSnapshot(
       s => {
@@ -3427,6 +3504,7 @@
         if (first && (S.view === "home" || S.view === "balance")) enter();
         paintSave();
         FIN.renderAll(); // 月度の選択肢に支払いの月も入れる
+        syncUse(); // 家計簿の利用分を当月利用分に（変わったときだけ保存）
       },
       () => status("支払データを読み込めませんでした。", true),
     );

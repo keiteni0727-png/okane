@@ -3789,13 +3789,6 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .kb #v-budget .bg-bl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0}
 .kb #v-budget .bg-bl span{display:flex;flex-direction:column}
 .kb #v-budget .bg-bl small{font-size:var(--fs-xs)}
-.kb #v-budget .bg-form{display:flex;flex-direction:column;gap:10px;margin-top:6px}
-.kb #v-budget .bg-fg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.kb #v-budget .bg-fl{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
-.kb #v-budget .bg-fl input[type=text],.kb #v-budget .bg-fl select{height:42px;border:1px solid var(--u-line);border-radius:var(--r-m);padding:0 10px;background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:16px!important;font-weight:600}
-.kb #v-budget .bg-fl .fd-in input{font-size:16px!important;font-family:var(--u-num)}
-.kb #v-budget .bg-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:var(--fs-s)}
-.kb #v-budget .bg-pick .ie-c{height:34px;padding:0 12px;border:1px solid var(--u-line);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-ink);font:inherit;font-weight:600;cursor:pointer}
 /* ホーム：今月の支出の下の、予算・カードの一行 */
 .pay .ds-bg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;width:100%;margin:0;padding:8px 14px;border:0;border-top:1px solid var(--u-soft);background:none;color:var(--u-sub);font:inherit;font-size:var(--fs-s);text-align:left;cursor:pointer;position:relative;padding-right:28px}
 .pay .ds-bg b{color:var(--u-ink)}
@@ -3852,6 +3845,7 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .kb .kxs-l+.setrow{border-top:1px solid var(--u-soft)}
 .kb .kxs-r.dragging{background:var(--u-chip)}
 .kb .kxs-r .kxs-n{flex:1;min-width:0;font-weight:700}
+.kb .kxs-lk{flex:none;width:8.5em;height:32px;padding:0 8px;border:1px solid var(--u-line);border-radius:var(--r-s);background:var(--u-surface);color:var(--u-ink);font-size:var(--fs-s)}
 .kb .kxs-c{flex:none;font-size:var(--fs-xs);font-family:var(--u-num)}
 
 /* グラフ：中分類の内訳（アイコンなし） */

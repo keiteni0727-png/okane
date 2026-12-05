@@ -1,7 +1,7 @@
-/* ===================== 計画：返済のざっくり俯瞰と「この月・この借入先に補填したら」 =====================
+/* ===================== 計画：返済のざっくり俯瞰と「この月・この支払い先に補填したら」 =====================
   支払い ＞ 計画。スプレッドシート（概要・一覧・月別返済計画）の代わり。
   ・上：手取り・毎月の返済・残るお金・すべて完済・利息の合計（補填ありなら、なしとの差も）
-  ・表：月（行）× 借入先（列）。マスに「その月の支払額」と「払った後の残高」。マスを押すと補填を入れられる
+  ・表：月（行）× 支払い先（列）。マスに「その月の支払額」と「払った後の残高」。マスを押すと補填を入れられる
   ・補填は「その月だけ」か「その月から毎月」。保存は設定（config/master の plan）なので、PCとスマホで同じ
   計算は支払いの返済予定表（pay.js の schedule）と同じ。補填の分だけ、その月の元金に上乗せする */
 (() => {
@@ -18,7 +18,7 @@
     const c = P().S.cfg;
     return { extras: [], living: 0, ...(c.plan || {}) };
   };
-  /* 補填：その借入先・その月の上乗せ額（毎月の分も足す） */
+  /* 補填：その支払い先・その月の上乗せ額（毎月の分も足す） */
   const extraFn = (extras, id) => ym =>
     extras.filter(x => x.acc === id && (x.every ? ym >= x.ym : ym === x.ym)).reduce((t, x) => t + (x.amt || 0), 0);
 
@@ -56,7 +56,7 @@
       }
       return { a, by, end: bal <= 0 ? FIN.addMonths(ym, -1) : null, int: 0, debt: false };
     });
-    /* 早く完済する借入先から左に並べる */
+    /* 早く完済する支払い先から左に並べる */
     cols.sort((x, y) => (x.end || "9999") < (y.end || "9999") ? -1 : (x.end || "9999") > (y.end || "9999") ? 1 : 0);
     const months = [...new Set(cols.flatMap(c => Object.keys(c.by)))].sort();
     const last = cols.filter(c => c.debt).reduce((m, c) => (c.end && c.end > m ? c.end : m), "");
@@ -92,7 +92,7 @@
       ${has ? `<div class="pv-ex">${plan.extras
         .map(x => {
           const c = now.cols.find(c => c.a.id === x.acc);
-          return `<span class="pv-chip">${esc(c ? c.a.name : "借入先")}・${ymShort(x.ym)}${x.every ? "から毎月" : ""} <b>+${man(x.amt)}</b><button type="button" data-pldel="${x.id}" aria-label="この補填を削除">×</button></span>`;
+          return `<span class="pv-chip">${esc(c ? c.a.name : "支払い先")}・${ymShort(x.ym)}${x.every ? "から毎月" : ""} <b>+${man(x.amt)}</b><button type="button" data-pldel="${x.id}" aria-label="この補填を削除">×</button></span>`;
         })
         .join("")}<button type="button" class="pv-clr" data-plclear="1">すべて消す</button></div>` : ""}
     </div>
@@ -102,17 +102,17 @@
       let tab = st.ptab || "sum";
       if (tab === "try" || tab === "tbl") tab = st.ptab = "mon";
       if (tab === "mon") return monthHTML(base, now, plan, inc, has);
-      if (tab === "try") return `<div class="pv-one"><div class="panel pv-try" id="pvTry">${tryHTML(plan, now)}</div><div class="panel pv-tl"><div class="panel-h"><h2>借入先ごとの完済</h2><span class="note">補填で縮んだ分はうすい緑</span></div>${timelineHTML(base, now, has)}</div></div>`;
+      if (tab === "try") return `<div class="pv-one"><div class="panel pv-try" id="pvTry">${tryHTML(plan, now)}</div><div class="panel pv-tl"><div class="panel-h"><h2>支払い先ごとの完済</h2><span class="note">補填で縮んだ分はうすい緑</span></div>${timelineHTML(base, now, has)}</div></div>`;
       if (tab === "drop") return `<div class="pv-one"><div class="panel pv-drop"><div class="panel-h"><h2>毎月の返済が軽くなる月</h2><span class="note">手取り ${yen(inc)}<button type="button" class="pv-lk" data-inc="${FIN.currentPeriod()}">変更</button></span></div>${dropHTML(now, inc, plan)}</div>${outlookMini(now)}</div>`;
       if (tab === "tbl") return `<div class="panel pv-tbl">${tableHTML(base, now, plan, inc)}</div>`;
-      return `<div class="pv-two"><div class="panel pv-chart"><div class="panel-h"><h2>借金の残高の減り方</h2><span class="note">${has ? '<i class="lg base"></i>補填なし <i class="lg now"></i>補填あり' : "いまの条件のまま"}</span></div>${chartSVG(base, now, has)}</div><div class="panel pv-tl"><div class="panel-h"><h2>借入先ごとの完済</h2><span class="note">早い順</span></div>${timelineHTML(base, now, has)}</div></div>`;
+      return `<div class="pv-two"><div class="panel pv-chart"><div class="panel-h"><h2>借金の残高の減り方</h2><span class="note">${has ? '<i class="lg base"></i>補填なし <i class="lg now"></i>補填あり' : "いまの条件のまま"}</span></div>${chartSVG(base, now, has)}</div><div class="panel pv-tl"><div class="panel-h"><h2>支払い先ごとの完済</h2><span class="note">早い順</span></div>${timelineHTML(base, now, has)}</div></div>`;
     })()}
     <div class="mu pl-note">計算は支払いの返済予定表と同じ（利息＝残高×年利×前月の日数÷365）。補填は、その月の元金に上乗せします。</div>`;
   }
-  /* ---------- 月ごと・補填：月をえらぶ → その月に残るお金 → 借入先を押して補填 ---------- */
+  /* ---------- 月ごと・補填：月をえらぶ → その月に残るお金 → 支払い先を押して補填 ---------- */
   function monthHTML(base, now, plan, inc, has) {
     const ms = now.months;
-    if (!ms.length) return `<div class="panel"><div class="empty">返済中の借入先はありません</div></div>`;
+    if (!ms.length) return `<div class="panel"><div class="empty">返済中の支払い先はありません</div></div>`;
     if (!st.ym || !ms.includes(st.ym)) st.ym = ms[0];
     const ym = st.ym,
       k = ms.indexOf(ym);
@@ -157,16 +157,16 @@
         ${plan.living ? `<div><span>− 生活費</span><b class="num">${yen(plan.living)}</b></div>` : ""}
         <div class="pm-left ${L < 0 ? "ng" : ""}"><span>この月に残るお金</span><b class="num">${yen(L)}</b></div>
       </div>
-      <div class="pm-lh">借入先<span>押すと補填を入れられます</span></div>
+      <div class="pm-lh">支払い先<span>押すと補填を入れられます</span></div>
       <div class="pm-accs">${rows.map(rowHTML).join("")}</div>
     </div>`;
     return `<div class="pm">
       <div class="panel pm-list">${list}</div>
       ${detail}
     </div>
-    <details class="panel pv-tbl pm-tbl"${st.tbl ? " open" : ""}><summary>借入先 × 月の表で見る</summary>${tableHTML(base, now, plan, inc)}</details>`;
+    <details class="panel pv-tbl pm-tbl"${st.tbl ? " open" : ""}><summary>支払い先 × 月の表で見る</summary>${tableHTML(base, now, plan, inc)}</details>`;
   }
-  /* 借入先の行を開いたところ：額・この月だけ／毎月・効果・計画に入れる */
+  /* 支払い先の行を開いたところ：額・この月だけ／毎月・効果・計画に入れる */
   function editHTML(c, v, plan, room) {
     const id = c.a.id,
       ym = st.ym;
@@ -217,11 +217,11 @@
       <div><span>毎月の利息</span><b class="num">${yen(int)}</b><small>返済の${pay ? Math.round((int / pay) * 100) : 0}%</small></div>
     </div></div>`;
   }
-  /* 補填をためす：借入先・月・額をえらぶと、その場で効果が出る */
+  /* 補填をためす：支払い先・月・額をえらぶと、その場で効果が出る */
   function tryHTML(plan, now) {
     const debts = now.cols.filter(c => c.debt || c.a.repayType === "none");
     const c = debts.find(x => x.a.id === st.acc) || debts[0];
-    if (!c) return `<div class="empty">返済中の借入先はありません</div>`;
+    if (!c) return `<div class="empty">返済中の支払い先はありません</div>`;
     const months = Object.keys(c.by).sort();
     if (!c.by[st.ym]) st.ym = months.find(m => m >= st.ym) || months[0];
     const others = plan.extras.filter(x => !(x.acc === c.a.id && x.ym === st.ym));
@@ -239,7 +239,7 @@
     const top = now.cols.filter(x => x.debt).sort((x, y) => (y.a.rate || 0) - (x.a.rate || 0))[0];
     return `<div class="panel-h"><h2>補填をためす</h2><span class="note">どこに入れると効くか</span></div>
       <div class="pt-body">
-        <div class="pt-lb">借入先</div>
+        <div class="pt-lb">支払い先</div>
         <div class="pt-accs">${debts
           .map(x => `<button type="button" class="pt-acc${x.a.id === c.a.id ? " on" : ""}" data-placc="${x.a.id}" style="--ac:${COL[x.a.category] || COL.other}"><b>${esc(x.a.name)}</b><small>${x.a.rate ? `年${x.a.rate}%` : "利息なし"}・${man(x.a.balance)}</small>${top && x.a.id === top.a.id ? '<em>利息が高い</em>' : ""}</button>`)
           .join("")}</div>
@@ -258,7 +258,7 @@
         <button type="button" class="pt-add" data-pladd="1"${st.amt > 0 ? "" : " disabled"}>支払予定に「繰上げ返済」として追加する</button>
       </div>`;
   }
-  /* 残高のグラフ：合計の残高（補填なし＝点線・補填あり＝線）と、借入先の完済の印 */
+  /* 残高のグラフ：合計の残高（補填なし＝点線・補填あり＝線）と、支払い先の完済の印 */
   function chartSVG(base, now, has) {
     const sum = pj => {
       const m = {};
@@ -271,7 +271,7 @@
     };
     const endAll = [base.last, now.last].filter(Boolean).sort().pop();
     const months = (base.months.length >= now.months.length ? base.months : now.months).filter(ym => !endAll || ym <= FIN.addMonths(endAll, 1));
-    if (months.length < 2) return `<div class="empty">返済中の借入先はありません</div>`;
+    if (months.length < 2) return `<div class="empty">返済中の支払い先はありません</div>`;
     const sb = sum(base),
       sn = sum(now);
     const W = 640, H = 220, L = 46, R = 12, T = 12, B = 26;
@@ -291,10 +291,10 @@
       ${ends.map(([c, i]) => `<circle cx="${x(i)}" cy="${y(sn[months[i]] ?? 0)}" r="4" class="dot"/><title>${esc(c.a.name)} 完済 ${ymLabel(c.end)}</title>`).join("")}
     </svg>`;
   }
-  /* 借入先ごとの完済：いまから完済までの帯。補填で縮んだ分はうすく出す */
+  /* 支払い先ごとの完済：いまから完済までの帯。補填で縮んだ分はうすく出す */
   function timelineHTML(base, now, has) {
     const cols = now.cols.filter(c => c.debt);
-    if (!cols.length) return `<div class="empty">返済中の借入先はありません</div>`;
+    if (!cols.length) return `<div class="empty">返済中の支払い先はありません</div>`;
     const start = FIN.currentPeriod();
     const lastB = base.last || now.last;
     const span = Math.max(1, monthsBetween(start, lastB));
@@ -308,7 +308,7 @@
       })
       .join("")}</div>`;
   }
-  /* 毎月の返済が軽くなる月：借入先を完済した次の月から、毎月の返済がいくら減るか */
+  /* 毎月の返済が軽くなる月：支払い先を完済した次の月から、毎月の返済がいくら減るか */
   function dropHTML(now, inc, plan) {
     const ms = now.months;
     if (!ms.length) return `<div class="empty">—</div>`;
@@ -331,7 +331,7 @@
       <div class="pv-liv">生活費（毎月）<input type="number" inputmode="numeric" class="num" id="plLiving" value="${plan.living || ""}" placeholder="0"><span>を引いて「残る」を出します</span></div>
     </div>`;
   }
-  /* 月ごとの表（たたんでおく）：月 × 借入先の支払額と残高。マスを押すと、その借入先・その月を「補填をためす」に入れる */
+  /* 月ごとの表（たたんでおく）：月 × 支払い先の支払額と残高。マスを押すと、その支払い先・その月を「補填をためす」に入れる */
   function tableHTML(base, now, plan, inc) {
     return `<div class="pl-wrap"><table class="pl-t">
       <thead><tr><th class="pl-m">月</th>${now.cols.map(c => `<th><b>${esc(c.a.name)}</b><small>${yen(c.a.balance)}</small></th>`).join("")}<th class="pl-sum">返済の合計</th><th class="pl-sum">残る</th></tr></thead>
@@ -411,7 +411,7 @@
     render();
     await p.saveCfg();
   }
-  /* 補填を実際の支払予定にする（その月の借入先の支払日に、元金だけの「繰上げ返済」を足す） */
+  /* 補填を実際の支払予定にする（その月の支払い先の支払日に、元金だけの「繰上げ返済」を足す） */
   async function addToSchedule() {
     const p = P();
     const { id, ym } = st.cell;
@@ -479,7 +479,7 @@
     if (!t) return;
     const d = t.dataset;
     const plan = cfgPlan();
-    /* 補填をためす（画面の中）：借入先・月・額・毎月をえらぶ */
+    /* 補填をためす（画面の中）：支払い先・月・額・毎月をえらぶ */
     const inTry = !!t.closest("#pvTry");
     if (d.placc) {
       st.acc = d.placc;

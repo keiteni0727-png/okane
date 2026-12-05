@@ -174,7 +174,7 @@ let items = []; // 明細 {id, date, amount, category, sub?, method, msub?（支
 let rules = []; // 分類ルール（自動分類はなくした。前に作ったものはクラウドにそのまま残す）
 let MASTER = null; // 分類・支払い方法のマスタ {cats:[{n,e,h,s?}], mets:[...]}
 /* 家計簿の設定（kb2.js）。マスタとは別の文書にする（前の版のアプリがマスタを書き直しても消えないように）
-   {v: 移行の版, subs:{大分類:[小分類]}, msubs:{支払い方法の大分類:[中分類]}, look:{大分類:{k:印の1文字, c:色の番号}}, kinds:[種類], mkind:{支払い方法:種類}, fixed:[固定費]} */
+   {v: 移行の版, subs:{大分類:[小分類]}, msubs:{支払い方法の大分類:[中分類]}, mlink:{"支払い方法|中分類":支払い先ID}, look:{大分類:{k:印の1文字, c:色の番号}}, kinds:[種類], mkind:{支払い方法:種類}, fixed:[固定費]} */
 let KS = null;
 let restored = 0; // 起動時に予備から復元した件数
 
@@ -233,6 +233,7 @@ function saveLocal() {
 function save() {
   saveLocal();
   queuePush();
+  FIN.pay.syncUse && FIN.pay.syncUse(); // つないだ支払い先の当月利用分を入れ直す
 }
 function saveMasterLocal() {
   lsSet(KMS, MASTER);
@@ -264,6 +265,11 @@ const csSplit = v => {
 /* 支払い方法も大分類と中分類の2段（明細は method＝大分類・msub＝中分類。中分類の並びは KS.msubs） */
 const msubsOf = m => (KS && KS.msubs && KS.msubs[m]) || [];
 const metLabel = (m, s) => (s ? `${m} › ${s}` : m);
+/* 支払い方法 → 支払い先（支払いの画面。KS.mlink {"大分類|中分類": 支払い先ID}。中分類なしは "大分類|"）
+   締め日は支払い先の側で決める。中分類につないでいなければ大分類のつなぎ先を使う */
+const mlKey = (m, s) => `${m}|${s || ""}`;
+const linkOf = i => (KS && KS.mlink && (KS.mlink[mlKey(i.method, i.msub)] || KS.mlink[mlKey(i.method, "")])) || "";
+const linksOf = acc => Object.keys((KS && KS.mlink) || {}).filter(k => KS.mlink[k] === acc).map(k => metLabel(...csSplit(k)));
 /* 大分類と中分類を選ぶ欄の中身（大分類だけ・中分類つき）。分類は csOpts、支払い方法は msOpts */
 const csOpts = (c0, s0, none) => treeOpts(CATS, subsOf, c0, s0, none);
 const msOpts = (m0, s0, none) => treeOpts(METHODS, msubsOf, m0, s0, none);
@@ -282,9 +288,10 @@ function normKS(x) {
   x = x && typeof x === "object" ? x : {};
   const str = v => String(v == null ? "" : v).trim();
   const uniq = a => [...new Set((Array.isArray(a) ? a : []).map(str).filter(Boolean))];
-  const o = { v: Number(x.v) || 0, subs: {}, msubs: {}, look: {}, kinds: Array.isArray(x.kinds) ? uniq(x.kinds) : KINDS0.slice(), mkind: {}, fixed: [] };
+  const o = { v: Number(x.v) || 0, subs: {}, msubs: {}, mlink: {}, look: {}, kinds: Array.isArray(x.kinds) ? uniq(x.kinds) : KINDS0.slice(), mkind: {}, fixed: [] };
   if (x.subs && typeof x.subs === "object") Object.keys(x.subs).forEach(k => (o.subs[k] = uniq(x.subs[k])));
   if (x.msubs && typeof x.msubs === "object") Object.keys(x.msubs).forEach(k => (o.msubs[k] = uniq(x.msubs[k])));
+  if (x.mlink && typeof x.mlink === "object") Object.keys(x.mlink).forEach(k => str(x.mlink[k]) && (o.mlink[k] = str(x.mlink[k])));
   if (x.look && typeof x.look === "object")
     Object.keys(x.look).forEach(k => {
       const l = x.look[k] || {},
@@ -567,12 +574,14 @@ function onRemote(snap) {
     saveKSLocal();
     items.forEach(learn);
     render();
+    FIN.pay.syncUse && FIN.pay.syncUse();
   }
   saveKnown();
   if (!live) {
     // 最初の読み込みが終わったら、端末にしかない月・ルール・マスタを送る
     live = true;
     queuePush();
+    FIN.pay.syncUse && FIN.pay.syncUse();
   }
   /* 家計簿の設定の移行・固定費の自動入力（kb2.js）。クラウドの内容がそろってから行う */
   if (typeof kbAfterSync === "function") kbAfterSync();

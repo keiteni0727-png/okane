@@ -173,6 +173,14 @@ function kbRenameRef(kind, old, nn) {
     if (kind === "cats" && f.cat === old) f.cat = nn;
     if (kind === "mets" && f.met === old) f.met = nn;
   });
+  if (kind === "mets" && KS.mlink)
+    Object.keys(KS.mlink).forEach(k => {
+      const [m, sb] = csSplit(k);
+      if (m !== old) return;
+      const nk = mlKey(nn, sb);
+      if (!KS.mlink[nk]) KS.mlink[nk] = KS.mlink[k];
+      delete KS.mlink[k];
+    });
   saveKS();
 }
 /* 明細・マスタ・ルール・家計簿の設定をまとめて保存（送るのは変わったところだけ） */
@@ -550,15 +558,23 @@ function subHTML() {
   const c = kx.subOf;
   if (!sk().list().includes(c)) return `<div class="mu">見つかりません。</div>`;
   const L = subList(c),
-    none = subCnt(c, "");
+    none = subCnt(c, ""),
+    met = kx.subK === "mets";
+  /* 支払い方法：支払いの画面の支払い先につなぐ（締め日はそちらで決める） */
+  const accs = met && FIN.pay.accs ? FIN.pay.accs() : [];
+  const lk = sb => {
+    if (!met) return "";
+    const v = (KS.mlink || {})[mlKey(c, sb)] || "";
+    return `<select class="kxs-lk" data-kxslk="${esc(sb)}" aria-label="つなぐ支払い先"><option value="">つなげない</option>${accs.map(a => `<option value="${esc(a.id)}"${a.id === v ? " selected" : ""}>${esc(a.name)}</option>`).join("")}${v && !accs.some(a => a.id === v) ? `<option value="${esc(v)}" selected>（見つからない支払い先）</option>` : ""}</select>`;
+  };
   const rows = L.map(
-    (sb, k) => `<div class="setrow static kxs-r" data-sortrow data-si="${k}">${GRIP("kbsub")}<input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前"><span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="u-btn sm txt danger" data-kxsdel="${k}">削除</button></div>`,
+    (sb, k) => `<div class="setrow static kxs-r" data-sortrow data-si="${k}">${GRIP("kbsub")}<input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前">${lk(sb)}<span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="u-btn sm txt danger" data-kxsdel="${k}">削除</button></div>`,
   ).join("");
   const dl = kx.sdel;
   const conf = dl
     ? `<div class="mcf">「${esc(dl.old)}」を削除します。明細 ${subCnt(c, dl.old)}件を移す先<label class="mcto"><select id="kxsto">${[...L.filter(x => x !== dl.old), ""].map(x => `<option value="${esc(x)}"${x === dl.to ? " selected" : ""}>${x ? esc(x) : "中分類なし"}</option>`).join("")}</select></label><div class="row"><button type="button" class="u-btn pri danger" data-kxsok="1">移して削除する</button><button type="button" class="u-btn txt" data-kxsno="1">やめる</button></div></div>`
     : "";
-  return `<div class="setgrp"><div class="kxs-l">${rows}</div>${rows ? "" : `<div class="setrow static"><span class="setl mu">中分類はありません（入力では大分類だけを選びます）</span></div>`}${none ? `<div class="setrow static kxs-r"><span class="setl mu">中分類なし</span><span class="kxs-c mu">${none}件</span></div>` : ""}</div>
+  return `<div class="setgrp"><div class="kxs-l">${rows}</div>${rows ? "" : `<div class="setrow static"><span class="setl mu">中分類はありません（入力では大分類だけを選びます）</span></div>`}${none || met ? `<div class="setrow static kxs-r"><span class="setl mu">中分類なし</span>${lk("")}<span class="kxs-c mu">${none}件</span></div>` : ""}</div>
   ${conf}
   <div class="madd setadd"><input type="text" id="kxsadd" placeholder="新しい中分類の名前" aria-label="新しい中分類の名前" autocomplete="off"><button type="button" class="u-btn" data-kxsaddb="1">＋ 追加</button></div>`;
 }
@@ -581,6 +597,11 @@ function subMoveRefs(c, old, to) {
       return x;
     });
   KS.fixed.forEach(f => f[K.fk] === c && f[K.fs] === old && (f[K.fs] = to));
+  if (kx.subK === "mets" && KS.mlink) {
+    const a = mlKey(c, old), b = mlKey(c, to);
+    if (KS.mlink[a] && !KS.mlink[b]) KS.mlink[b] = KS.mlink[a];
+    delete KS.mlink[a];
+  }
   if (entry.open && entry.d[K.ik] === c && entry.d[K.is] === old) entry.d[K.is] = to;
   if (ledger.filter[K.fc] === c && ledger.filter[K.fsub] === old) ledger.filter[K.fsub] = to;
   return k;
@@ -673,6 +694,16 @@ document.addEventListener("change", e => {
   if (!t.closest || !t.closest("#st-kb2") || setting.tab !== "sub") return;
   if (t.dataset.kxsn !== undefined) subRename(+t.dataset.kxsn, t.value);
   else if (t.id === "kxsto" && kx.sdel) kx.sdel.to = t.value;
+  else if (t.dataset.kxslk !== undefined) {
+    const k = mlKey(kx.subOf, t.dataset.kxslk);
+    KS.mlink = KS.mlink || {};
+    if (t.value) KS.mlink[k] = t.value;
+    else delete KS.mlink[k];
+    saveKS();
+    render();
+    FIN.pay.syncUse && FIN.pay.syncUse();
+    kRe();
+  }
 });
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;

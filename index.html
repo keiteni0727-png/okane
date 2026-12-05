@@ -136,16 +136,16 @@
   <!-- 計画：返済のざっくり俯瞰と補填のシミュレーション（plan.js） -->
   <section id="v-plan" class="v2 vplan"><div id="planBox"></div></section>
 
-  <!-- 借入・返済（残高と借入先＋返済計画） -->
+  <!-- 借入・返済（残高と支払い先＋返済計画） -->
   <section id="v-balance" class="v2 vbal">
     <div class="pk" id="bStats"></div>
     <div class="pgrid">
       <div class="pmain">
         <div class="panel bacc">
-          <div class="panel-h"><h2>借入先</h2><button type="button" class="u-btn sm padd" id="mAdd">＋ 借入先を追加</button></div>
+          <div class="panel-h"><h2>支払い先</h2><button type="button" class="u-btn sm padd" id="mAdd">＋ 支払い先を追加</button></div>
           <div id="bGroups"></div>
         </div>
-        <button type="button" class="panel bplan" data-tab="plan"><span class="bp-i" aria-hidden="true">＋</span><span class="bp-t"><b>補填したらどうなる？</b><span>月ごと・借入先ごとに上乗せして、完済の早まり方と減る利息を「計画」で試せます</span></span><span class="bp-go" aria-hidden="true">›</span></button>
+        <button type="button" class="panel bplan" data-tab="plan"><span class="bp-i" aria-hidden="true">＋</span><span class="bp-t"><b>補填したらどうなる？</b><span>月ごと・支払い先ごとに上乗せして、完済の早まり方と減る利息を「計画」で試せます</span></span><span class="bp-go" aria-hidden="true">›</span></button>
         <div class="panel broad" data-foldbox="road">
           <div class="panel-h fold-h" data-fold="road" role="button" tabindex="0"><h2>毎月の返済が軽くなっていく日</h2><span class="note">いまの返済条件のまま（家賃などは除く）</span></div>
           <div class="chartbox" id="pChart"></div>
@@ -201,7 +201,7 @@
       <button class="u-btn pri" id="mSaveCfg">保存</button></div></div>
     <div data-pg="paym"><div class="setgrp"><div class="pml" id="mMethods"></div></div>
       <form id="mMethodForm" class="pmadd setadd"><input type="text" id="mMethodIn" placeholder="追加する方法（例：楽天銀行）" aria-label="新しい支払い方法"><button type="submit" class="u-btn">＋ 追加</button></form></div>
-    <div data-pg="gen"><div class="setsec">返済中の借入先</div><div class="setgrp setform"><button class="u-btn pri" id="mRegen">今後の支払予定を作り直す</button></div>
+    <div data-pg="gen"><div class="setsec">返済中の支払い先</div><div class="setgrp setform"><button class="u-btn pri" id="mRegen">今後の支払予定を作り直す</button></div>
       <div class="setsec">定額の支払（奨学金など）</div><div class="setgrp setform"><div class="pgen"><input type="month" id="mGenMonth" aria-label="作成する月"><button class="u-btn pri" id="mGen">支払予定を作成</button></div></div></div>
     <div data-pg="imp"><div class="setgrp setform" id="impBox"></div></div>
     <div data-pg="exp"><div class="setgrp setform"><button class="u-btn pri" id="mExport">書き出す</button></div></div>
