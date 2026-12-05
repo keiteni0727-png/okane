@@ -95,6 +95,7 @@ function entryHTML() {
   <div class="ie-cats" role="group" aria-label="分類">${catOrder()
     .map(c => `<button type="button" class="ie-t${x.category === c ? " on" : ""}" data-iecat="${esc(c)}" aria-pressed="${x.category === c}"><span class="ie-te" aria-hidden="true">${emo(c)}</span><span class="ie-tl">${esc(c)}</span></button>`)
     .join("")}</div>
+  <div class="ie-row ie-subs" id="ieSubs" role="group" aria-label="小分類">${subChipsHTML()}</div>
   <div id="ieUse">${useRowHTML()}</div>
   <div id="ieSplit">${splitHTML()}</div>
   <div class="ie-row ie-mets" role="group" aria-label="支払い方法">${METHODS.map(
@@ -105,6 +106,11 @@ function entryHTML() {
   <div class="ie-row ie-mcs" id="ieMcs" role="group" aria-label="直近のメモ">${memoChipsHTML()}</div>
   ${ed ? `<div class="ie-ft"><label class="ie-date">日付<input type="date" id="ieDate" value="${esc(x.date)}" max="${today()}"></label><button type="button" class="u-btn txt danger ie-del" data-iedel="1">削除</button></div>` : ""}
 </div>`;
+}
+/* 小分類（kb2.js）：選んでいる大分類の小分類。選ばなくてもよい */
+function subChipsHTML() {
+  const subs = typeof subsOf === "function" ? subsOf(entry.d.category) : [];
+  return subs.map(c => `<button type="button" class="ie-c${entry.d.sub === c ? " on" : ""}" data-iesub="${esc(c)}" aria-pressed="${entry.d.sub === c}">${esc(c)}</button>`).join("");
 }
 function memoChipsHTML() {
   return recentMemos(entry.d.category, MEMO_CHIPS)
@@ -127,6 +133,7 @@ function paintEntry() {
     b.setAttribute("aria-pressed", on);
   });
   if ($("ieMemo").value !== (x.memo || "")) $("ieMemo").value = x.memo || "";
+  if ($("ieSubs")) $("ieSubs").innerHTML = subChipsHTML();
   $("ieMcs").innerHTML = memoChipsHTML();
   paintUseRow();
   paintSplit();
@@ -231,11 +238,16 @@ function entrySave() {
     if (k >= 0) {
       snap();
       items[k] = { ...x, id: entry.id };
+      delete items[k].kari; // 直して保存したら「仮」は外す
       learn(items[k]);
       save();
       toast("保存しました" + budgetToast([items[k]]), true);
     }
   } else {
+    if (!x.sub && typeof guessCatSub === "function") {
+      const g = guessCatSub(x.memo, x.shop, x.category);
+      if (g && g.cat === x.category) x.sub = g.sub;
+    }
     const nw = runRules([{ ...x, id: uid() }]);
     items = items.concat(nw.out);
     nw.out.forEach(learn);
@@ -250,7 +262,7 @@ function entrySave() {
 document.addEventListener("click", e => {
   const f = e.target.closest("#ie");
   if (!f) return;
-  const b = e.target.closest("[data-iesave],[data-iex],[data-iecat],[data-iemet],[data-iememo],[data-iedel],[data-iesplit],[data-sladd],[data-sld]");
+  const b = e.target.closest("[data-iesave],[data-iex],[data-iecat],[data-iesub],[data-iemet],[data-iememo],[data-iedel],[data-iesplit],[data-sladd],[data-sld]");
   if (!b) return;
   const d = b.dataset;
   e.stopPropagation();
@@ -288,6 +300,10 @@ document.addEventListener("click", e => {
     if (d.iecat) {
       entry.d.category = d.iecat;
       entry.catTouched = true;
+      if (typeof subsOf === "function" && !subsOf(d.iecat).includes(entry.d.sub)) delete entry.d.sub;
+    } else if (d.iesub) {
+      if (entry.d.sub === d.iesub) delete entry.d.sub;
+      else entry.d.sub = d.iesub;
     } else if (d.iemet) entry.d.method = d.iemet;
     else if (d.iememo) {
       entry.d.memo = d.iememo;

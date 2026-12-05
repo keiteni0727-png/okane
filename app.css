@@ -2496,6 +2496,8 @@ body[data-tab="list"] .kb #list .ie-memo input,body[data-tab="list"] .kb #list .
 /* 支払い方法は折り返す（数が少ないので横スクロールにしない） */
 .kb #list .ie-mets{flex-wrap:wrap;overflow-x:visible}
 .kb #list .ie-mets .ie-c{touch-action:manipulation}
+.kb #list .ie-subs{flex-wrap:wrap;overflow-x:visible}
+.kb #list .ie-subs:empty{display:none}
 /* スマホ：入力中は絞り込みの行を上に貼りつかせない（電卓の上に金額〜支払い方法を収めるため） */
 @media (max-width:899px){html.ieopen .kb #lhead{position:static}}
 .kb #list .ie-ft{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--u-soft)}

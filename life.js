@@ -329,7 +329,11 @@ function receiptDraft(r) {
     method: metGuess || (lastAt && lastAt.method) || METHODS[0],
     total: r.total,
     lines: r.lines.map(l => {
-      const cat = CATS.find(c => c === l.cat) || CATS.find(c => l.cat && (c.includes(l.cat) || l.cat.includes(c))) || "食費";
+      /* 分類は「大分類/小分類」でも来る（Claude への頼み方に小分類も書いてある） */
+      const [c0, s0] = String(l.cat || "").split(/\s*[>＞/／]\s*/);
+      const cat = CATS.find(c => c === c0) || CATS.find(c => c0 && (c.includes(c0) || c0.includes(c))) || (CATS.includes("食費") ? "食費" : CATS[0]);
+      const subs = typeof subsOf === "function" ? subsOf(cat) : [];
+      const sub = subs.find(x => x === s0) || subs.find(x => s0 && (x.includes(s0) || s0.includes(x))) || "";
       const p = prevStock(l.name);
       /* 前に同じ物を買っていれば、そのときの数え方（例：米 5kg 1袋＝33合）を引き継ぐ */
       const per = p && p.q ? p.total / p.q : null;
@@ -341,6 +345,7 @@ function receiptDraft(r) {
         q: l.q,
         total: per ? Math.round(per * l.q * 100) / 100 : l.q,
         unit: per ? p.unit : l.unit,
+        sub,
         stock: STOCK_CATS(cat),
       };
     }),
@@ -353,6 +358,16 @@ function receiptSave(d) {
   d.lines.forEach(l => {
     if (!l.name && !l.amount) return;
     const it = { id: uid(), date: d.date, amount: Math.round(l.amount), category: l.cat, method: d.method, memo: l.name, shop: d.shop, rid };
+    /* 小分類（読み取りで来なければ品名から）・数と単位（kb2.js） */
+    if (typeof subsOf === "function") {
+      const g = subsOf(l.cat).includes(l.sub) ? { sub: l.sub } : guessCatSub(l.name, d.shop, l.cat);
+      if (g && g.sub && (!g.cat || g.cat === l.cat)) it.sub = g.sub;
+    }
+    if (!d.shop) delete it.shop;
+    if (Number(l.q) > 0) {
+      it.qty = Number(l.q);
+      it.unit = l.unit || "個";
+    }
     if (it.amount > 0) out.push(it);
     if (l.stock && l.total > 0) {
       stock.push({
@@ -456,7 +471,7 @@ function receiptPrompt() {
 日付: YYYY-MM-DD
 お店: 店名（短く。例：ライフ、セブンイレブン）
 支払い: 支払い方法（レシートに書いてあれば。クレジットはカード名がわかればカード名。わからなければこの行は書かない）
-- 品名 | 数と単位 | 金額 | 分類
+- 品名 | 数と単位 | 金額 | 大分類/小分類
 合計: 合計金額
 
 決まり：
@@ -464,6 +479,11 @@ function receiptPrompt() {
 ・値引き・割引は、その品物の金額から引いておく（値引きだけの行は作らない）
 ・品名は略された名前をふつうの名前に直す（例：「Pﾔｷｿﾊﾞ3P」→「焼きそば」）。メーカー名は省いてよい。量は品名に残す（例：米 5kg）
 ・数と単位は、中に入っている数で書く（例：焼きそば3食入り→3パック、卵10個入り→10個、食パン6枚切り→6枚、米5kg→1袋、牛乳→1本）。同じ物を2つ買ったら数も2倍にする
-・分類は次から選ぶ：${CATS.join("、")}（スーパー・コンビニの食べ物と飲み物は食費。洗剤・ティッシュ・シャンプー・レジ袋などは日用品）
+・分類は「大分類/小分類」の形で、次から選ぶ（小分類がわからなければ大分類だけでよい）：
+${CATS.map(c => {
+    const s = typeof subsOf === "function" ? subsOf(c) : [];
+    return `  ${c}${s.length ? `（${s.join("、")}）` : ""}`;
+  }).join("\n")}
+  スーパー・コンビニの食べ物と飲み物は食費。洗剤・ティッシュ・シャンプー・レジ袋などは日用品
 ・読めない文字は推測して、自信がない品名の後ろに（?）を付ける`;
 }

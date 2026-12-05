@@ -12,7 +12,7 @@ const lv = {
   qi: 0,
   armed: null, // 2回押すと消すボタン
 };
-const LG = t => (t === "stock" || t === "shop" ? "stock" : t === "money" || KBV.includes(t) ? "money" : t === "repay" || PAYV.includes(t) ? "repay" : t === "rec" ? "rec" : "top");
+const LG = t => (t === "stock" || t === "shop" ? "stock" : t === "money" || KBV.includes(t) || KB2_T.includes(t) ? "money" : t === "repay" || PAYV.includes(t) ? "repay" : t === "rec" ? "rec" : "top");
 const lwd = d => "日月火水木金土"[FIN.pd(d).getDay()];
 const ldd = (a, b) => Math.round((FIN.pd(b) - FIN.pd(a)) / 864e5);
 const nf = v => (Math.round(v * 100) / 100).toLocaleString("ja-JP");
@@ -21,13 +21,13 @@ const lday = () => lv.day || today();
 const whenTxt = n => (n < 0 ? `${-n}日過ぎ` : n === 0 ? "今日" : n === 1 ? "明日" : `あと${n}日`);
 const GEAR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
 const CHECK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>`;
-const head = (title, sub, right = "") => `<header class="lh"><div class="lh-t"><h1>${title}</h1>${sub ? `<span class="lh-s">${sub}</span>` : ""}</div>${right}<button type="button" class="lh-gear" data-tab="rules" aria-label="設定">${GEAR}</button></header>`;
+const head = (title, sub, right = "") => `<header class="lh"><div class="lh-t"><h1>${title}</h1>${sub ? `<span class="lh-s">${sub}</span>` : ""}</div>${right}<button type="button" class="lh-gear" data-tab="kset" aria-label="家計簿の設定">${GEAR}</button></header>`;
 const sec = (title, right, body, cls = "") => `<section class="lc ${cls}">${title ? `<div class="lc-h"><h2>${title}</h2>${right ? `<span class="lc-r">${right}</span>` : ""}</div>` : ""}${body}</section>`;
 const more = (tab, label) => `<button type="button" class="lmore" data-tab="${tab}">${label} ›</button>`;
 
 /* ===================== 画面の切り替え（kb-view.js の setTab から呼ばれる） ===================== */
 FIN.lifeTab = t => {
-  document.body.classList.toggle("lon", LIFE_T.includes(t));
+  document.body.classList.toggle("lon", LIFE_T.includes(t) || KB2_T.includes(t));
   document.querySelectorAll("[data-ltab]").forEach(b => (b.dataset.ltab === LG(t) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   if (lv.sheet) closeSheet();
   if (t === "rec" && !lv.meal) lv.meal = autoMeal(lday());
@@ -41,6 +41,7 @@ FIN.lifeRender = () => {
     else if (t === "stock" || t === "shop") renderStock();
     else if (t === "money") renderMoney();
     else if (t === "repay") renderRepay();
+    else if (KB2_T.includes(t)) kb2Render(t); // 家計簿の設定・集計（kb2.js）
   } catch (e) {
     console.error(e);
   }
@@ -66,7 +67,13 @@ function renderTop() {
   const sub = P ? `次の給料日 ${md(P.nextPay)}（${whenTxt(ldd(td, P.nextPay))}）` : "";
   $("v-top").innerHTML =
     head(`${md(td)}（${lwd(td)}）`, sub) +
-    `<div class="lgrid"><div class="lcol">${topBudgetHTML(todayBudget())}${topDayHTML(dayStatus(td))}</div><div class="lcol">${topCardsHTML()}${topPayHTML(P)}${topListHTML()}</div></div>`;
+    `<div class="lgrid"><div class="lcol">${topKariHTML()}${topBudgetHTML(todayBudget())}${topDayHTML(dayStatus(td))}</div><div class="lcol">${topCardsHTML()}${topPayHTML(P)}${topListHTML()}</div></div>`;
+}
+/* 毎月決まって出るお金のうち、前回の額で仮に入っているもの（kb2.js） */
+function topKariHTML() {
+  const k = typeof kariItems === "function" ? kariItems() : [];
+  if (!k.length) return "";
+  return `<button type="button" class="kbanner kbtn" data-tab="kfix">${KI.warn}<span><b>仮のまま ${k.length}件</b><br>${esc([...new Set(k.map(i => i.memo))].join("・"))}を届いた額に直してください</span>${KI.chev}</button>`;
 }
 function topBudgetHTML(tb) {
   if (!tb)
@@ -173,15 +180,15 @@ function recReceiptHTML(d) {
       const a = g.list[0],
         v = sumOf(g.list);
       const name = g.rid ? a.shop || "レシート" : a.memo || a.category;
-      const sub = g.rid ? `${a.method}・${g.list.length}品` : `${a.method}${a.use && USES.includes(a.use) ? `・${a.use}` : ""}・${a.category}`;
-      return `<button type="button" class="lrc" data-jump="${d}"><span><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="num">${yen(v)}</span></button>`;
+      const sub = g.rid ? `${a.method}・${g.list.length}品` : `${a.method}${a.use && USES.includes(a.use) ? `・${a.use}` : ""}・${a.category}${a.sub ? "＞" + a.sub : ""}${a.kari ? "・仮" : ""}`;
+      return `<button type="button" class="lrc" ${g.rid ? `data-jump="${d}"` : `data-kedit="${esc(a.id)}"`}><span><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="num">${yen(v)}</span></button>`;
     })
     .join("");
   return sec(
     `<i class="lno">1</i>${d === today() ? "今日" : md(d)}の支出`,
     its.length ? `<b class="num">${yen(sumOf(its))}</b>` : "",
     (rows || `<p class="lp">まだありません。レシートを貼り付けるか、手で入れてください。</p>`) +
-      `<div class="lrow2"><button type="button" class="lbtn dash wide" data-lpaste>＋ レシートを貼り付け</button><button type="button" class="lbtn" data-lmanual>手で入れる</button></div>`,
+      `<div class="lrow2"><button type="button" class="lbtn dash wide" data-lpaste>＋ レシートを貼り付け</button><button type="button" class="lbtn" data-kentry="${d}">手で入れる</button></div>`,
     "lrec-a",
   );
 }
@@ -377,7 +384,7 @@ function moneyLinksHTML() {
   return sec(
     "詳しく見る",
     "",
-    `<div class="llks">${L("list", "明細", "1件ずつの支出・直す")}${L("budget", "予算とカード", "予算・締め日・上限")}${L("food", "食費", "朝昼夜の食費・減らせる額")}${L("graph", "グラフ", "月ごとの推移・平均")}<button type="button" class="llk" data-lsettings="cats"><b>分類・支払い方法</b><small>名前・並び・追加</small></button></div>`,
+    `<div class="llks">${L("ksum", "集計", "分類・お店・支払い方法ごと")}${L("list", "明細", "1件ずつの支出・直す")}${L("budget", "予算とカード", "予算・締め日・上限")}${L("food", "食費", "朝昼夜の食費・減らせる額")}${L("graph", "グラフ", "月ごとの推移・平均")}${L("kset", "家計簿の設定", "分類・支払い方法・決まって出るお金")}</div>`,
   );
 }
 
@@ -476,13 +483,15 @@ function closeSheet() {
   el.hidden = true;
   el.innerHTML = "";
 }
+/* シートの中身を作る関数（kb2.js が家計簿の設定・入力のシートを足す） */
+const LSHEETS = { paste: pasteHTML, draft: draftHTML, eat: eatHTML, stock: stockFormHTML };
 function renderSheet() {
   const s = lv.sheet,
     el = $("lsheet");
   if (!s) return closeSheet();
   const body = el.querySelector(".ls-b");
   const top = body ? body.scrollTop : 0;
-  const v = { paste: pasteHTML, draft: draftHTML, eat: eatHTML, stock: stockFormHTML }[s.k]();
+  const v = LSHEETS[s.k]();
   el.innerHTML = `<div class="ls-bk" data-lclose></div><div class="ls-p" role="dialog" aria-modal="true" aria-label="${esc(v.t)}"><div class="ls-h"><b>${v.t}</b><button type="button" class="ls-x" data-lclose aria-label="閉じる">×</button></div><div class="ls-b">${v.b}</div>${v.f ? `<div class="ls-f">${v.f}</div>` : ""}</div>`;
   el.hidden = false;
   const nb = el.querySelector(".ls-b");

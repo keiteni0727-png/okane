@@ -751,6 +751,7 @@ Object.assign(FIN.kb, {
   MASTER = m ? normMaster(m) : null;
 }
 if (!MASTER) MASTER = { cats: CATS.map(mkE), mets: METHODS.map(mkE) };
+KS = normKS(lsGet(KKS, null));
 applyMaster();
 rules =
   lsRaw(KR) === null
