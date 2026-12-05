@@ -18,23 +18,17 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="app.css">
 <div class="kb u-app u-btns">
+<!-- メニュー：PCは左の細いレール、スマホは下に浮いたドック（エンタメ管理と同じ形）。追加ボタンは画面ごとに意味が違うのでメニューには置かない -->
 <aside class="sb" aria-label="メニュー">
-  <div class="sb-top"><button type="button" class="sb-ham" id="sbtog" aria-label="メニューを折りたたむ" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><svg class="sb-logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--u-accent)"/><rect x="7.5" y="6.5" width="17" height="19" rx="2.6" fill="#fff"/><rect x="7.5" y="6.5" width="3.2" height="19" rx="1.2" fill="var(--u-accent)" opacity=".22"/><path d="M13.6 10.6 17.6 15.6 21.6 10.6M17.6 15.6v6.4M14.6 17h6M14.6 19.8h6" fill="none" stroke="var(--u-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b class="lbl">おかね手帳</b></div>
-  <div class="sb-sec lbl">メニュー</div>
-  <nav class="sbn" aria-label="画面">
-    <button type="button" class="sb-it" data-tab="kb" title="家計簿"><i aria-hidden="true" class="mic list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></i><span class="lbl">家計簿</span></button>
-    <div class="sb-sub lbl"><button type="button" class="sb-it" data-tab="list">明細</button><button type="button" class="sb-it" data-tab="budget">予算</button><button type="button" class="sb-it" data-tab="graph">グラフ</button></div>
-    <button type="button" class="sb-it" data-tab="home" title="支払い"><i aria-hidden="true" class="mic home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></i><span class="lbl">支払い</span></button>
-    <div class="sb-sub lbl"><button type="button" class="sb-it" data-tab="balance">返済</button><button type="button" class="sb-it" data-tab="plan">計画</button></div>
-  </nav>
-  <div class="sb-foot"><button type="button" class="sb-it" id="sbgear" title="設定"><i aria-hidden="true" class="mic gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></i><span class="lbl">設定</span></button><div class="sb-st"><span id="sbSave" class="savest wait">接続中…</span></div></div>
+  <svg class="sb-logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--u-accent)"/><rect x="7.5" y="6.5" width="17" height="19" rx="2.6" fill="#fff"/><rect x="7.5" y="6.5" width="3.2" height="19" rx="1.2" fill="var(--u-accent)" opacity=".22"/><path d="M13.6 10.6 17.6 15.6 21.6 10.6M17.6 15.6v6.4M14.6 17h6M14.6 19.8h6" fill="none" stroke="var(--u-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <button type="button" class="sb-it" data-tab="kb" title="家計簿"><i aria-hidden="true" class="mic list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></i><span>家計簿</span></button>
+  <button type="button" class="sb-it" data-tab="pay" title="支払い"><i aria-hidden="true" class="mic home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg></i><span>支払い</span></button>
+  <div class="sb-foot"><button type="button" class="sb-it" id="sbgear" title="設定" aria-pressed="false"><i aria-hidden="true" class="mic gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></i><span>設定</span></button><span class="savest wait" id="sbSave" role="status"></span></div>
 </aside>
 <header class="appbar"><div class="wrap abin">
-  <button type="button" class="hback" id="hback" aria-label="ホームに戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>ホーム</span></button>
   <span class="hcur" id="hcur"></span>
-  <div class="brand"><svg class="u-mark sb-logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--u-accent)"/><rect x="7.5" y="6.5" width="17" height="19" rx="2.6" fill="#fff"/><rect x="7.5" y="6.5" width="3.2" height="19" rx="1.2" fill="var(--u-accent)" opacity=".22"/><path d="M13.6 10.6 17.6 15.6 21.6 10.6M17.6 15.6v6.4M14.6 17h6M14.6 19.8h6" fill="none" stroke="var(--u-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b class="bname">おかね手帳</b><span id="saveSt" class="savest wait" role="status" aria-live="polite">接続中…</span></div>
+  <span id="saveSt" class="savest wait" role="status" aria-live="polite">接続中…</span>
   <button type="button" class="u-btn icon soft hthm" id="hTheme" aria-label="表示の切り替え"></button>
-  <button type="button" class="u-btn icon soft hact" id="gear" aria-label="設定" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div></header>
 <!-- 支払い／返済の切り替え：月度の切り替えより上に置き、返済（月度なし）に切り替えても位置がずれないように -->
 <div class="pay u-btns"><div class="wrap psegw"><nav class="pseg" aria-label="支払いの画面"><button type="button" data-tab="home">支払い</button><button type="button" data-tab="balance">返済</button><button type="button" data-tab="plan">計画</button></nav><div class="kbmon pymon" id="pyMon"></div></div></div>
@@ -177,9 +171,10 @@
 </div>
 
 <div class="kb u-app u-btns">
-<div class="tbwrap"><nav class="tabbar" aria-label="画面の切り替え">
-  <button data-tab="kb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>家計簿</button>
-  <button data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>支払い</button>
+<div class="tbwrap"><nav class="tabbar" aria-label="メニュー">
+  <button type="button" data-tab="kb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg><span>家計簿</span></button>
+  <button type="button" data-tab="pay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg><span>支払い</span></button>
+  <button type="button" id="tbgear" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>設定</span></button>
 </nav></div>
 
 <div id="selbar" hidden><div class="in">
@@ -199,19 +194,19 @@
   <div id="st-master" hidden>
     <div id="mlist" class="setgrp"></div>
     <div id="mconf"></div>
-    <div class="madd setadd"><input type="text" id="madde" maxlength="4" placeholder="🏷️" aria-label="アイコン（絵文字）"><input type="text" id="maddn" placeholder="新しい分類の名前" aria-label="新しい名前"><button id="maddb">＋ 追加</button></div>
+    <div class="madd setadd"><input type="text" id="madde" maxlength="4" placeholder="🏷️" aria-label="アイコン（絵文字）"><input type="text" id="maddn" placeholder="新しい分類の名前" aria-label="新しい名前"><button type="button" class="u-btn" id="maddb">＋ 追加</button></div>
     <div id="mmsg" class="mu"></div>
   </div>
   <div id="st-kb2" hidden></div>
   <div id="st-pay" hidden>
     <div data-pg="inc"><div class="setgrp setform"><div class="rv pset"><label>標準の手取り（毎月）<input type="number" id="mIncome" inputmode="numeric"></label><label>給料日<input type="number" id="mPayday" min="1" max="28" inputmode="numeric"></label></div>
-      <button class="pri" id="mSaveCfg">保存</button></div></div>
+      <button class="u-btn pri" id="mSaveCfg">保存</button></div></div>
     <div data-pg="paym"><div class="setgrp"><div class="pml" id="mMethods"></div></div>
-      <form id="mMethodForm" class="pmadd setadd"><input type="text" id="mMethodIn" placeholder="追加する方法（例：楽天銀行）" aria-label="新しい引き落とし・振込の方法"><button>＋ 追加</button></form></div>
-    <div data-pg="gen"><div class="setsec">返済中の借入先</div><div class="setgrp setform"><button class="pri" id="mRegen">今後の支払予定を作り直す</button></div>
-      <div class="setsec">定額の支払（奨学金など）</div><div class="setgrp setform"><div class="pgen"><input type="month" id="mGenMonth" aria-label="作成する月"><button class="pri" id="mGen">支払予定を作成</button></div></div></div>
+      <form id="mMethodForm" class="pmadd setadd"><input type="text" id="mMethodIn" placeholder="追加する方法（例：楽天銀行）" aria-label="新しい支払い方法"><button type="submit" class="u-btn">＋ 追加</button></form></div>
+    <div data-pg="gen"><div class="setsec">返済中の借入先</div><div class="setgrp setform"><button class="u-btn pri" id="mRegen">今後の支払予定を作り直す</button></div>
+      <div class="setsec">定額の支払（奨学金など）</div><div class="setgrp setform"><div class="pgen"><input type="month" id="mGenMonth" aria-label="作成する月"><button class="u-btn pri" id="mGen">支払予定を作成</button></div></div></div>
     <div data-pg="imp"><div class="setgrp setform" id="impBox"></div></div>
-    <div data-pg="exp"><div class="setgrp setform"><button class="pri" id="mExport">書き出す</button></div></div>
+    <div data-pg="exp"><div class="setgrp setform"><button class="u-btn pri" id="mExport">書き出す</button></div></div>
     <div id="pmsg" class="mu"></div>
   </div>
   </div>

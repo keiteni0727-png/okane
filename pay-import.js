@@ -202,7 +202,7 @@
       <div class="imp-h">借入先の当てはめ</div>
       <div class="imp-map">${p.subs.map(s => `<div class="imp-r"><span class="imp-s">${esc(s)}</span>${opt(s)}</div>`).join("")}</div>
       <div class="mu imp-note">元金・利息・支払前残高も記録し、返済の進み具合（借りた合計・増えた額・返した割合）と借入先の履歴に反映します。いまの残高は変わりません。</div>
-      <div class="row sp imp-acts"><button class="ghost" data-impcancel="1">やめる</button><button class="pri" data-impgo="1"${p.items.length ? "" : " disabled"}>${p.items.length}件を取り込む</button></div>`;
+      <div class="row sp imp-acts"><button class="u-btn txt" data-impcancel="1">やめる</button><button class="u-btn pri" data-impgo="1"${p.items.length ? "" : " disabled"}>${p.items.length}件を取り込む</button></div>`;
   }
   async function go() {
     const P = FIN.pay.imp;

@@ -109,7 +109,7 @@ function entryHTML() {
   <div class="ie-hint" id="ieHint" aria-live="polite">${budgetHintHTML()}</div>
   <div class="ie-memo"><input type="text" id="ieMemo" value="${esc(x.memo || "")}" placeholder="メモ（お店・品物など）" aria-label="メモ" autocomplete="off" enterkeyhint="done"></div>
   <div class="ie-row ie-mcs" id="ieMcs" role="group" aria-label="直近のメモ">${memoChipsHTML()}</div>
-  ${ed ? `<div class="ie-ft"><label class="ie-date">日付<input type="date" id="ieDate" value="${esc(x.date)}" max="${today()}"></label><button type="button" class="u-btn txt danger ie-del" data-iedel="1">削除</button></div>` : ""}
+  ${ed ? `<div class="ie-ft"><label class="ie-date">日付<input type="date" id="ieDate" value="${esc(x.date)}" max="${today()}"></label><button type="button" class="u-btn danger ie-del" data-iedel="1">削除</button></div>` : ""}
 </div>`;
 }
 /* 中分類：選んだ大分類の中分類を並べる（その大分類に中分類がなければ出さない） */

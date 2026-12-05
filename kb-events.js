@@ -265,11 +265,7 @@ function clickHeader(t, d) {
     $("summary").classList.toggle("folded", f);
     t.setAttribute("aria-expanded", String(!f));
     t.setAttribute("aria-label", f ? "支出の内訳を開く" : "支出の内訳をたたむ");
-  } else if (t.id === "sbtog") {
-    const c = !document.body.classList.contains("sbc");
-    setSidebar(c);
-    lsSet(KSBC, c ? "1" : "", true);
-  } else if (t.id === "gear" || t.id === "sbgear") {
+  } else if (t.id === "sbgear" || t.id === "tbgear") {
     if ($("rulepanel").hidden) openRules();
     else closePanels();
   } else if (t.id === "rclose" || t.id === "rbk") {
@@ -517,7 +513,6 @@ rules = rules.map(normRule).filter(Boolean);
 {
   view.tab = "list"; // 開いたときはいつも家計簿の明細
 }
-setSidebar(lsRaw(KSBC) === "1");
 paintTheme();
 history.replaceState({ t: view.tab, d: 0 }, "");
 /* スマホ・ブラウザの「戻る」：前に開いていたページへ */

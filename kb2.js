@@ -277,7 +277,7 @@ function fixHTML() {
   const kb = kari.length
     ? `<div class="setsec">仮のまま（届いた額に直してください）</div><div class="setgrp">${kari
         .map(
-          i => `<div class="kxk"><div class="kxk-t"><b>${esc(i.memo)}</b><span class="mu">${md(i.date)} に前回の額 ${yen(i.amount)} で入った分</span></div><div class="kxk-r"><input type="number" inputmode="numeric" data-nocalc id="kxk-${esc(i.id)}" placeholder="届いた額" aria-label="${esc(i.memo)}の届いた額"><button type="button" class="pri" data-kxkfix="${esc(i.id)}">直す</button><button type="button" class="ghost" data-kxkok="${esc(i.id)}">この額で合っている</button></div></div>`,
+          i => `<div class="kxk"><div class="kxk-t"><b>${esc(i.memo)}</b><span class="mu">${md(i.date)} に前回の額 ${yen(i.amount)} で入った分</span></div><div class="kxk-r"><input type="number" inputmode="numeric" data-nocalc id="kxk-${esc(i.id)}" placeholder="届いた額" aria-label="${esc(i.memo)}の届いた額"><button type="button" class="u-btn pri" data-kxkfix="${esc(i.id)}">直す</button><button type="button" class="u-btn txt" data-kxkok="${esc(i.id)}">この額で合っている</button></div></div>`,
         )
         .join("")}</div>`
     : "";
@@ -300,7 +300,7 @@ function fixHTML() {
   const tot = act.reduce((s, f) => s + fxAmount(f), 0);
   return `${kb}
   ${KS.fixed.length ? `<div class="setsec">登録したもの<span class="kxtot">月 ${yen(tot)}</span></div><div class="setgrp">${rows}</div>` : ""}
-  ${kx.form ? fixFormHTML() : `<div class="row mt8"><button type="button" class="pri grow" data-kxnew="1">＋ 固定費を追加</button></div>`}`;
+  ${kx.form ? fixFormHTML() : `<div class="row mt8"><button type="button" class="u-btn pri grow" data-kxnew="1">＋ 固定費を追加</button></div>`}`;
 }
 function fixFormHTML() {
   const s = kx.form,
@@ -317,10 +317,10 @@ function fixFormHTML() {
     <label class="full">メモ<input type="text" data-kxf2="memo" value="${esc(f.memo)}" placeholder="なくてもよい" autocomplete="off"></label>
     ${s.id ? "" : `<label class="full kxck"><input type="checkbox" class="ck" data-kxpast${s.past ? " checked" : ""}> 今月度にもう過ぎた日の分も入れる</label>`}
   </div>
-  <div class="row"><button type="button" class="pri grow" data-kxsave="1">${s.id ? "保存する" : "登録する"}</button><button type="button" class="ghost" data-kxno="1">やめる</button></div>
+  <div class="row"><button type="button" class="u-btn pri grow" data-kxsave="1">${s.id ? "保存する" : "登録する"}</button><button type="button" class="u-btn txt" data-kxno="1">やめる</button></div>
   ${
     s.id
-      ? `<div class="row kxfoot"><button type="button" class="ghost" data-kxend="1">${orig && orig.until ? (fxEnded(orig) ? "再開する" : `${+orig.until.slice(5)}月で終わり（取り消す）`) : "今月で終わりにする"}</button><button type="button" class="ghost delbtn" data-kxdel="1">消す</button></div>`
+      ? `<div class="row kxfoot"><button type="button" class="u-btn txt" data-kxend="1">${orig && orig.until ? (fxEnded(orig) ? "再開する" : `${+orig.until.slice(5)}月で終わり（取り消す）`) : "今月で終わりにする"}</button><button type="button" class="u-btn danger" data-kxdel="1">削除</button></div>`
       : ""
   }</div>`;
 }
@@ -400,7 +400,7 @@ function expHTML() {
   }</div>
   <div class="setsec">形式</div>
   <div class="setgrp">${rd("kxfmt", "json", e.fmt, "JSON（全部入り）")}${rd("kxfmt", "csv", e.fmt, "CSV（明細だけ。表計算ソフトで開く用）")}</div>
-  <div class="row mt8"><button type="button" class="pri grow" data-kxgo="1">okane-kakeibo-${today()}.${e.fmt} を書き出す</button></div>`;
+  <div class="row mt8"><button type="button" class="u-btn pri grow" data-kxgo="1">okane-kakeibo-${today()}.${e.fmt} を書き出す</button></div>`;
 }
 function expData() {
   const e = kx.exp,
@@ -485,7 +485,7 @@ document.addEventListener("click", e => {
   if (d.kxdel) {
     if (kx.armed !== "del") {
       kx.armed = "del";
-      b.textContent = "もう一度押すと消す";
+      b.textContent = "もう一度押すと削除";
       b.classList.add("armed");
       return;
     }
@@ -494,7 +494,7 @@ document.addEventListener("click", e => {
     kx.form = null;
     saveKS();
     kRe();
-    return toast(`「${o ? o.n : ""}」を消しました（今までの明細は残ります）`);
+    return toast(`「${o ? o.n : ""}」を削除しました（今までの明細は残ります）`);
   }
   if (d.kxkfix) {
     const el = $("kxk-" + d.kxkfix),
@@ -541,15 +541,15 @@ function subHTML() {
   const L = subsOf(c),
     none = subCnt(c, "");
   const rows = L.map(
-    (sb, k) => `<div class="setrow static kxs-r" data-sortrow data-si="${k}">${GRIP("kbsub")}<input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前"><span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="ghost delbtn" data-kxsdel="${k}">削除</button></div>`,
+    (sb, k) => `<div class="setrow static kxs-r" data-sortrow data-si="${k}">${GRIP("kbsub")}<input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前"><span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="u-btn sm txt danger" data-kxsdel="${k}">削除</button></div>`,
   ).join("");
   const dl = kx.sdel;
   const conf = dl
-    ? `<div class="mcf">「${esc(dl.old)}」を削除します。明細 ${subCnt(c, dl.old)}件を移す先<label class="mcto"><select id="kxsto">${[...L.filter(x => x !== dl.old), ""].map(x => `<option value="${esc(x)}"${x === dl.to ? " selected" : ""}>${x ? esc(x) : "中分類なし"}</option>`).join("")}</select></label><div class="row"><button type="button" class="pri" data-kxsok="1">移して削除する</button><button type="button" class="ghost" data-kxsno="1">やめる</button></div></div>`
+    ? `<div class="mcf">「${esc(dl.old)}」を削除します。明細 ${subCnt(c, dl.old)}件を移す先<label class="mcto"><select id="kxsto">${[...L.filter(x => x !== dl.old), ""].map(x => `<option value="${esc(x)}"${x === dl.to ? " selected" : ""}>${x ? esc(x) : "中分類なし"}</option>`).join("")}</select></label><div class="row"><button type="button" class="u-btn pri danger" data-kxsok="1">移して削除する</button><button type="button" class="u-btn txt" data-kxsno="1">やめる</button></div></div>`
     : "";
   return `<div class="setgrp"><div class="kxs-l">${rows}</div>${rows ? "" : `<div class="setrow static"><span class="setl mu">中分類はありません（入力では大分類だけを選びます）</span></div>`}${none ? `<div class="setrow static kxs-r"><span class="setl mu">中分類なし</span><span class="kxs-c mu">${none}件</span></div>` : ""}</div>
   ${conf}
-  <div class="madd setadd"><input type="text" id="kxsadd" placeholder="新しい中分類の名前" aria-label="新しい中分類の名前" autocomplete="off"><button type="button" data-kxsaddb="1">＋ 追加</button></div>`;
+  <div class="madd setadd"><input type="text" id="kxsadd" placeholder="新しい中分類の名前" aria-label="新しい中分類の名前" autocomplete="off"><button type="button" class="u-btn" data-kxsaddb="1">＋ 追加</button></div>`;
 }
 /* 明細・ルール・固定費の中分類を付け替える（to が "" なら中分類なし） */
 function subMoveRefs(c, old, to) {

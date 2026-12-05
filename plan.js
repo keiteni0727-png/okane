@@ -92,7 +92,7 @@
       ${has ? `<div class="pv-ex">${plan.extras
         .map(x => {
           const c = now.cols.find(c => c.a.id === x.acc);
-          return `<span class="pv-chip">${esc(c ? c.a.name : "借入先")}・${ymShort(x.ym)}${x.every ? "から毎月" : ""} <b>+${man(x.amt)}</b><button type="button" data-pldel="${x.id}" aria-label="この補填を消す">×</button></span>`;
+          return `<span class="pv-chip">${esc(c ? c.a.name : "借入先")}・${ymShort(x.ym)}${x.every ? "から毎月" : ""} <b>+${man(x.amt)}</b><button type="button" data-pldel="${x.id}" aria-label="この補填を削除">×</button></span>`;
         })
         .join("")}<button type="button" class="pv-clr" data-plclear="1">すべて消す</button></div>` : ""}
     </div>
@@ -193,7 +193,7 @@
       <div class="pm-seg"><button type="button" data-plev="0" aria-pressed="${!st.every}">この月だけ</button><button type="button" data-plev="1" aria-pressed="${st.every}">この月から毎月</button></div>
       <div class="pm-eff${st.amt > 0 ? "" : " off"}">${st.amt > 0 ? `<span><b>${e1 > 0 ? `${e1}ヶ月` : "—"}</b>早く完済</span><span><b>${sv > 0 ? man(sv) : "—"}</b>利息が減る</span><span><b>${e2 > 0 ? `${e2}ヶ月` : "—"}</b>すべて早く</span>` : "額を入れると効果が出ます"}</div>
       ${st.amt > room && room >= 0 ? `<div class="pm-warn">この月に残るお金（${yen(room)}）より多いです</div>` : ""}
-      <div class="pm-f">${exist ? `<button type="button" class="ghost" data-pldelcur="1">消す</button>` : ""}<button type="button" class="pri" data-plsave="1"${st.amt > 0 ? "" : " disabled"}>計画に入れる</button></div>
+      <div class="pm-f">${exist ? `<button type="button" class="u-btn danger" data-pldelcur="1">削除</button>` : ""}<button type="button" class="u-btn pri" data-plsave="1"${st.amt > 0 ? "" : " disabled"}>計画に入れる</button></div>
       <button type="button" class="pm-sch" data-pladd="1"${st.amt > 0 ? "" : " disabled"}>支払予定に「繰上げ返済」として追加</button>
     </div>`;
   }
@@ -254,7 +254,7 @@
           <div><b class="num">${st.amt > 0 && sv > 0 ? man(sv) : "—"}</b><span>減る利息</span></div>
           <div><b class="num">${st.amt > 0 && e2 > 0 ? `${e2}ヶ月` : "—"}</b><span>すべての完済が早く</span></div>
         </div>
-        <div class="pt-f">${exist ? `<button type="button" class="ghost" data-pldelcur="1">この補填を消す</button>` : ""}<button type="button" class="pri" data-plsave="1"${st.amt > 0 ? "" : " disabled"}>計画に入れる</button></div>
+        <div class="pt-f">${exist ? `<button type="button" class="u-btn danger" data-pldelcur="1">この補填を削除</button>` : ""}<button type="button" class="u-btn pri" data-plsave="1"${st.amt > 0 ? "" : " disabled"}>計画に入れる</button></div>
         <button type="button" class="pt-add" data-pladd="1"${st.amt > 0 ? "" : " disabled"}>支払予定に「繰上げ返済」として追加する</button>
       </div>`;
   }
@@ -399,8 +399,8 @@
            <div><span>減る利息</span><b class="num">${yen(saved)}</b></div>
            <div><span>すべて完済</span><b>${after.last ? ymLabel(after.last) : "—"}</b>${allEarly > 0 ? `<em>${allEarly}ヶ月早く</em>` : ""}</div>`
         : `<div class="mu">額を入れると、完済がどれだけ早まるか出ます</div>`}</div>
-      <div class="pls-f">${plan.extras.some(x => x.acc === id && x.ym === ym) ? `<button type="button" class="ghost" data-pldelcell="1">補填を消す</button>` : "<span></span>"}<button type="button" class="pri" data-plsave="1"${st.amt > 0 ? "" : " disabled"}>この補填で計画する</button></div>
-      <div class="pls-f2"><button type="button" class="ghost sm" data-pladd="1"${st.amt > 0 ? "" : " disabled"}>支払予定に「繰上げ返済」として追加</button></div>
+      <div class="pls-f">${plan.extras.some(x => x.acc === id && x.ym === ym) ? `<button type="button" class="u-btn danger" data-pldelcell="1">補填を削除</button>` : "<span></span>"}<button type="button" class="u-btn pri" data-plsave="1"${st.amt > 0 ? "" : " disabled"}>この補填で計画する</button></div>
+      <div class="pls-f2"><button type="button" class="u-btn txt sm" data-pladd="1"${st.amt > 0 ? "" : " disabled"}>支払予定に「繰上げ返済」として追加</button></div>
     </div>`;
     host.hidden = false;
   }
