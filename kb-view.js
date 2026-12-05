@@ -4,6 +4,7 @@ let prevPay = false;
 function setTab(t, fromPop) {
   if (t === "kb") t = KBV.includes(lsRaw(KKB)) ? lsRaw(KKB) : "list"; // 家計簿は前回の画面を開く
   if (t === "pay") t = "home"; // 旧「支払い管理」からの移行
+  if (t === "dash") t = "top"; // 旧ホーム → 新しいホーム（life-view.js）
   if (t === "an") t = AN.includes(lsRaw(KAN)) ? lsRaw(KAN) : "graph"; // 旧「分析」からの移行
   if (t === "rules") {
     openRules();
@@ -14,7 +15,7 @@ function setTab(t, fromPop) {
   if (!fromPop && view.tab !== t) {
     const st = history.state || { d: 0 };
     if ((KBV.includes(t) && KBV.includes(view.tab)) || (PAYV.includes(t) && PAYV.includes(view.tab))) history.replaceState({ t, d: st.d || 0 }, "");
-    else if (t === "dash") history.replaceState({ t, d: 0 }, "");
+    else if (LIFE_T.includes(t)) history.replaceState({ t, d: 0 }, ""); // 下のタブ（ホーム・記録・ストック・お金・返済）は積まない
     else history.pushState({ t, d: (st.d || 0) + 1 }, "");
   }
   if (t === "rules" && view.tab !== "rules") view.prevTab = view.tab;
@@ -33,7 +34,11 @@ function setTab(t, fromPop) {
   FIN.pay.show && FIN.pay.show(PAYT.includes(t) ? t : "none");
   scrollTo(0, 0);
   if ($("month")) renderMonthBar();
+  FIN.lifeTab && FIN.lifeTab(t); // 新しい画面（life-view.js）
 }
+/* 下のタブで開く画面と、そこから開く詳しいページの戻り先 */
+const LIFE_T = ["top", "rec", "stock", "shop", "money", "repay"];
+const parentTab = t => (KBV.includes(t) ? "money" : PAYV.includes(t) ? "repay" : "top");
 /* 下のメニュー・左メニュー・分類内の切り替えで、いまの画面に印をつける（分類のボタンにも） */
 function markTabs(t) {
   markCurrent(".tabbar [data-tab], .sb [data-tab], .anseg [data-tab], .pseg [data-tab]", "tab", t);
@@ -42,12 +47,14 @@ function markTabs(t) {
   const ic = document.querySelector(`.sb .mic.${key}`);
   const hc = $("hcur");
   if (hc && ic) hc.innerHTML = `<span class="mic ${key}" aria-hidden="true">${ic.innerHTML}</span><span class="hname">${TAB_NAME[t] || ""}</span>`;
+  const hb = $("hback");
+  if (hb) hb.querySelector("span").textContent = TAB_NAME[parentTab(t)] || "ホーム";
   document
     .querySelectorAll('[data-tab="kb"]')
     .forEach(b => (KBV.includes(t) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
 }
 /* 上の帯：今いる画面の名前（エンタメ管理と同じく、アイコンと名前を出す） */
-const TAB_NAME = { dash: "ホーム", list: "家計簿", home: "支払い", graph: "家計簿のグラフ", food: "食費", budget: "予算", balance: "返済", plan: "計画", rules: "設定" };
+const TAB_NAME = { top: "ホーム", rec: "記録", stock: "ストック", shop: "買い物リスト", money: "お金", repay: "返済", dash: "ホーム", list: "明細", home: "支払い", graph: "家計簿のグラフ", food: "食費", budget: "予算", balance: "借入と完済", plan: "計画", rules: "設定" };
 /* 家計簿の一番上の支出カード：総額の行だけ出して、内訳・件数などはたたむ（最初はたたむ。この端末に保存） */
 const KSUMF = "okane.sumfold";
 const sumFolded = () => lsRaw(KSUMF) !== "0";
@@ -140,6 +147,7 @@ function render(fromAll) {
   updateSel();
   fillMemos();
   if (!fromAll && PAYT.includes(view.tab) && FIN.pay.render) FIN.pay.render(); // 現金の支出が変わる（ホームの今月の支出も）
+  FIN.lifeRender && FIN.lifeRender(); // 新しい画面（life-view.js）
 }
 /* 月度の選択肢：明細・支払いのある月度から、いまの12か月度先まで（新しい順に最大120） */
 function periodChoices(shown) {

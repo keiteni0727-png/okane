@@ -471,6 +471,7 @@ function onRemote(snap) {
       changed = true;
     }
   }
+  if (typeof lifeRemote === "function" && lifeRemote(snap.docs)) changed = true; // ストック・食事・買い物リスト（life.js）
   if (changed) {
     saveLocal();
     saveRulesLocal();

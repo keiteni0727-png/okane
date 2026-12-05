@@ -437,7 +437,7 @@ function clickHeader(t, d) {
   } else if (t.id === "hback") {
     /* 戻る：ホームから開いたページなら、ブラウザの履歴で戻る（スマホの「戻る」と同じ動き） */
     if (history.state && history.state.d > 0) history.back();
-    else setTab("dash");
+    else setTab(parentTab(view.tab));
   } else if (d.theme) {
     U.setTheme(d.theme);
   } else if (d.setedit === "rules" || d.setedit === "master" || d.setedit === "paym") {
@@ -760,13 +760,13 @@ if (!Array.isArray(rules)) rules = [];
 rules = rules.map(normRule).filter(Boolean);
 rkUpdate();
 {
-  view.tab = "dash"; // 開いたときはいつもホーム（完済への道のり・今日やること）
+  view.tab = "top"; // 開いたときはいつもホーム
 }
 setSidebar(lsRaw(KSBC) === "1");
 paintTheme();
 history.replaceState({ t: view.tab, d: 0 }, "");
 /* スマホ・ブラウザの「戻る」：前に開いていたページへ */
-addEventListener("popstate", e => setTab((e.state && e.state.t) || "dash", true));
+addEventListener("popstate", e => setTab((e.state && e.state.t) || "top", true));
 setTab(view.tab, true);
 load();
 items.forEach(learn);
