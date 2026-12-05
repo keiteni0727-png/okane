@@ -28,6 +28,8 @@ function openEntry(date, id) {
       split: null,
     });
     entry.d.sub = subFirst(entry.d.category);
+    /* 支払い方法の中分類：最後の明細と同じ支払い方法ならその中分類、ちがえば最初の中分類 */
+    entry.d.msub = last && last.method === entry.d.method && msubsOf(entry.d.method).includes(last.msub) ? last.msub : msubsOf(entry.d.method)[0] || "";
     dayFold.delete(entry.d.date);
     saveDayFold();
   }
@@ -106,6 +108,7 @@ function entryHTML() {
   <div class="ie-row ie-mets" role="group" aria-label="支払い方法">${METHODS.map(
     m => `<button type="button" class="ie-c${x.method === m ? " on" : ""}" data-iemet="${esc(m)}" aria-pressed="${x.method === m}"><span aria-hidden="true">${emo(m)}</span>${esc(m)}</button>`,
   ).join("")}</div>
+  <div class="ie-row ie-subs" id="ieMsubs" role="group" aria-label="支払い方法の中分類"${msubsOf(x.method).length ? "" : " hidden"}>${msubChipsHTML()}</div>
   <div class="ie-hint" id="ieHint" aria-live="polite">${budgetHintHTML()}</div>
   <div class="ie-memo"><input type="text" id="ieMemo" value="${esc(x.memo || "")}" placeholder="メモ（お店・品物など）" aria-label="メモ" autocomplete="off" enterkeyhint="done"></div>
   <div class="ie-row ie-mcs" id="ieMcs" role="group" aria-label="直近のメモ">${memoChipsHTML()}</div>
@@ -117,6 +120,12 @@ function subChipsHTML() {
   const x = entry.d;
   return subsOf(x.category)
     .map(s => `<button type="button" class="ie-c ie-sub${x.sub === s ? " on" : ""}" data-iesub="${esc(s)}" aria-pressed="${x.sub === s}">${esc(s)}</button>`)
+    .join("");
+}
+function msubChipsHTML() {
+  const x = entry.d;
+  return msubsOf(x.method)
+    .map(s => `<button type="button" class="ie-c ie-sub${x.msub === s ? " on" : ""}" data-iemsub="${esc(s)}" aria-pressed="${x.msub === s}">${esc(s)}</button>`)
     .join("");
 }
 function memoChipsHTML() {
@@ -143,6 +152,11 @@ function paintEntry() {
   if (sb) {
     sb.innerHTML = subChipsHTML();
     sb.hidden = !sb.innerHTML;
+  }
+  const ms = $("ieMsubs");
+  if (ms) {
+    ms.innerHTML = msubChipsHTML();
+    ms.hidden = !ms.innerHTML;
   }
   if ($("ieMemo").value !== (x.memo || "")) $("ieMemo").value = x.memo || "";
   $("ieMcs").innerHTML = memoChipsHTML();
@@ -235,6 +249,7 @@ function entrySave() {
   const x = { ...entry.d, amount: a, memo: ($("ieMemo")?.value || "").trim() };
   delete x.use; // 前の版の「いつの分」（朝・昼・夜）は使わない
   if (!subsOf(x.category).includes(x.sub)) delete x.sub;
+  if (!msubsOf(x.method).includes(x.msub)) delete x.msub;
   const sp = splitItems(x); // レシートを分けているときは分けた明細
   if (sp === false) return;
   if (sp) {
@@ -269,7 +284,7 @@ function entrySave() {
 document.addEventListener("click", e => {
   const f = e.target.closest("#ie");
   if (!f) return;
-  const b = e.target.closest("[data-iesave],[data-iex],[data-iecat],[data-iesub],[data-iemet],[data-iememo],[data-iedel],[data-iesplit],[data-sladd],[data-sld]");
+  const b = e.target.closest("[data-iesave],[data-iex],[data-iecat],[data-iesub],[data-iemet],[data-iemsub],[data-iememo],[data-iedel],[data-iesplit],[data-sladd],[data-sld]");
   if (!b) return;
   const d = b.dataset;
   e.stopPropagation();
@@ -311,7 +326,10 @@ document.addEventListener("click", e => {
     } else if (d.iesub) {
       entry.d.sub = d.iesub;
       entry.catTouched = true;
-    } else if (d.iemet) entry.d.method = d.iemet;
+    } else if (d.iemet) {
+      if (entry.d.method !== d.iemet) entry.d.msub = msubsOf(d.iemet)[0] || "";
+      entry.d.method = d.iemet;
+    } else if (d.iemsub) entry.d.msub = d.iemsub;
     else if (d.iememo) {
       entry.d.memo = d.iememo;
       /* メモの候補を選んだら、そのメモで前に使った分類にそろえる（自分で分類を選んでいなければ） */

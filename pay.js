@@ -970,7 +970,7 @@
     el.innerHTML = `${first ? `<span class="km-b km-off" aria-hidden="true"></span>` : `<button type="button" class="km-b" data-pym="-1" aria-label="前の月度">‹</button>`}
       <div class="km-c"><b>${nm}</b><span class="num">${md(ps)}〜${md(pe)}</span></div>
       <button type="button" class="km-b" data-pym="1" aria-label="次の月度">›</button>
-      ${p === cur ? "" : `<button type="button" class="km-now" data-pym="0">今月度へ</button>`}`;
+      <button type="button" class="km-now"${p === cur ? ' disabled aria-hidden="true" tabindex="-1"' : ""} data-pym="0">今月度へ</button>`; // 今月度でも場所は空けておく（矢印の位置を変えない）
   }
   function renderHome() {
     renderPyMon();
@@ -2380,7 +2380,7 @@
     }
     const base = (it.accountId && S.accounts[it.accountId]?.name) || it.name.replace(/[（(][^）)]*[）)]\s*$/, "");
     // 何月分かは給料日サイクル（○月度）で決める。10日払いのカードも25日前後のカードと同じ月にそろう
-    const label = `${base}（${Number(periodOf(it.date).slice(5))}月分）`;
+    const label = `${base}（${FIN.periodNum(periodOf(it.date))}月分）`;
     openSheet(
       `<h3>延滞にして翌月に返済する</h3>
   <div class="note">「${esc(it.name)}」を今回は払わず、翌月の支払に「延滞分」として追加します。</div>

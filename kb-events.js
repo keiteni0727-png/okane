@@ -51,12 +51,17 @@ function applySel() {
       x.category = c;
       if (sb) x.sub = sb;
       else delete x.sub;
+    } else if (f === "method") {
+      const [m, ms] = csSplit(v);
+      x.method = m;
+      if (ms) x.msub = ms;
+      else delete x.msub;
     } else x[f] = v;
     return x;
   });
   save();
   ledger.bf = "";
-  const lab = f === "cs" ? catLabel(...csSplit(v)) : f === "date" ? md(v) : v;
+  const lab = f === "cs" ? catLabel(...csSplit(v)) : f === "method" ? metLabel(...csSplit(v)) : f === "date" ? md(v) : v;
   toast(f === "memo" && !v ? `${k}件のメモを消しました` : `${k}件の${BF_LABEL[f]}を「${lab}」に変更しました`, true);
   render();
 }
@@ -70,7 +75,8 @@ function deleteSel() {
   render();
 }
 function showInList(k, sub) {
-  ledger.filter = { q: "", c: graph.by === "category" ? k : "", s: (graph.by === "category" && sub) || "", m: graph.by === "method" ? k : "" };
+  const cat = graph.by === "category";
+  ledger.filter = { q: "", c: cat ? k : "", s: (cat && sub) || "", m: cat ? "" : k, ms: (!cat && sub) || "" };
   ledger.filter.q = "";
   ledger.sel.clear();
   setTab("list");
@@ -258,13 +264,6 @@ function clickHeader(t, d) {
     setBarMonth(thisPeriod());
   } else if (t.id === "hTheme") {
     /* 表示の切り替えは共通部品（u-ui.js）が行う */
-  } else if (t.id === "sumtog" || (t.closest && t.closest("#summary .sumtop") && !t.closest("a,input,select"))) {
-    t = $("sumtog");
-    const f = !sumFolded();
-    lsSet(KSUMF, f ? "1" : "0", true);
-    $("summary").classList.toggle("folded", f);
-    t.setAttribute("aria-expanded", String(!f));
-    t.setAttribute("aria-label", f ? "支出の内訳を開く" : "支出の内訳をたたむ");
   } else if (t.id === "sbgear" || t.id === "tbgear") {
     if ($("rulepanel").hidden) openRules();
     else closePanels();
@@ -280,7 +279,7 @@ function clickLedger(t, d) {
   if (d.kbm) {
     view.month = d.kbm === "now" ? thisPeriod() : shiftM(view.month, d.kbm === "prev" ? -1 : 1);
     if (view.month > thisPeriod()) view.month = thisPeriod();
-    if (view.month < FIN.MIN_PERIOD) view.month = FIN.MIN_PERIOD;
+    if (view.month < FIN.KB_MIN) view.month = FIN.KB_MIN;
     render();
   } else if (d.gby || d.gper) {
     if (d.gby) {
@@ -339,7 +338,7 @@ function clickSelection(t, d) {
     if (el && (el.type === "text" || el.type === "date") && !U.TOUCH) el.focus();
   } else if (t.id === "sbok") {
     applySel();
-  } else if (t.id === "sbno") {
+  } else if (t.id === "sbno" || d.sbno || t.id === "sbbk") {
     ledger.bf = "";
     updateSel();
   } else if (t.id === "qdel") {
@@ -370,6 +369,7 @@ function clickSetPage(t, d) {
   if (!d.stab) return false;
   setting.tab = d.stab;
   setting.merge = null;
+  setting.colorOf = -1;
   setting.edit = { master: false, paym: false };
   renderSettings();
   $("stBody").scrollTop = 0;
@@ -377,7 +377,19 @@ function clickSetPage(t, d) {
 }
 /* 設定：マスタ */
 function clickMaster(t, d) {
-  if (d.mk) {
+  if (d.mcol !== undefined) {
+    setting.colorOf = setting.colorOf === +d.mcol ? -1 : +d.mcol;
+    renderMaster();
+  } else if (d.mpal !== undefined) {
+    const x = MASTER[setting.kind][setting.colorOf];
+    if (!x) return true;
+    x.h = +d.mpal;
+    delete x.s;
+    setting.colorOf = -1;
+    saveMaster();
+    render();
+    toast(`「${x.n}」のラベルの色を変えました`);
+  } else if (d.mk) {
     setting.kind = d.mk;
     setting.merge = null;
     setM("");
@@ -440,6 +452,12 @@ document.addEventListener("input", e => {
   }
 });
 
+/* 選んだ明細の変更の画面は Esc で閉じる（共通の一覧 U.pick が開いているときはそちらが先） */
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || !ledger.bf || document.documentElement.classList.contains("pkopen")) return;
+  ledger.bf = "";
+  updateSel();
+});
 /* ---------- Enter：マスタの名前・アイコンは確定 ---------- */
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;

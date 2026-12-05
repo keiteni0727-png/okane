@@ -43,7 +43,6 @@
   <section class="view" id="v-list">
     <div class="kbside">
     <div class="card streak" id="kbStreak"></div>
-    <div class="card sum" id="summary"></div>
     <div class="card addcard">
       <div id="msg" class="mu"></div>
     </div>
@@ -179,9 +178,10 @@
 
 <div id="selbar" hidden><div class="in">
   <div class="sbtop"><b id="selcnt"></b><b id="selsum" class="num"></b><button type="button" class="u-btn sm txt" id="selend">選択を解除</button></div>
-  <div class="sbed" id="sbed" hidden></div>
   <div class="sbacts" role="group" aria-label="選んだ明細の編集"><button type="button" data-bf="cs">分類</button><button type="button" data-bf="method">支払い方法</button><button type="button" data-bf="date">日付</button><button type="button" data-bf="memo">メモ</button><button type="button" class="sbdel" id="qdel">削除</button></div>
 </div></div>
+<div id="sbbk" hidden></div>
+<div class="sbed" id="sbed" hidden role="dialog" aria-modal="true" aria-label="選んだ明細の変更"></div>
 <div id="planSheet" class="plsheet" hidden></div>
 <button type="button" id="toTop" class="totop hide" aria-label="ページの先頭に戻る" tabindex="-1" aria-hidden="true"><span aria-hidden="true">↑</span>トップへ</button>
 <datalist id="memos"></datalist>

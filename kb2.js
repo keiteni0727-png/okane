@@ -166,11 +166,9 @@ function kbMigrate() {
 /* 設定で大分類の名前を変えた（まとめた）とき：中分類・固定費の分も付け替える（kb-events.js の mRenameApply から） */
 function kbRenameRef(kind, old, nn) {
   if (!KS) return;
-  if (kind === "cats") {
-    const a = KS.subs[old] || [];
-    KS.subs[nn] = [...new Set([...(KS.subs[nn] || []), ...a])];
-    delete KS.subs[old];
-  }
+  const st = kind === "cats" ? KS.subs : KS.msubs; // 中分類も新しい名前の下へ（同じ名前があればまとめる）
+  st[nn] = [...new Set([...(st[nn] || []), ...(st[old] || [])])];
+  delete st[old];
   KS.fixed.forEach(f => {
     if (kind === "cats" && f.cat === old) f.cat = nn;
     if (kind === "mets" && f.met === old) f.met = nn;
@@ -216,6 +214,7 @@ function fixedRun() {
       if (!items.some(i => i.id === id)) {
         const it = { id, date, amount: fxAmount(f), category: f.cat, method: f.met, memo: f.n, fx: f.id };
         if (f.sub) it.sub = f.sub;
+        if (f.msub) it.msub = f.msub;
         if (f.vary) it.kari = true;
         items.push(it);
         learn(it);
@@ -290,7 +289,7 @@ function fixHTML() {
       const st = ended || !nx ? `${f.until ? `${+f.until.slice(5)}月で終わり` : "終わり"}` : got ? `${md(got.date)} 入った${got.kari ? "（仮）" : ""}` : `${md(nx)} に入る`;
       return {
         key: ended || !nx ? "9" : nx,
-        html: `<button type="button" class="setrow kxf${ended ? " end" : ""}" data-kxf="${esc(f.id)}"><span class="kxf-d">${f.day === 31 ? "末" : f.day}<small>日</small></span><span class="setl"><b>${esc(f.n)}</b><small class="mu">${esc([catLabel(f.cat, f.sub), f.met, f.vary ? "毎回変わる" : ""].filter(Boolean).join("・"))}</small></span><span class="setv"><b class="num">${yen(fxAmount(f))}</b><small class="mu">${st}</small></span>${SET_CV}</button>`,
+        html: `<button type="button" class="setrow kxf${ended ? " end" : ""}" data-kxf="${esc(f.id)}"><span class="kxf-d">${f.day === 31 ? "末" : f.day}<small>日</small></span><span class="setl"><b>${esc(f.n)}</b><small class="mu">${esc([catLabel(f.cat, f.sub), metLabel(f.met, f.msub), f.vary ? "毎回変わる" : ""].filter(Boolean).join("・"))}</small></span><span class="setv"><b class="num">${yen(fxAmount(f))}</b><small class="mu">${st}</small></span>${SET_CV}</button>`,
       };
     })
     .sort((a, b) => by(a.key, b.key))
@@ -313,7 +312,7 @@ function fixFormHTML() {
     <label>毎月<select data-kxf2="day">${DAY_OPTS(Number(f.day))}</select></label>
     <label class="full kxck"><input type="checkbox" class="ck" data-kxvary${f.vary ? " checked" : ""}> 毎回額が変わる（前回の額で「仮」として入れる）</label>
     <label class="full">分類<select data-kxf2="cs">${csOpts(f.cat, f.sub)}</select></label>
-    <label>支払い方法<select data-kxf2="met">${optsOf(METHODS, f.met)}</select></label>
+    <label>支払い方法<select data-kxf2="ms">${msOpts(f.met, f.msub)}</select></label>
     <label class="full">メモ<input type="text" data-kxf2="memo" value="${esc(f.memo)}" placeholder="なくてもよい" autocomplete="off"></label>
     ${s.id ? "" : `<label class="full kxck"><input type="checkbox" class="ck" data-kxpast${s.past ? " checked" : ""}> 今月度にもう過ぎた日の分も入れる</label>`}
   </div>
@@ -327,7 +326,7 @@ function fixFormHTML() {
 function fixOpen(id) {
   const f = id ? KS.fixed.find(x => x.id === id) : null;
   const last = [...items].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-  kx.form = { id: f ? f.id : null, past: true, f: f ? { ...f } : { n: "", a: "", vary: false, cat: CATS[0], sub: subFirst(CATS[0]), day: Number(today().slice(8)), met: last && METHODS.includes(last.method) ? last.method : METHODS[0], memo: "" } };
+  kx.form = { id: f ? f.id : null, past: true, f: f ? { ...f } : { n: "", a: "", vary: false, cat: CATS[0], sub: subFirst(CATS[0]), day: Number(today().slice(8)), met: last && METHODS.includes(last.method) ? last.method : METHODS[0], msub: (last && METHODS.includes(last.method) && last.msub) || "", memo: "" } };
   kx.armed = null;
   kRe();
   const el = $("kxform");
@@ -345,7 +344,7 @@ function fixedSave() {
   if (!(a > 0)) return toast("金額を入れてください");
   if (!CATS.includes(f.cat)) return toast("分類を選んでください");
   if (!METHODS.includes(f.met)) return toast("支払い方法を選んでください");
-  const r = { n, a, vary: !!f.vary, cat: f.cat, sub: subsOf(f.cat).includes(f.sub) ? f.sub : "", day: Math.min(31, Math.max(1, Number(f.day) || 1)), met: f.met, memo: String(f.memo || "").trim() };
+  const r = { n, a, vary: !!f.vary, cat: f.cat, sub: subsOf(f.cat).includes(f.sub) ? f.sub : "", day: Math.min(31, Math.max(1, Number(f.day) || 1)), met: f.met, msub: msubsOf(f.met).includes(f.msub) ? f.msub : "", memo: String(f.memo || "").trim() };
   if (!KS.v) KS.v = 1; // 移行の前でも保存できるように
   if (s.id) Object.assign(KS.fixed.find(x => x.id === s.id), r);
   else {
@@ -406,14 +405,14 @@ function expData() {
   const e = kx.exp,
     out = { app: "おかね手帳", kind: "家計簿の書き出し", v: 2, at: new Date().toISOString(), payday: FIN.paydayNum(), period: { now: thisPeriod(), range: FIN.periodRange(thisPeriod()) } };
   if (e.secs.cats) out.categories = MASTER.cats.map(x => ({ name: x.n, icon: x.e, budget: x.b || null, subs: subsOf(x.n) }));
-  if (e.secs.mets) out.methods = MASTER.mets.map(x => ({ name: x.n, icon: x.e, card: x.card || null }));
-  if (e.secs.fixed) out.fixed = KS.fixed.map(f => ({ id: f.id, name: f.n, amount: f.a, varies: f.vary, category: f.cat, sub: f.sub || null, method: f.met, day: f.day, memo: f.memo, last: f.last || null, until: f.until || null }));
+  if (e.secs.mets) out.methods = MASTER.mets.map(x => ({ name: x.n, icon: x.e, card: x.card || null, subs: msubsOf(x.n) }));
+  if (e.secs.fixed) out.fixed = KS.fixed.map(f => ({ id: f.id, name: f.n, amount: f.a, varies: f.vary, category: f.cat, sub: f.sub || null, method: f.met, methodSub: f.msub || null, day: f.day, memo: f.memo, last: f.last || null, until: f.until || null }));
   if (e.secs.items) {
     out.itemsPeriod = e.per === "all" ? "all" : e.per === "cur" ? thisPeriod() : e.pm;
     out.items = expItems()
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
       .map(i => {
-        const o = { id: i.id, date: i.date, period: FIN.periodOf(i.date), amount: i.amount, category: i.category, sub: i.sub || "", method: i.method, memo: i.memo && i.memo !== i.category ? i.memo : "" };
+        const o = { id: i.id, date: i.date, period: FIN.periodOf(i.date), amount: i.amount, category: i.category, sub: i.sub || "", method: i.method, methodSub: i.msub || "", memo: i.memo && i.memo !== i.category ? i.memo : "" };
         if (i.shop) o.shop = i.shop;
         if (i.fx) o.fixed = i.fx;
         if (i.kari) o.kari = true;
@@ -428,10 +427,10 @@ function expCSV() {
     const s = String(v == null ? "" : v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const head = ["日付", "月度", "金額", "大分類", "中分類", "支払い方法", "メモ", "仮", "固定費"];
+  const head = ["日付", "月度", "金額", "大分類", "中分類", "支払い方法", "支払い方法の中分類", "メモ", "仮", "固定費"];
   const rows = expItems()
     .sort((a, b) => (a.date < b.date ? -1 : 1))
-    .map(i => [i.date, FIN.periodOf(i.date), i.amount, i.category, i.sub || "", i.method, i.memo && i.memo !== i.category ? i.memo : "", i.kari ? "仮" : "", i.fx ? (KS.fixed.find(f => f.id === i.fx) || {}).n || "" : ""]);
+    .map(i => [i.date, FIN.periodOf(i.date), i.amount, i.category, i.sub || "", i.method, i.msub || "", i.memo && i.memo !== i.category ? i.memo : "", i.kari ? "仮" : "", i.fx ? (KS.fixed.find(f => f.id === i.fx) || {}).n || "" : ""]);
   return "﻿" + [head, ...rows].map(r => r.map(q).join(",")).join("\r\n");
 }
 function expGo() {
@@ -516,6 +515,7 @@ document.addEventListener("change", e => {
   if (!t.closest || !t.closest("#st-kb2")) return;
   if (kx.form) {
     if (d.kxf2 === "cs") [kx.form.f.cat, kx.form.f.sub] = csSplit(t.value);
+    else if (d.kxf2 === "ms") [kx.form.f.met, kx.form.f.msub] = csSplit(t.value);
     else if (d.kxf2 !== undefined) kx.form.f[d.kxf2] = d.kxf2 === "day" ? Number(t.value) : t.value;
     if (d.kxvary !== undefined) {
       kx.form.f.vary = t.checked;
@@ -530,15 +530,26 @@ document.addEventListener("change", e => {
   if (d.kxs || d.kxper || d.kxfmt || d.kxpm !== undefined) kRe();
 });
 
-/* ===================== 設定：中分類（大分類ごと） =====================
-  設定の「分類」で大分類の行の「中分類 ›」を押すと開く。追加・名前の変更（同じ名前ならまとめる）・並べ替え・削除（明細は選んだ中分類へ移す） */
+/* ===================== 設定：中分類（大分類ごと。分類と支払い方法の両方） =====================
+  設定の「分類」「支払い方法」で大分類の行の「中分類 ›」を押すと開く。追加・名前の変更（同じ名前ならまとめる）・並べ替え・削除（明細は選んだ中分類へ移す）
+  kx.subK：cats（分類。明細の category / sub、KS.subs）か mets（支払い方法。明細の method / msub、KS.msubs） */
 kx.subOf = "";
+kx.subK = "cats";
 kx.sdel = null; // 削除の確認 {old, to}
-const subCnt = (c, s) => items.filter(i => i.category === c && (s ? i.sub === s : !i.sub || !subsOf(c).includes(i.sub))).length;
+const SUBK = {
+  cats: { list: () => CATS, store: () => KS.subs, ik: "category", is: "sub", fk: "cat", fs: "sub", fc: "c", fsub: "s" },
+  mets: { list: () => METHODS, store: () => KS.msubs, ik: "method", is: "msub", fk: "met", fs: "msub", fc: "m", fsub: "ms" },
+};
+const sk = () => SUBK[kx.subK] || SUBK.cats;
+const subList = c => sk().store()[c] || [];
+const subCnt = (c, s) => {
+  const k = sk();
+  return items.filter(i => i[k.ik] === c && (s ? i[k.is] === s : !i[k.is] || !subList(c).includes(i[k.is]))).length;
+};
 function subHTML() {
   const c = kx.subOf;
-  if (!CATS.includes(c)) return `<div class="mu">分類が見つかりません。</div>`;
-  const L = subsOf(c),
+  if (!sk().list().includes(c)) return `<div class="mu">見つかりません。</div>`;
+  const L = subList(c),
     none = subCnt(c, "");
   const rows = L.map(
     (sb, k) => `<div class="setrow static kxs-r" data-sortrow data-si="${k}">${GRIP("kbsub")}<input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前"><span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="u-btn sm txt danger" data-kxsdel="${k}">削除</button></div>`,
@@ -553,23 +564,25 @@ function subHTML() {
 }
 /* 明細・ルール・固定費の中分類を付け替える（to が "" なら中分類なし） */
 function subMoveRefs(c, old, to) {
+  const K = sk();
   let k = 0;
   items = items.map(i => {
-    if (i.category !== c || i.sub !== old) return i;
+    if (i[K.ik] !== c || i[K.is] !== old) return i;
     k++;
-    const x = { ...i, sub: to };
-    if (!to) delete x.sub;
+    const x = { ...i, [K.is]: to };
+    if (!to) delete x[K.is];
     return x;
   });
-  rules = rules.map(r => {
-    const x = JSON.parse(JSON.stringify(r));
-    if (x.set && x.set.category === c && x.set.sub === old) x.set.sub = to;
-    if (x.to === c && x.toSub === old) x.toSub = to;
-    return x;
-  });
-  KS.fixed.forEach(f => f.cat === c && f.sub === old && (f.sub = to));
-  if (entry.open && entry.d.category === c && entry.d.sub === old) entry.d.sub = to;
-  if (ledger.filter.c === c && ledger.filter.s === old) ledger.filter.s = to;
+  if (kx.subK === "cats")
+    rules = rules.map(r => {
+      const x = JSON.parse(JSON.stringify(r));
+      if (x.set && x.set.category === c && x.set.sub === old) x.set.sub = to;
+      if (x.to === c && x.toSub === old) x.toSub = to;
+      return x;
+    });
+  KS.fixed.forEach(f => f[K.fk] === c && f[K.fs] === old && (f[K.fs] = to));
+  if (entry.open && entry.d[K.ik] === c && entry.d[K.is] === old) entry.d[K.is] = to;
+  if (ledger.filter[K.fc] === c && ledger.filter[K.fsub] === old) ledger.filter[K.fsub] = to;
   return k;
 }
 function subSave() {
@@ -577,9 +590,10 @@ function subSave() {
   render();
   kRe();
 }
+const subSet = (c, L) => (sk().store()[c] = L);
 function subRename(k, nn) {
   const c = kx.subOf,
-    L = (KS.subs[c] = subsOf(c).slice()),
+    L = subSet(c, subList(c).slice()),
     old = L[k];
   nn = String(nn || "").trim();
   if (old == null || nn === old) return;
@@ -596,7 +610,7 @@ function subRename(k, nn) {
 }
 function subDelete(old, to) {
   const c = kx.subOf,
-    L = (KS.subs[c] = subsOf(c).filter(x => x !== old));
+    L = subSet(c, subList(c).filter(x => x !== old));
   const n = subMoveRefs(c, old, to);
   kx.sdel = null;
   subSave();
@@ -608,7 +622,7 @@ function subAdd() {
     n = String((el && el.value) || "").trim(),
     c = kx.subOf;
   if (!n) return toast("名前を入れてください");
-  const L = (KS.subs[c] = subsOf(c).slice());
+  const L = subSet(c, subList(c).slice());
   if (L.includes(n)) return toast(`「${n}」はもうあります`);
   L.push(n);
   subSave();
@@ -620,6 +634,7 @@ document.addEventListener("click", e => {
   const o = e.target.closest("[data-subof]");
   if (o) {
     kx.subOf = o.dataset.subof;
+    kx.subK = o.dataset.subk === "mets" ? "mets" : "cats";
     kx.sdel = null;
     setting.tab = "sub";
     renderSettings();
@@ -631,9 +646,9 @@ document.addEventListener("click", e => {
   const d = b.dataset,
     c = kx.subOf;
   if (d.kxsdel) {
-    const old = subsOf(c)[+d.kxsdel];
+    const old = subList(c)[+d.kxsdel];
     if (!subCnt(c, old)) return subDelete(old, "");
-    kx.sdel = { old, to: subsOf(c).find(x => x !== old && /^その他/.test(x)) || subsOf(c).find(x => x !== old) || "" };
+    kx.sdel = { old, to: subList(c).find(x => x !== old && /^その他/.test(x)) || subList(c).find(x => x !== old) || "" };
     kRe();
   } else if (d.kxsok && kx.sdel) subDelete(kx.sdel.old, kx.sdel.to);
   else if (d.kxsno) {
@@ -644,10 +659,10 @@ document.addEventListener("click", e => {
 /* 中分類の並び替え：⠿を押さえたまま上下に動かす（分類・支払い方法と同じしくみ。ui.js の GRIP） */
 SORT_DONE.kbsub = (box, rows) => {
   const c = kx.subOf,
-    L = subsOf(c);
+    L = subList(c);
   const nl = rows.map(x => L[+x.dataset.si]).filter(x => x != null);
   if (nl.length === L.length && nl.some((x, k) => x !== L[k])) {
-    KS.subs[c] = nl;
+    subSet(c, nl);
     saveKS();
     render();
   }

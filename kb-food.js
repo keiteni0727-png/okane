@@ -82,7 +82,7 @@ function foodData() {
   /* 前の月度の同じ日まで */
   const prevSame = sumOf(prev.filter(i => FIN.dayIndex(i.date, pm) < upto));
   /* 直近3つの月度（今月度は入れない）の平均 */
-  const past = [1, 2, 3].map(k => shiftM(p, -k)).filter(m => m >= FIN.MIN_PERIOD);
+  const past = [1, 2, 3].map(k => shiftM(p, -k)).filter(m => m >= FIN.KB_MIN);
   const pastSums = past.map(m => sumOf(all.filter(i => inPeriod(i.date, m)))).filter(v => v > 0);
   const pastAvg = pastSums.length ? Math.round(pastSums.reduce((s, v) => s + v, 0) / pastSums.length) : 0;
   const by = {},

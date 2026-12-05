@@ -110,7 +110,7 @@ function budgetData(p = view.month) {
     if (i.date === td) tdBy[i.category] = (tdBy[i.category] || 0) + i.amount;
   });
   /* 直近3つの月度（この月度は入れない）の平均：予算の目安 */
-  const past = [1, 2, 3].map(k => shiftM(p, -k)).filter(m => m >= FIN.MIN_PERIOD);
+  const past = [1, 2, 3].map(k => shiftM(p, -k)).filter(m => m >= FIN.KB_MIN);
   const avgOf = c => {
     const v = past.map(m => sumOf(items.filter(i => i.category === c && inPeriod(i.date, m))));
     const n = v.filter(x => x > 0).length;

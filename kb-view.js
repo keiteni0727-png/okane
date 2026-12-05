@@ -45,8 +45,6 @@ function markTabs(t) {
   if (hc && ic) hc.innerHTML = `<span class="mic" aria-hidden="true">${ic.innerHTML}</span><span class="hname">${g === "kb" ? "家計簿" : "支払い"}</span>`;
 }
 /* 家計簿の一番上の支出カード：総額の行だけ出して、内訳・件数などはたたむ（最初はたたむ。この端末に保存） */
-const KSUMF = "okane.sumfold";
-const sumFolded = () => lsRaw(KSUMF) !== "0";
 /* 左メニューの分類の項目（家計簿＝明細・グラフ／支払い管理＝今月の支払い・借入・返済）をたたむ／開く。印はエンタメ管理と同じ「›」 */
 /* （左メニューの分類のたたみは、メニューを4つに並べ直したのでなくした） */
 function gearPressed(v) {
@@ -100,22 +98,19 @@ function renderKbMon() {
   if (!el) return;
   const cur = thisPeriod();
   if (view.month > cur) view.month = cur;
-  if (view.month < FIN.MIN_PERIOD) view.month = FIN.MIN_PERIOD;
+  if (view.month < FIN.KB_MIN) view.month = FIN.KB_MIN;
   const isCur = view.month === cur;
   const [ps, pe] = FIN.periodRange(view.month);
   const nm = FIN.periodLabel(view.month).replace(/^(\d+)年/, "<small>$1年</small>");
-  el.innerHTML = `${view.month <= FIN.MIN_PERIOD ? `<span class="km-b km-off" aria-hidden="true"></span>` : `<button type="button" class="km-b" data-kbm="prev" aria-label="前の月度">‹</button>`}
+  el.innerHTML = `${view.month <= FIN.KB_MIN ? `<span class="km-b km-off" aria-hidden="true"></span>` : `<button type="button" class="km-b" data-kbm="prev" aria-label="前の月度">‹</button>`}
     <div class="km-c"><b>${nm}</b><span class="num">${md(ps)}〜${md(pe)}</span></div>
     ${isCur ? `<span class="km-b km-off" aria-hidden="true"></span>` : `<button type="button" class="km-b" data-kbm="next" aria-label="次の月度">›</button>`}
-    ${isCur ? "" : `<button type="button" class="km-now" data-kbm="now">今月度へ</button>`}`;
+    <button type="button" class="km-now"${isCur ? ' disabled aria-hidden="true" tabindex="-1"' : ""} data-kbm="now">今月度へ</button>`; // 今月度でも場所は空けておく（矢印の位置を変えない）
 }
 function render(fromAll) {
   renderMonthBar();
   renderKbMon();
   const mi = items.filter(i => inPeriod(i.date, view.month)).sort((a, b) => b.date.localeCompare(a.date));
-  const pm = shiftM(view.month, -1),
-    pi = items.filter(i => inPeriod(i.date, pm));
-  renderSummary(mi, pi);
   renderStreak();
   renderList(mi);
   renderSettings();
@@ -162,41 +157,6 @@ function toast(t, undo) {
   U.toast(t, { undo: undo ? undoLast : null });
 }
 
-/* ---------- 当月サマリ ---------- */
-function renderSummary(mi, pi) {
-  const sum = sumOf(mi),
-    psum = sumOf(pi),
-    pcmp = sumOf(prevItems(view.month)), // 比べる相手（いまの月度なら前の月度の同じ日まで）
-    d = sum - pcmp;
-  const [ps, pe] = FIN.periodRange(view.month);
-  const dim = FIN.periodDays(view.month),
-    isCur = view.month === thisPeriod();
-  const days = isCur ? FIN.dayIndex(today(), view.month) + 1 : dim;
-  const by = {};
-  mi.forEach(i => (by[i.category] = (by[i.category] || 0) + i.amount));
-  const rows = Object.entries(by).sort((a, b) => b[1] - a[1]);
-  const top = rows.slice(0, 5),
-    rest = rows.slice(5).reduce((s, r) => s + r[1], 0);
-  if (rest > 0) top.push(["その他", rest]);
-  const bm = {};
-  mi.forEach(i => (bm[i.method] = (bm[i.method] || 0) + i.amount));
-  const meths = Object.entries(bm).sort((a, b) => b[1] - a[1]);
-  const delta = pcmp ? `<span class="delta ${dcls(d)}">${cmpLabel(view.month)} ${dstr(d, pcmp)}</span>` : "";
-  const sf = sumFolded();
-  $("summary").classList.toggle("folded", sf);
-  $("summary").innerHTML =
-    `<div class="sumtop"><div><div class="eyebrow">${FIN.periodLabel(view.month)}の支出<span class="rng">${md(ps)}〜${md(pe)}</span></div><div class="totrow"><span class="total">${yen(sum)}</span>${delta}</div></div><button type="button" class="u-btn icon sm soft sumtog" id="sumtog" aria-expanded="${!sf}" aria-label="${sf ? "支出の内訳を開く" : "支出の内訳をたたむ"}">${FOLD_IC}</button></div><div class="sumbody">` +
-    (sum
-      ? `<div class="stack" role="img" aria-label="分類の内訳">${top.map(([c, v]) => `<span title="${esc(c)} ${yen(v)}（${Math.round((v / sum) * 100)}%）" style="flex:${v};background:${bcol(c)}"></span>`).join("")}</div>
-    <div class="legend">${top.map(([c, v]) => `<span><i style="background:${bcol(c)}"></i>${emo(c)} ${esc(c)} <b class="num">${Math.round((v / sum) * 100)}%</b></span>`).join("")}</div>`
-      : `<div class="mu mt10">この月度の明細はまだありません。明細の日付の行の＋から追加してください。</div>`) +
-    `<div class="kpis"><div><span>件数</span><b>${mi.length}件</b></div><div><span>1日平均</span><b>${yen(Math.round(sum / days))}</b></div><div><span>前月</span><b>${yen(psum)}</b></div></div>` +
-    (meths.length
-      ? `<div class="meths">${meths.map(([k, v]) => `<span class="chip out" style="${hs(k)}">${emo(k)} ${esc(k)} <b class="num">${yen(v)}</b></span>`).join("")}</div>`
-      : "") +
-    `</div>`;
-}
-
 /* ---------- 家計簿：毎日の記録（今日の記録・記録カレンダー） ---------- */
 function renderStreak() {
   const el = $("kbStreak");
@@ -217,15 +177,8 @@ function renderStreak() {
   const mx = Math.max(1, ...past.map(x => by[x] || 0));
   const lv = x => (by[x] ? 1 + Math.min(3, Math.floor(((by[x] || 0) / mx) * 4)) : 0);
   const lead = (FIN.pd(ps).getDay() + 6) % 7; // 月曜はじまり
-  /* いま見ている月度の合計と前月比（家計簿の一番上。支出カードと1枚にまとめた） */
-  const vm = view.month;
-  const vi = items.filter(i => inPeriod(i.date, vm)),
-    vp = prevItems(vm); // いまの月度なら前の月度の同じ日まで
-  const vs = sumOf(vi),
-    vps = sumOf(vp),
-    dv = vs - vps;
-  el.innerHTML = `<div class="st-top"><div class="st-today"><span class="st-eb">この月度の支出</span><span class="st-tot"><b class="num">${yen(vs)}</b>${vps ? `<span class="delta ${dcls(dv)}">${cmpLabel(vm)} ${dstr(dv, vps)}</span>` : ""}</span>
-    <span class="st-sub">${isNow ? (ti.length ? `今日 <b class="num">${yen(sumOf(ti))}</b>（${ti.length}件）記録済み ✓` : "今日はまだ記録がありません") : `${vi.length}件`}</span>${typeof kariItems === "function" && kariItems().length ? `<button type="button" class="st-kari" data-kxopen="1">仮のまま ${kariItems().length}件（${esc([...new Set(kariItems().map(i => i.memo))].join("・"))}）→ 直す</button>` : ""}</div><button type="button" class="st-calbtn" data-stcal="1" aria-label="記録カレンダーを開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></div>
+  const vi = items.filter(i => inPeriod(i.date, m));
+  el.innerHTML = `<div class="st-top"><div class="st-today"><span class="st-sub">${isNow ? (ti.length ? `今日 <b class="num">${yen(sumOf(ti))}</b>（${ti.length}件）記録済み ✓` : "今日はまだ記録がありません") : `${vi.length}件`}</span>${typeof kariItems === "function" && kariItems().length ? `<button type="button" class="st-kari" data-kxopen="1">仮のまま ${kariItems().length}件（${esc([...new Set(kariItems().map(i => i.memo))].join("・"))}）→ 直す</button>` : ""}</div><button type="button" class="st-calbtn" data-stcal="1" aria-label="記録カレンダーを開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></div>
     <div class="st-cal" role="img" aria-label="${FIN.periodLabel(m)}の記録カレンダー：${past.length}日中${rec}日記録"><div class="st-wd">${"月火水木金土日".split("").map(w => `<span>${w}</span>`).join("")}</div>
     <div class="st-grid">${"<i></i>".repeat(lead)}${days.map(x => `<button type="button" class="st-d l${lv(x)}${x === td ? " td" : ""}${x > td ? " fu" : ""}" data-jump="${x}" title="${x.slice(5).replace("-", "/")} ${by[x] ? yen(by[x]) : "記録なし"}"${x > td ? " disabled" : ""}>${+x.slice(8)}</button>`).join("")}</div>
     <div class="st-foot"><span>${FIN.periodLabel(m)}は <b class="num">${past.length}日中 ${rec}日</b> 記録</span><span class="st-lg"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> 多い</span></div></div>`;
@@ -276,6 +229,9 @@ UI.filter.define("kb", {
           ? [{ k: "s", label: "中分類", cur: ledger.filter.s || "", all: mi.filter(i => i.category === ledger.filter.c).length, opts: subsOf(ledger.filter.c).filter(v => mi.some(i => i.category === ledger.filter.c && i.sub === v) || ledger.filter.s === v).map(v => ({ v, label: v, n: mi.filter(i => i.category === ledger.filter.c && i.sub === v).length })) }]
           : []),
         { k: "m", label: "支払い方法", cur: ledger.filter.m, all: mi.length, opts: used("method", METHODS).map(v => ({ v, label: `${emo(v)} ${v}`, n: cnt("method", v) })) },
+        ...(ledger.filter.m && msubsOf(ledger.filter.m).length
+          ? [{ k: "ms", label: "支払い方法の中分類", cur: ledger.filter.ms || "", all: mi.filter(i => i.method === ledger.filter.m).length, opts: msubsOf(ledger.filter.m).filter(v => mi.some(i => i.method === ledger.filter.m && i.msub === v) || ledger.filter.ms === v).map(v => ({ v, label: v, n: mi.filter(i => i.method === ledger.filter.m && i.msub === v).length })) }]
+          : []),
       ],
       n: (ledger.shown || []).length,
       unit: "件",
@@ -284,12 +240,14 @@ UI.filter.define("kb", {
   pick(k, v) {
     ledger.filter[k] = v || "";
     if (k === "c") ledger.filter.s = ""; // 大分類を変えたら中分類の絞り込みは外す
+    if (k === "m") ledger.filter.ms = "";
     render();
   },
   reset() {
     ledger.filter.c = "";
     ledger.filter.s = "";
     ledger.filter.m = "";
+    ledger.filter.ms = "";
     render();
   },
 });
@@ -302,10 +260,11 @@ function renderList(mi) {
       (!ledger.filter.c || i.category === ledger.filter.c) &&
       (!ledger.filter.s || i.sub === ledger.filter.s) &&
       (!ledger.filter.m || i.method === ledger.filter.m) &&
-      (!q || ((i.memo || "") + i.category + (i.sub || "") + i.method + i.amount).toLowerCase().includes(q)),
+      (!ledger.filter.ms || i.msub === ledger.filter.ms) &&
+      (!q || ((i.memo || "") + i.category + (i.sub || "") + i.method + (i.msub || "") + i.amount).toLowerCase().includes(q)),
   );
   ledger.mi = mi;
-  const conds = [ledger.filter.c ? catLabel(ledger.filter.c, ledger.filter.s) : "", ledger.filter.m].filter(Boolean).map(v => `${emo(v.split(" › ")[0])} ${v}`);
+  const conds = [ledger.filter.c ? catLabel(ledger.filter.c, ledger.filter.s) : "", ledger.filter.m ? metLabel(ledger.filter.m, ledger.filter.ms) : ""].filter(Boolean).map(v => `${emo(v.split(" › ")[0])} ${v}`);
   const selOn = ledger.selMode || ledger.sel.size > 0;
   $("list").classList.toggle("selmode", selOn);
   $("fbarK").innerHTML = `<div class="fline">${UI.filter.btn("kb", conds.length)}<button type="button" class="selbtn${selOn ? " on" : ""}" data-selmode="1" aria-pressed="${selOn}">${selOn ? "選択をやめる" : "選択"}</button><span class="fcnt">${fl.length}件${conds.length ? `<b class="num">${yen(sumOf(fl))}</b>` : ""}</span></div>`;
@@ -344,8 +303,8 @@ function renderList(mi) {
     groups.forEach(g => {
       if (g.length < 2) return (html += itemHTML(g[0]));
       const f = g[0],
-        mets = [...new Set(g.map(i => i.method))];
-      html += `<div class="rc"><div class="rc-h"><span class="rc-ic" aria-hidden="true">🧾</span><span class="rc-t"><b>${esc(f.memo || "レシート")}</b><small>${mets.map(m => `${emo(m)} ${esc(m)}`).join("・")}・${g.length}つに分けて記録</small></span><span class="amt">${yen(sumOf(g))}</span></div>${g.map(i => itemHTML(i, f.memo || "")).join("")}</div>`;
+        mets = [...new Set(g.map(i => metLabel(i.method, i.msub)))];
+      html += `<div class="rc"><div class="rc-h"><span class="rc-ic" aria-hidden="true">🧾</span><span class="rc-t"><b>${esc(f.memo || "レシート")}</b><small>${mets.map(m => esc(m)).join("・")}・${g.length}つに分けて記録</small></span><span class="amt">${yen(sumOf(g))}</span></div>${g.map(i => itemHTML(i, f.memo || "")).join("")}</div>`;
     });
   });
   $("list").innerHTML = html || `<div class="mu empty">${fon ? "条件に合う明細はありません" : "この月度はまだ始まっていません"}</div>`;
@@ -356,7 +315,7 @@ function itemHTML(i, rc) {
   const inRc = rc != null,
     memo = i.memo && i.memo !== i.category && i.memo !== i.sub && (!inRc || i.memo !== rc),
     cl = catLabel(i.category, i.sub);
-  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : cl)}</b><span class="i-s">${memo ? `<span class="i-c" style="${hs(i.category)}">${esc(cl)}</span>` : ""}${i.kari ? `<span class="i-k">仮</span>` : ""}${inRc ? "" : `<span class="i-m">${emo(i.method)} ${esc(i.method)}</span>`}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
+  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}</b><span class="i-s"><span class="chip" style="${hs(i.category)}">${esc(cl)}</span>${inRc ? "" : `<span class="chip" style="${hs(i.method)}">${esc(metLabel(i.method, i.msub))}</span>`}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
 }
 function fillMemos() {
   $("memos").innerHTML = recentMemos("", MEMO_LIST)
@@ -391,6 +350,7 @@ function paintSelEd() {
   document.querySelectorAll("#selbar [data-bf]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.bf === f)));
   const ed = $("sbed");
   ed.hidden = !f;
+  $("sbbk").hidden = !f;
   if (!f) {
     ed.innerHTML = "";
     ed.dataset.f = "";
@@ -410,14 +370,16 @@ function paintSelEd() {
     const [c, sb] = v ? csSplit(v) : ["", ""];
     ctl = `<select id="sbv" aria-label="分類">${csOpts(c, sb, v ? null : "選んでください")}</select>`;
   } else if (f === "method") {
-    const v = same(i => i.method);
-    ctl = `<select id="sbv" aria-label="支払い方法">${iconOpts(METHODS, v, METHODS.includes(v) ? null : "選んでください")}</select>`;
+    const v = same(i => csVal(i.method, METHODS.includes(i.method) && msubsOf(i.method).includes(i.msub) ? i.msub : ""));
+    const [m, ms] = v ? csSplit(v) : ["", ""];
+    ctl = `<select id="sbv" aria-label="支払い方法">${msOpts(m, ms, v ? null : "選んでください")}</select>`;
   } else if (f === "date") {
     ctl = `<input type="date" id="sbv" value="${esc(same(i => i.date))}" aria-label="日付">`;
   } else {
     ctl = `<input type="text" id="sbv" list="memos" value="${esc(same(i => i.memo || ""))}" placeholder="メモ（空にすると消します）" aria-label="メモ" autocomplete="off">`;
   }
-  ed.innerHTML = `<div class="sbed-h">${a.length}件の${BF_LABEL[f]}を変更</div><div class="sbed-r">${ctl}<button type="button" class="u-btn pri" id="sbok">変更</button><button type="button" class="u-btn txt" id="sbno">やめる</button></div>`;
+  /* 真ん中に出す小さな画面（後ろは暗くする）。下のバーの中だと見えにくいので */
+  ed.innerHTML = `<div class="sbed-h"><b>${a.length}件の${BF_LABEL[f]}を変更</b><button type="button" class="u-btn icon sm soft" id="sbno" aria-label="やめる">✕</button></div>${ctl}<div class="sbed-b"><button type="button" class="u-btn txt" data-sbno="1">やめる</button><button type="button" class="u-btn pri" id="sbok">変更</button></div>`;
 }
 
 /* ---------- グラフ ---------- */
@@ -463,7 +425,7 @@ function graphSummaryHTML(g) {
   const dl = (d, b) => `<small class="dl ${dcls(d)}">${b ? (g.sameDay ? "同じ日まで " : "") + dstr(d, b) : "前月データなし"}</small>`;
   const period = cur
     ? FIN.periodLabel(view.month) + `（${md(FIN.periodRange(view.month)[0])}〜${md(FIN.periodRange(view.month)[1])}）`
-    : `${FIN.periodLabel(ms[0])}〜${+ms[n - 1].slice(5)}月度（${n}か月度）`;
+    : `${FIN.periodLabel(ms[0])}〜${FIN.periodNum(ms[n - 1])}月度（${n}か月度）`;
   let h =
     `<div class="row sp"><span class="mu">${period}</span>${sel ? `<button class="u-btn txt" data-g="">← すべての項目</button>` : ""}</div>` +
     (sel
@@ -473,7 +435,8 @@ function graphSummaryHTML(g) {
     (cur
       ? tile(cm + "月度の合計", yen(cv), dl(cv - ps, ps)) +
         tile(pmn + "月度", yen(pv)) +
-        tile("件数", g.curI.length + "件")
+        tile("件数", g.curI.length + "件") +
+        tile("1日平均", yen(Math.round(cv / (view.month === thisPeriod() ? FIN.dayIndex(today(), view.month) + 1 : FIN.periodDays(view.month)))))
       : tile("月度の平均", yen(Math.round(g.avg))) +
         tile("期間合計", yen(tot)) +
         tile(cm + "月度", yen(cv), dl(cv - ps, ps))) +
@@ -487,21 +450,24 @@ function graphSummaryHTML(g) {
       `<div class="gh">構成比と${cur ? "前月比" : "月平均"}<small>タップでその項目だけ表示</small></div><div class="donutwrap">${donutSVG(top, tot)}<div class="lg2 col">${top.map(([k, v]) => `<span><i style="background:${bcol(k)}"></i>${esc(k)} <b class="num">${Math.round((v / tot) * 100)}%</b></span>`).join("")}</div></div>` +
       `<div class="mt8">${rows.map(([k, v]) => itemRowHTML(g, k, v, mx)).join("")}</div>`;
   }
-  if (sel && tot && graph.by === "category" && subsOf(sel).length) h += subBreakHTML(g);
+  if (sel && tot && gSubs(sel).length) h += subBreakHTML(g);
   if (!tot) h += '<div class="mu mt12">この期間の明細はありません。</div>';
   return h;
 }
 /* 大分類を選んだとき：中分類ごとの内訳（割合の棒・金額・前月比） */
+/* グラフの単位（分類・支払い方法）ごとの中分類の一覧と、明細の中分類 */
+const gSubs = k => (graph.by === "method" ? msubsOf(k) : subsOf(k));
+const gSubOf = i => (graph.by === "method" ? i.msub : i.sub);
 function subBreakHTML(g) {
-  const { base, cur, n, tot, sel, cm } = g;
-  const nm = i => i.sub || "中分類なし";
+  const { base, cur, n, tot, sel, cm, key } = g;
+  const nm = i => (gSubs(sel).includes(gSubOf(i)) ? gSubOf(i) : "中分類なし");
   const sum = {},
     ck = {},
     pk = {};
   base.forEach(i => (sum[nm(i)] = (sum[nm(i)] || 0) + i.amount));
-  items.forEach(i => i.category === sel && FIN.periodOf(i.date) === view.month && (ck[nm(i)] = (ck[nm(i)] || 0) + i.amount));
-  prevItems(view.month, i => i.category === sel).forEach(i => (pk[nm(i)] = (pk[nm(i)] || 0) + i.amount));
-  const order = [...subsOf(sel), "中分類なし"];
+  items.forEach(i => key(i) === sel && FIN.periodOf(i.date) === view.month && (ck[nm(i)] = (ck[nm(i)] || 0) + i.amount));
+  prevItems(view.month, i => key(i) === sel).forEach(i => (pk[nm(i)] = (pk[nm(i)] || 0) + i.amount));
+  const order = [...gSubs(sel), "中分類なし"];
   const rows = Object.entries(sum).sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0]));
   const mx = Math.max(1, ...rows.map(r => r[1]));
   return (
@@ -570,7 +536,7 @@ function monthlyHTML(g) {
         .filter(kk => by[kk])
         .map(
           kk =>
-            `<i style="height:${(by[kk] / vals[k]) * 100}%;background:${bcol(kk)}" title="${+m.slice(5)}月度 ${esc(kk)} ${yen(by[kk])}"></i>`,
+            `<i style="height:${(by[kk] / vals[k]) * 100}%;background:${bcol(kk)}" title="${FIN.periodNum(m)}月度 ${esc(kk)} ${yen(by[kk])}"></i>`,
         )
         .join("");
       return `<div class="col" data-gm="${m}" title="${ttl}"><span class="stk" style="height:${(vals[k] / vm) * 100}%;opacity:${op}">${segs}</span></div>`;
@@ -578,7 +544,7 @@ function monthlyHTML(g) {
     .join("");
   const labels = ms
     .map(
-      (m, k) => `<div data-gm="${m}" class="${graph.m === m ? "on" : ""}">${+m.slice(5)}月<br>${short(vals[k])}</div>`,
+      (m, k) => `<div data-gm="${m}" class="${graph.m === m ? "on" : ""}">${FIN.periodNum(m)}月度<br>${short(vals[k])}</div>`,
     )
     .join("");
   const legend = sel
@@ -706,7 +672,7 @@ function renderSettings() {
   const pg = SET_PG[setting.tab] ? setting.tab : "home";
   $("stTitle").textContent = pg === "sub" ? `中分類（${kx.subOf}）` : SET_PG[pg];
   document.querySelector("#rulepanel .setback").hidden = pg === "home";
-  document.querySelector("#rulepanel .setback").dataset.stab = pg === "sub" ? "cats" : "home"; // 中分類からは分類に戻る
+  document.querySelector("#rulepanel .setback").dataset.stab = pg === "sub" ? kx.subK : "home"; // 中分類からは分類（支払い方法）に戻る
   const ek = SET_EDIT[pg] || "";
   const eb = $("stEdit");
   eb.hidden = !ek;
@@ -734,6 +700,12 @@ function mUse(kind, n) {
   const f = kind === "cats" ? "category" : "method";
   return { c: items.filter(i => i[f] === n).length };
 }
+/* ラベルの色：アイコンを押すと色の一覧が出る（選ぶとその色になる。灰色は -1） */
+const LABEL_HUES = [0, 22, 42, 90, 130, 165, 190, 212, 240, 270, 300, 330, -1];
+function palHTML(x) {
+  const cur = hue(x.n);
+  return `<div class="mpal" role="group" aria-label="${esc(x.n)}のラベルの色">${LABEL_HUES.map(h => `<button type="button" class="mpal-c" data-mpal="${h}" style="--h:${h < 0 ? 0 : h};${h < 0 ? "--s:8%;" : ""}" aria-pressed="${cur === h}" aria-label="${h < 0 ? "灰色" : "色 " + h}"></button>`).join("")}<span class="chip" style="${hs(x.n)}">${esc(x.n)}</span></div>`;
+}
 function renderMaster() {
   const L = MASTER[setting.kind];
   $("maddn").placeholder = setting.kind === "cats" ? "新しい分類の名前" : "新しい支払い方法の名前";
@@ -744,9 +716,9 @@ function renderMaster() {
     const u = mUse(setting.kind, x.n),
       used = u.c > 0;
     if (!ed)
-      return `<div class="mrow view" data-sortrow data-mi="${i}">${GRIP("kbm")}<span class="me" style="${hs(x.n)}" aria-hidden="true">${esc(x.e)}</span><span class="mn">${esc(x.n)}</span><span class="cnt">明細 ${u.c}件</span>${
-        setting.kind === "cats" ? `<button type="button" class="msub" data-subof="${esc(x.n)}"><span class="msub-l">${subsOf(x.n).length ? esc(subsOf(x.n).join("・")) : "中分類なし"}</span><span class="msub-g">中分類 ${subsOf(x.n).length} ›</span></button>` : ""
-      }</div>`;
+      return `<div class="mrow view" data-sortrow data-mi="${i}">${GRIP("kbm")}<button type="button" class="me" style="${hs(x.n)}" data-mcol="${i}" aria-expanded="${setting.colorOf === i}" aria-label="${esc(x.n)}のラベルの色を選ぶ">${esc(x.e)}</button><span class="mn">${esc(x.n)}</span><span class="cnt">明細 ${u.c}件</span>${
+        (ss => `<button type="button" class="msub" data-subof="${esc(x.n)}" data-subk="${setting.kind}"><span class="msub-l">${ss.length ? esc(ss.join("・")) : "中分類なし"}</span><span class="msub-g">中分類 ${ss.length} ›</span></button>`)(setting.kind === "cats" ? subsOf(x.n) : msubsOf(x.n))
+      }${setting.colorOf === i ? palHTML(x) : ""}</div>`;
     return `<div class="mrow${used ? " used" : ""}" data-sortrow data-mi="${i}">${GRIP("kbm")}<input type="text" class="me" data-me="${i}" value="${esc(x.e)}" maxlength="4" style="${hs(x.n)}" aria-label="${esc(x.n)}のアイコン"><input type="text" class="mn" data-mn="${i}" value="${esc(x.n)}" aria-label="名前"><button class="u-btn sm txt danger" data-mdel="${i}">削除</button><div class="info"><span class="cnt">明細 ${u.c}件</span></div></div>`;
   }).join("");
   const mg = setting.merge;

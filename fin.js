@@ -1,11 +1,13 @@
 /* ===================== 家計簿と支払いの橋渡し =====================
   ・月度（給料日から次の給料日の前日まで）の計算を、明細・グラフ・支払いで共通に使う
-    月度の名前は始まる月で表す（"2026-10" ＝ 2026年10月度 ＝ 10月の給料日から11月の給料日の前日まで）
+    月度の値（キー）は始まる月（"2026-10" ＝ 10月の給料日から11月の給料日の前日まで）。
+    画面に出す名前は終わる月で表す（"2026-10" ＝ 2026年11月度。11/25〜12/24 なら12月度）
   ・給料日は支払いの設定（config/master の payday）。土日なら直前の平日
   ・家計簿（kb.js）と支払い（pay.js）は、それぞれ FIN.kb / FIN.pay に呼び出せる関数を置く */
 const FIN = {
   CASH: "現金",
-  MIN_PERIOD: "2026-01", // 月度の切り替えでさかのぼれるいちばん前（データはここから）
+  MIN_PERIOD: "2026-01", // 支払いの月度の切り替えでさかのぼれるいちばん前（データはここから）
+  KB_MIN: "2026-03", // 家計簿の月度でさかのぼれるいちばん前（2026年4月度。明細は4月から）
   paydayNum: () => 25, // 給料日（支払いの設定が読めたら pay.js が差し替える）
   period: null, // 表示中の月度 "YYYY-MM"
   kb: {},
@@ -62,10 +64,12 @@ const FIN = {
     d.setDate(d.getDate() + k);
     return ds(d);
   };
+  /* 月度の名前（終わる月）："2026-11" → 2026年12月度 */
   FIN.periodLabel = p => {
-    const [y, m] = p.split("-");
+    const [y, m] = addMonths(p, 1).split("-");
     return y + "年" + Number(m) + "月度";
   };
+  FIN.periodNum = p => Number(addMonths(p, 1).slice(5)); // 月度の名前の月の数字
   FIN.today = () => ds(new Date());
   FIN.currentPeriod = () => FIN.periodOf(FIN.today());
   FIN.addMonths = addMonths;

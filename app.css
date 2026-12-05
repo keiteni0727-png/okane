@@ -292,7 +292,7 @@ body:not([data-tab="home"]):not([data-tab="balance"]) #payWrap{display:none}
 .kb .layout{padding-block:14px 24px}
 
 /* ===== 明細：当月サマリ ===== */
-.kb .sum .sumtop{display:flex;justify-content:space-between;gap:12px}
+
 .kb .eyebrow{font-size:var(--fs-s);color:var(--u-sub);font-weight:600;letter-spacing:.04em}
 .kb .total{font-size:var(--fs-2xl);line-height:1.15;margin-top:2px}
 .kb .delta{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-s);font-weight:700;padding:4px 10px;border-radius:var(--r-full);white-space:nowrap}
@@ -345,11 +345,13 @@ body:not([data-tab="home"]):not([data-tab="balance"]) #payWrap{display:none}
 .kb #selbar .sbacts button[aria-pressed="true"]{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-on)}
 .kb #selbar .sbacts .sbdel{padding:9px 12px;color:var(--u-danger,#c62828);border-color:color-mix(in srgb,var(--u-danger,#c62828) 35%,var(--u-line))}
 .kb #selbar .sbacts .sbdel.armed{background:var(--u-danger,#c62828);border-color:var(--u-danger,#c62828);color:#fff}
-.kb #selbar .sbed:not([hidden]){display:grid;gap:6px;padding:10px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-bg)}
-.kb #selbar .sbed-h{font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
-.kb #selbar .sbed-r{display:flex;gap:6px;align-items:center}
-.kb #selbar .sbed-r #sbv{flex:1;min-width:0}
-.kb #selbar .sbed-r button{flex:none;white-space:nowrap}
+/* 選んだ明細の変更：真ん中に出す小さな画面（後ろは暗くする） */
+.kb #sbbk:not([hidden]){position:fixed;inset:0;z-index:61;background:rgba(0,0,0,.4)}
+.kb #sbed:not([hidden]){position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:62;width:min(420px,calc(100% - 32px));display:grid;gap:14px;padding:16px 18px 18px;background:var(--u-surface);color:var(--u-ink);border-radius:var(--u-rl);box-shadow:0 18px 48px rgba(0,0,0,.3)}
+.kb #sbed .sbed-h{display:flex;align-items:center;gap:8px}
+.kb #sbed .sbed-h b{flex:1;font-size:var(--fs-l)}
+.kb #sbed #sbv{width:100%}
+.kb #sbed .sbed-b{display:flex;justify-content:flex-end;gap:8px}
 body.sel .kb .layout{padding-bottom:190px}
 .kb #bulk:not([hidden]){bottom:auto}
 .kb #bsum{margin:4px 0 8px}
@@ -360,7 +362,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .kb .gh{font-size:var(--fs-base);font-weight:800;margin:18px 0 6px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .kb .gh small{font-size:var(--fs-s);font-weight:600;color:var(--u-sub)}
 .kb .gselh{margin-top:6px;flex-wrap:wrap}
-.kb .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.kb .tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:8px 0}
 .kb .tiles div{background:var(--u-bg);border-radius:var(--r-m);padding:8px;min-width:0}
 .kb .tiles span{display:block;font-size:var(--fs-xs);color:var(--u-sub);font-weight:600}
 .kb .tiles b{font-variant-numeric:tabular-nums;font-size:var(--fs-base);white-space:nowrap}
@@ -1355,10 +1357,10 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
 
 
 /* 家計簿の支出カード：総額の行は常に出し、内訳などは「›」でたたむ */
-.kb .sum .sumtop{cursor:pointer;align-items:center;flex-wrap:nowrap}
-.kb .sum .sumtop>div:first-child{flex:1;min-width:0}
-.kb button.sumtog{flex:none}
-.kb .sum.folded .sumbody{display:none}
+
+
+
+
 /* 家計簿の絞り込み：検索欄をなくし、分類と支払い方法の2つだけ */
 /* 家計簿の1行：1行目＝分類と小さめのメモ、2行目＝支払い方法（2行でコンパクトに） */
 .kb #list .it{padding:8px 0;gap:10px}
@@ -1370,9 +1372,9 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
 .kb #list .itm2 .l2{display:flex;min-width:0}
 .kb #list .itm2 .l2 .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 支出カード：見出しは1行、総額の横に前月比（重ならないように） */
-.kb .sum .eyebrow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kb .sum .totrow{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
-.kb .sum .totrow .delta{margin:0}
+
+
+
 /* 月度の切り替え：矢印を大きく、月度の名前は真ん中だけ押せる（端を押してもプルダウンが開かない） */
 
 
@@ -1490,7 +1492,13 @@ input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-m
 
 /* マスタ：ふだんは見るだけ */
 .kb .mrow.view{grid-template-columns:40px minmax(0,1fr) auto;padding:6px 0}
-.kb .mrow.view .me{width:40px;height:36px;display:grid;place-items:center;font-size:var(--fs-xl);border-radius:var(--r-l);background:hsl(var(--h) var(--s,75%) 93%)}
+.kb .mrow.view .me{width:40px;height:36px;display:grid;place-items:center;font-size:var(--fs-xl);border-radius:var(--r-l);background:hsl(var(--h) var(--s,75%) 93%);border:0;padding:0;cursor:pointer}
+.kb .mrow.view .me[aria-expanded="true"]{box-shadow:0 0 0 2px var(--u-accent)}
+/* ラベルの色の一覧（アイコンを押すと出る） */
+.kb .mpal{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0 2px}
+.kb .mpal-c{width:28px;height:28px;padding:0;border-radius:50%;border:2px solid var(--u-surface);background:hsl(var(--h) var(--s,62%) 58%);box-shadow:0 0 0 1px var(--u-line);cursor:pointer}
+.kb .mpal-c[aria-pressed="true"]{box-shadow:0 0 0 2px var(--u-ink)}
+.kb .mpal .chip{margin-left:4px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .kb .mrow.view .me{background:hsl(var(--h) var(--s,35%) 22%)}}
 :root[data-theme="dark"] .kb .mrow.view .me{background:hsl(var(--h) var(--s,35%) 22%)}
 .kb .mrow.view .mn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1842,22 +1850,18 @@ body{background:var(--u-bg)}
   .kb #list .itm2 .l2 .chip{font-size:10.5px;line-height:1.4}
 }
 /* 支出の内訳カード */
-.kb .sum{padding:12px 14px}
-.kb .sum .eyebrow{font-size:var(--fs-xs)!important;font-weight:600;color:var(--u-sub);letter-spacing:.04em}
-.kb .sum .eyebrow .rng{margin-left:6px;font-family:var(--u-num)}
-.kb .sum .total{font-size:var(--fs-2xl)!important;line-height:1.2}
-.kb .sum .delta{font-size:var(--fs-xs)!important;border-radius:var(--r-full);padding:1px 8px}
-.kb .sum .stack{height:8px;border-radius:var(--r-full);margin-top:12px;gap:2px}
-.kb .sum .legend{font-size:var(--fs-xs)!important;gap:4px 12px;margin-top:8px}
-.kb .sum .kpis{border-top:1px solid var(--u-soft);margin-top:12px;padding-top:10px}
-.kb .sum .kpis span{font-size:var(--fs-xs)!important}
-.kb .sum .kpis b{font-size:var(--fs-base)!important}
-.kb .sum .meths .chip{font-size:var(--fs-xs)}
-@media (min-width:900px){
-  .kb .kbside .sum.folded .sumbody{display:block}
-  .kb .kbside .sum .sumtog{display:none}
-  .kb .kbside .sum .sumtop{cursor:default}
-}
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ======================================================================
    グラフ：操作は小さく、数字の帯は支払いと同じ形。見出しは細い線で区切る
@@ -2255,7 +2259,7 @@ body[data-tab="list"] .kb #list .day:first-child{margin-top:4px}
 body[data-tab="list"] .kb #list .day.today{background:var(--u-accent2)}
 body[data-tab="list"] .kb #list .day.empty{background:none;min-height:24px;margin-block:0}
 body[data-tab="list"] .kb #list .day .tdy{background:var(--u-accent)}
-body[data-tab="list"] .kb .sum .total{font-weight:800}
+
 /* 今日の記録・記録カレンダー */
 .kb .streak{padding:14px 16px 12px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(160deg,color-mix(in srgb,var(--g-b) 16%,var(--u-surface)),var(--u-surface) 60%)}
 .kb .st-top{display:flex;align-items:center;gap:14px}
@@ -2372,13 +2376,13 @@ body[data-tab="list"] .kb #list .ie-memo input,body[data-tab="list"] .kb #list .
    家計簿B：明細の一覧を整理（メモが主役・日付の行は淡く・選択の丸は「選択」のときだけ）
    ====================================================================== */
 /* 上のカード：今月の支出と今日の記録を1枚に。内訳のカードはPCの右の欄だけ（合計は上のカードに出すので消す） */
-.kb .st-eb{font-size:var(--fs-xs);font-weight:700;color:var(--u-sub)}
-.kb .st-tot{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap}
-.kb .st-tot b{font-size:30px;font-weight:800;line-height:1.15}
-.kb .st-tot .delta{font-size:var(--fs-xs);border-radius:var(--r-full);padding:1px 9px;margin:0}
+
+
+
+
 .kb .streak .st-sub{margin-top:2px}
-@media (max-width:899px){.kb #summary{display:none!important}}
-@media (min-width:900px){.kb #summary .sumtop{display:none}.kb #summary .sumbody{display:block!important}.kb #summary .kpis{margin-top:4px;border-top:0}.kb #summary .stack{margin-top:2px}}
+
+
 /* 一覧の上：絞り込み・選択 */
 .kb #fbarK .fline{display:flex;align-items:center;gap:6px}
 .kb .selbtn{height:30px;padding:0 12px;border:1px solid var(--u-line);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-sub);font:inherit;font-size:var(--fs-s);font-weight:700;cursor:pointer}
@@ -2395,24 +2399,19 @@ body[data-tab="list"] .kb #list .day.today{background:none}
 body[data-tab="list"] .kb #list .day.today .dd{color:var(--u-acct)}
 body[data-tab="list"] .kb #list .day.empty .dsum{font-weight:500;font-size:var(--fs-xs)}
 body[data-tab="list"] .kb #list .day+.it{border-top:0}
-/* 1件の行：1行目＝メモ（なければ分類）、2行目＝分類と支払い方法 */
+/* 1件の行：1行目＝メモ（なければ分類）、2行目＝分類と支払い方法のラベル */
 .kb #list .it3{gap:12px;padding:8px 0;border-bottom:1px solid var(--u-soft)}
 .kb #list .it3:last-child{border-bottom:0}
 .kb .itm3{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .kb .itm3 .i-t{font-size:var(--fs-base);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kb .itm3 .i-s{display:flex;align-items:center;gap:8px;font-size:var(--fs-xs);color:var(--u-sub);min-width:0;white-space:nowrap}
-.kb .itm3 .i-c{color:hsl(var(--h) var(--s,55%) 38%);font-weight:700}
-.kb .itm3 .i-m{overflow:hidden;text-overflow:ellipsis}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .kb .itm3 .i-c{color:hsl(var(--h) var(--s,60%) 72%)}}
-:root[data-theme="dark"] .kb .itm3 .i-c{color:hsl(var(--h) var(--s,60%) 72%)}
+.kb .itm3 .i-s{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:var(--fs-xs);color:var(--u-sub);min-width:0;white-space:nowrap}
+.kb .itm3 .i-s .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 @media (min-width:900px){
   .kb .itm3{flex-direction:row;align-items:center;gap:14px}
   .kb .itm3 .i-t{flex:1;min-width:0}
-  .kb .itm3 .i-s{flex:none;gap:12px}
-  .kb .itm3 .i-c{min-width:5.5em;text-align:right}
-  .kb .itm3 .i-m{min-width:6.5em}
+  .kb .itm3 .i-s{flex:none;flex-wrap:nowrap;max-width:60%}
 }
-@media (min-width:900px){.kb #summary::before{content:"分類と支払い方法の内訳";display:block;font-size:var(--fs-xs);font-weight:800;color:var(--u-sub);margin-bottom:8px}}
+
 /* 月度の切り替え：いまの月度を見ているときは「当月」ボタンを出さない（押せない飾りに見えるので） */
 .kb button.mcur:disabled{display:none!important}
 
@@ -2545,6 +2544,7 @@ body[data-tab="list"] .kb .kbseg-w,body[data-tab="graph"] .kb .kbseg-w,body[data
 .kb .km-c b small{font-size:var(--fs-xs);font-weight:700;color:var(--u-sub);margin-right:2px}
 .kb .km-c span{font-size:10.5px;color:var(--u-sub)}
 .kb .km-now{height:30px;padding:0 12px;border:0;border-radius:var(--r-full);background:var(--u-accent);color:var(--u-on);font:inherit;font-size:var(--fs-xs);font-weight:800;cursor:pointer;margin-left:4px}
+.km-now:disabled{visibility:hidden}
 @media (max-width:639px){
   body[data-tab="list"] .kb .kbseg-w,body[data-tab="graph"] .kb .kbseg-w,body[data-tab="food"] .kb .kbseg-w,body[data-tab="budget"] .kb .kbseg-w{flex-direction:column-reverse;align-items:stretch;gap:8px;padding-top:10px}
   .kb .kbmon{margin:0;justify-content:center}

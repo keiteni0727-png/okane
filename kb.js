@@ -170,11 +170,11 @@ function bcol(n) {
 
 /* ===================== 状態 ===================== */
 /* データ（クラウドと端末に保存するもの） */
-let items = []; // 明細 {id, date, amount, category, method, memo, ruled?, use?（食費のいつの分）, rid?（同じレシートを分けた明細に共通の印）}
+let items = []; // 明細 {id, date, amount, category, sub?, method, msub?（支払い方法の中分類）, memo, ruled?, use?（食費のいつの分）, rid?（同じレシートを分けた明細に共通の印）}
 let rules = []; // 分類ルール（自動分類はなくした。前に作ったものはクラウドにそのまま残す）
 let MASTER = null; // 分類・支払い方法のマスタ {cats:[{n,e,h,s?}], mets:[...]}
 /* 家計簿の設定（kb2.js）。マスタとは別の文書にする（前の版のアプリがマスタを書き直しても消えないように）
-   {v: 移行の版, subs:{大分類:[小分類]}, look:{大分類:{k:印の1文字, c:色の番号}}, kinds:[種類], mkind:{支払い方法:種類}, fixed:[固定費]} */
+   {v: 移行の版, subs:{大分類:[小分類]}, msubs:{支払い方法の大分類:[中分類]}, look:{大分類:{k:印の1文字, c:色の番号}}, kinds:[種類], mkind:{支払い方法:種類}, fixed:[固定費]} */
 let KS = null;
 let restored = 0; // 起動時に予備から復元した件数
 
@@ -188,7 +188,7 @@ const view = {
 Object.defineProperty(view, "month", { get: () => FIN.period, set: v => (FIN.period = v) });
 /* 明細画面 */
 const ledger = {
-  filter: { q: "", c: "", m: "" }, // 検索・分類・支払い方法の絞り込み
+  filter: { q: "", c: "", s: "", m: "", ms: "" }, // 検索・分類（大・中）・支払い方法（大・中）の絞り込み
   shown: [], // 絞り込み後に一覧に出ている明細
   sel: new Set(), // チェックした明細のID
   bf: "", // 選んだ明細の下のバーで開いている編集欄（cs 分類 / method 支払い方法 / date 日付 / memo メモ）
@@ -209,6 +209,7 @@ const setting = {
   kind: "cats", // マスタの種類 cats / mets
   merge: null, // マスタの統合の確認 {kind, old, nn}
   edit: { master: false, paym: false }, // 右上の「編集」を押しているか（行ごとの変更・削除を出す）
+  colorOf: -1, // ラベルの色を選んでいる行（マスタの並びの番号。-1 はなし）
 };
 
 /* ===================== 保存と同期 ===================== */
@@ -260,12 +261,17 @@ const csSplit = v => {
   const k = String(v).lastIndexOf("|");
   return k < 0 ? [String(v), ""] : [v.slice(0, k), v.slice(k + 1)];
 };
-/* 大分類と中分類を選ぶ欄の中身（大分類だけ・中分類つき） */
-function csOpts(c0, s0, none) {
+/* 支払い方法も大分類と中分類の2段（明細は method＝大分類・msub＝中分類。中分類の並びは KS.msubs） */
+const msubsOf = m => (KS && KS.msubs && KS.msubs[m]) || [];
+const metLabel = (m, s) => (s ? `${m} › ${s}` : m);
+/* 大分類と中分類を選ぶ欄の中身（大分類だけ・中分類つき）。分類は csOpts、支払い方法は msOpts */
+const csOpts = (c0, s0, none) => treeOpts(CATS, subsOf, c0, s0, none);
+const msOpts = (m0, s0, none) => treeOpts(METHODS, msubsOf, m0, s0, none);
+function treeOpts(list, subs, c0, s0, none) {
   return (
     (none != null ? `<option value=""${!c0 ? " selected" : ""}>${esc(none)}</option>` : "") +
-    CATS.map(c => {
-      const ss = subsOf(c);
+    list.map(c => {
+      const ss = subs(c);
       const one = (s, lab) => `<option value="${esc(csVal(c, s))}"${c === c0 && (s || "") === (s0 || "") ? " selected" : ""}>${lab}</option>`;
       return `<optgroup label="${esc(emo(c) + " " + c)}">${one("", `${esc(c)}${ss.length ? "（中分類なし）" : ""}`)}${ss.map(s => one(s, esc(`${c} › ${s}`))).join("")}</optgroup>`;
     }).join("")
@@ -276,8 +282,9 @@ function normKS(x) {
   x = x && typeof x === "object" ? x : {};
   const str = v => String(v == null ? "" : v).trim();
   const uniq = a => [...new Set((Array.isArray(a) ? a : []).map(str).filter(Boolean))];
-  const o = { v: Number(x.v) || 0, subs: {}, look: {}, kinds: Array.isArray(x.kinds) ? uniq(x.kinds) : KINDS0.slice(), mkind: {}, fixed: [] };
+  const o = { v: Number(x.v) || 0, subs: {}, msubs: {}, look: {}, kinds: Array.isArray(x.kinds) ? uniq(x.kinds) : KINDS0.slice(), mkind: {}, fixed: [] };
   if (x.subs && typeof x.subs === "object") Object.keys(x.subs).forEach(k => (o.subs[k] = uniq(x.subs[k])));
+  if (x.msubs && typeof x.msubs === "object") Object.keys(x.msubs).forEach(k => (o.msubs[k] = uniq(x.msubs[k])));
   if (x.look && typeof x.look === "object")
     Object.keys(x.look).forEach(k => {
       const l = x.look[k] || {},
@@ -290,7 +297,7 @@ function normKS(x) {
   (Array.isArray(x.fixed) ? x.fixed : []).forEach(f => {
     if (!f || !str(f.n) || !str(f.id)) return;
     const day = Math.min(31, Math.max(1, Math.round(Number(f.day)) || 1));
-    const r = { id: str(f.id), n: str(f.n), a: Math.max(0, Math.round(Number(f.a)) || 0), cat: str(f.cat), sub: str(f.sub), day, met: str(f.met), vary: !!f.vary, memo: str(f.memo) };
+    const r = { id: str(f.id), n: str(f.n), a: Math.max(0, Math.round(Number(f.a)) || 0), cat: str(f.cat), sub: str(f.sub), day, met: str(f.met), msub: str(f.msub), vary: !!f.vary, memo: str(f.memo) };
     if (/^\d{4}-\d{2}$/.test(f.last)) r.last = f.last;
     if (/^\d{4}-\d{2}$/.test(f.until)) r.until = f.until;
     o.fixed.push(r);
@@ -662,8 +669,8 @@ function graphData() {
     ck,
     pk,
     pm,
-    cm: +view.month.slice(5),
-    pmn: +pm.slice(5),
+    cm: FIN.periodNum(view.month), // 月度の名前の月
+    pmn: FIN.periodNum(pm),
     color: sel ? bcol(sel) : "var(--u-accent)", // 線・棒の色
   };
 }
