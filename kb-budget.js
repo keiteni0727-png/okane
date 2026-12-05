@@ -209,7 +209,7 @@ function bgSumHTML(g) {
   if (!g.has)
     return (
       head +
-      `<p class="fd-big">分類ごとに上限を決めましょう<small>食費・日用品・娯楽など、分類ごとに月度の予算を決めると「今日から1日にいくらまで使えるか」が出ます。</small></p>
+      `<p class="fd-big">予算はまだありません</p>
       <button type="button" class="u-btn pri" data-bg="edit">予算を決める</button>`
     );
   const rest = g.B - g.V,
@@ -249,7 +249,6 @@ function bgCatsHTML(g) {
 /* 予算を書きかえる：分類ごとの入力欄（空にすると予算なし） */
 function bgEditHTML(g) {
   return `<div class="gh">分類ごとの予算を決める<small>月度あたり・空にすると予算なし</small></div>
-  <p class="mu fd-note">「平均」は直近3つの月度の平均、「目安」はその1割減です。減らしたい分類から決めてみてください。</p>
   <div class="bg-ed">${CATS.map(c => {
     const r = g.rows.find(x => x.c === c) || { b: 0, avg: 0 };
     const sug = r.avg ? Math.round((r.avg * 0.9) / 500) * 500 : 0;
@@ -262,7 +261,7 @@ function bgCardsHTML() {
   const ds = useCards().map(c => cardData(c.id));
   const head = `<div class="gh">クレカの使いすぎ防止<small>締めまでに使った額 ＝ 次の支払いの当月利用分</small></div>`;
   if (!ds.length)
-    return head + `<p class="mu fd-note">支払いの画面の支払い先で締め日を決め、設定 → 支払い方法 → 中分類 でその支払い先につなぐと、今回の締めまでにいくら使ったかと、上限まで1日にいくら使えるかが出ます。</p>`;
+    return head + `<p class="mu fd-note">締め日のある支払い先につないだ支払い方法はありません</p>`;
   /* これから払う当月利用分の合計（支払日の近い順） */
   const up = ds.flatMap(d => d.bills.map(b => ({ ...b, n: d.n }))).sort((a, b) => a.pay.localeCompare(b.pay));
   return (
@@ -277,7 +276,7 @@ function cardBlockHTML(d) {
   const { n, c, cur, used, left, proj, cap, rest, days, done, prevUsed } = d;
   const pace = done / days;
   let msg;
-  if (!cap) msg = `<p class="mu fd-note">上限を決めると、締めまで1日にいくら使えるかが出ます。${prevUsed ? `前回の締めは ${yen(prevUsed)} でした。` : ""}</p>`;
+  if (!cap) msg = prevUsed ? `<p class="mu fd-note">前回の締めは ${yen(prevUsed)}</p>` : "";
   else if (rest < 0) msg = `<p class="fd-big bad">上限を <b class="num">${yen(-rest)}</b> 超えています<small>締めの ${md(cur.end)} まで、このカードは使わない日に</small></p>`;
   else
     msg = `<p class="fd-big">締めまで1日 <b class="num">${yen(perDay(rest, left))}</b> まで<small>上限まで あと ${yen(rest)}・残り${left}日</small></p>${proj > cap ? `<p class="mu fd-note bad">このペースだと締めまでに ${yen(proj)}（上限を ${yen(proj - cap)} 超え）。</p>` : `<p class="mu fd-note">このペースなら締めまでに約 ${yen(proj)}。</p>`}`;

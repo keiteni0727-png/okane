@@ -1225,8 +1225,7 @@ const UI = {};
         k("4", "4"), k("5", "5"), k("6", "6"), k("+", "+", "op"),
         k("1", "1"), k("2", "2"), k("3", "3"), k("=", "=", "eq"),
         k("0", "0"), k("00", "00"), k("000", "000"), k("ok", "完了", "go"),
-      ].join("")}</div>
-      <div class="c-hint">キーボードでも打てます（＋ − ＊ ／・Enter）</div>`;
+      ].join("")}</div>`;
     /* 押しても欄から離れないように（PCで欄の文字入れが続けられるように） */
     b.addEventListener("mousedown", e => e.preventDefault());
     b.addEventListener("click", e => {
@@ -1387,7 +1386,7 @@ const UI = {};
     b.querySelector('[data-cnav="-1"]').disabled = l.indexOf(el) <= 0;
     b.querySelector('[data-cnav="1"]').disabled = l.indexOf(el) >= l.length - 1;
     /* 前・次の欄がないときは、上の「金額 ‹ ›」の行を出さない */
-    b.classList.toggle("one", l.length <= 1);
+    b.classList.toggle("one", l.length <= 1 || !!el.closest("[data-calckeep]")); // 明細の入力欄の中は前・次の行を出さない
     /* data-calcgo の欄：右下のキーをその画面の操作名に、式は欄の側に出すので電卓の表示はしまう */
     b.classList.toggle("lite", !!el.dataset.calcgo);
     b.querySelector('[data-cky="ok"]').textContent = el.dataset.calcgo || "完了";

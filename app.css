@@ -36,6 +36,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 :root{--fs-xs:11px;--fs-s:12px;--fs-m:13px;--fs-base:14px;--fs-l:16px;--fs-xl:20px;--fs-2xl:28px;--fs-3xl:40px;
   --r-s:8px;--r-m:var(--u-r);--r-l:var(--u-rl);--r-full:999px;
   --h-s:32px;--h-m:40px;--h-l:48px;--h-chip:28px;--h-in:36px}
+/* スマホは部品をひとまわり小さく */
+@media (max-width:899px){:root{--h-s:30px;--h-m:36px;--h-l:44px;--h-in:34px}}
 
 /* ----- ボタン：.u-btn ＝ 枠線（ふつうの操作）。形は4つだけ -----
   .pri 塗り（その画面の主な操作。1画面に1つが目安） / （なし）枠線 / .txt 文字だけ（取り消し・補助） / .icon 丸い記号ボタン（✕・‹ ›・＋など）
@@ -1453,19 +1455,17 @@ html.fshopen,html.fshopen body{overflow:hidden}
 #calc .c-lab{flex:1;min-width:0;font-size:var(--fs-m);font-weight:700;color:var(--u-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #calc .c-nav{width:38px;height:32px;border:1px solid var(--u-line);background:var(--u-surface);border-radius:var(--r-m);font:inherit;font-size:var(--fs-xl);line-height:1;color:var(--u-ink);padding:0;cursor:pointer}
 #calc .c-nav:disabled{opacity:.3}
-#calc .c-disp{background:var(--u-bg);border-radius:var(--r-l);padding:6px 12px;text-align:right;min-height:56px;display:flex;flex-direction:column;justify-content:center}
-#calc .c-expr{font-family:var(--u-num);font-size:var(--fs-2xl);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+#calc .c-disp{background:var(--u-bg);border-radius:var(--r-l);padding:4px 12px;text-align:right;min-height:44px;display:flex;flex-direction:column;justify-content:center}
+#calc .c-expr{font-family:var(--u-num);font-size:var(--fs-xl);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 #calc .c-res{font-family:var(--u-num);font-size:var(--fs-m);font-weight:600;color:var(--u-acct);min-height:17px}
 #calc .c-res:empty{display:none}
-#calc .c-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
-#calc .cky{height:48px;border:0;border-radius:var(--r-l);background:var(--u-chip);color:var(--u-ink);font-family:var(--u-num);font-size:var(--fs-xl);font-weight:600;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#calc .c-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:6px}
+#calc .cky{height:40px;border:0;border-radius:var(--r-m);background:var(--u-chip);color:var(--u-ink);font-family:var(--u-num);font-size:var(--fs-xl);font-weight:600;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
 #calc .cky:active{filter:brightness(.9);transform:scale(.97)}
 #calc .cky.fn{background:var(--u-soft);color:var(--u-sub);font-size:var(--fs-xl)}
-#calc .cky.op,#calc .cky.eq{background:var(--u-accent2);color:var(--u-acct);font-size:var(--fs-2xl)}
-#calc .cky.tax{grid-column:span 2;background:var(--u-soft);color:var(--u-acct);font-family:var(--u-f);font-size:var(--fs-base);font-weight:700}
+#calc .cky.op,#calc .cky.eq{background:var(--u-accent2);color:var(--u-acct);font-size:var(--fs-xl)}
+#calc .cky.tax{grid-column:span 2;height:32px;background:var(--u-soft);color:var(--u-acct);font-family:var(--u-f);font-size:var(--fs-base);font-weight:700}
 #calc .cky.go{background:var(--u-accent);color:var(--u-on);font-family:var(--u-f);font-size:var(--fs-l);font-weight:700}
-#calc .c-hint{font-size:var(--fs-xs);color:var(--u-sub);margin-top:6px;text-align:center}
-#calc.sheet-m .c-hint{display:none}
 /* 前・次の欄がないときは上の行（金額 ‹ ›）を出さない。data-calcgo の欄（家計簿の入力）は式を欄の側に出すので表示もしまう */
 #calc.one .c-h{display:none}
 #calc.lite .c-disp{display:none}
@@ -1529,7 +1529,7 @@ input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-m
 .kb #list .day .dn{font-family:var(--u-num);font-size:var(--fs-s);font-weight:600;color:var(--u-sub)}
 .kb #list .day .tdy{font-style:normal;font-size:var(--fs-xs);font-weight:700;color:var(--u-on);background:var(--u-accent);border-radius:var(--r-full);padding:1px 7px;margin-left:6px;vertical-align:1px}
 .kb #list .day .dsum{flex:none;font-family:var(--u-num);font-size:var(--fs-m);font-weight:600;color:var(--u-sub)}
-.kb #list .day .dadd{position:relative;flex:none;width:44px;height:32px;margin-left:4px;border:1px solid var(--u-accent);background:var(--u-surface);color:var(--u-accent);border-radius:var(--r-m);font-size:var(--fs-l);font-weight:700;line-height:1;padding:0;display:grid;place-items:center;cursor:pointer}
+.kb #list .day .dadd{position:relative;flex:none;width:40px;height:28px;margin-left:4px;border:1px solid var(--u-accent);background:var(--u-surface);color:var(--u-accent);border-radius:var(--r-m);font-size:var(--fs-l);font-weight:700;line-height:1;padding:0;display:grid;place-items:center;cursor:pointer}
 .kb #list .day .dadd::after{content:"";position:absolute;inset:-6px 0}
 .kb #list .day.empty{background:transparent}
 .kb #list .day.empty .dd{color:var(--u-sub);font-weight:600}
@@ -2327,7 +2327,8 @@ body[data-tab="list"] .kb #list .day .tdy{background:var(--u-accent)}
 .kb #list .ie-sel,.kb #list .ie-memo{width:100%;min-width:0;height:var(--h-in);box-sizing:border-box;padding:0 10px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:var(--fs-base)}
 .kb #list .ie-memo,.kb #list .ie-date input{font-size:var(--fs-l)} /* スマホで入力のときに画面が拡大されないよう16 */
 .kb #list .ie-ft{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.kb #list .ie-ft .ie-del{margin-left:auto}
+@media (max-width:899px){.kb #list .ie-ft .ie-del{margin-left:auto}}
+@media (min-width:900px){.kb #list .ie-ft{justify-content:flex-end}} /* PC は電卓が左下に出るので、ボタンは右に寄せる */
 .kb #list .ie-date{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
 .kb #list .ie-date input{height:36px;padding:0 8px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit}
 @media (min-width:900px){
@@ -3725,35 +3726,46 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 
 
 
-.kb #list .ie-split{display:flex;flex-direction:column;gap:6px;margin:0;padding:10px;border-radius:var(--r-m);background:var(--u-chip)}
-.kb #list .ie-sph{margin:0;font-size:var(--fs-xs);color:var(--u-sub)}
-.kb #list .ie-sl{display:flex;gap:6px;align-items:center}
-.kb #list .ie-sl select{flex:1 1 0;min-width:0;height:40px;border:1px solid var(--u-line);border-radius:var(--r-s);padding:0 6px;background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:16px}
-.kb #list .ie-sla{flex:0 0 6.4em;display:flex;align-items:center;gap:2px;height:40px;border:1px solid var(--u-line);border-radius:var(--r-s);padding:0 8px;background:var(--u-surface);box-sizing:border-box}
+.kb #list .ie-split{display:flex;flex-direction:column;gap:6px;margin:0;padding:8px;border-radius:var(--r-m);background:var(--u-chip)}
+.kb #list .ie-sl{display:grid;grid-template-columns:minmax(0,1fr) 6.5em var(--h-s);gap:6px;align-items:center}
+.kb #list .ie-sl select{width:100%;min-width:0;height:var(--h-in);border:1px solid var(--u-line);border-radius:var(--r-m);padding:0 8px;background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:var(--fs-base)}
+.kb #list .ie-sla{display:flex;align-items:center;gap:2px;height:var(--h-in);border:1px solid var(--u-line);border-radius:var(--r-m);padding:0 8px;background:var(--u-surface);box-sizing:border-box}
+.kb #list .ie-sla:focus-within{border-color:var(--u-accent)}
 .kb #list .ie-sla span{color:var(--u-sub);font-weight:700}
-.kb #list .ie-sla input{border:0;background:none;outline:0;width:100%;min-width:0;height:100%;padding:0;font:inherit;font-size:16px!important;font-family:var(--u-num);color:var(--u-ink);text-align:right}
-.kb #list .ie-sld{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:none;color:var(--u-sub);font-size:18px;cursor:pointer}
-.kb #list .ie-sadd{align-self:flex-start;height:34px;padding:0 12px;border:1px dashed var(--u-strong);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-acct);font:inherit;font-size:var(--fs-s);font-weight:700;cursor:pointer}
-.kb #list .ie-srest{font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
+.kb #list .ie-sla input,.kb #list .ie-sla input.calcon{border:0!important;box-shadow:none!important;background:none;outline:0;width:100%;min-width:0;height:100%;padding:0;font:inherit;font-size:16px;font-family:var(--u-num);color:var(--u-ink);text-align:right}
+.kb #list .ie-sld{width:var(--h-s);height:var(--h-s);border:0;border-radius:50%;background:none;color:var(--u-sub);font-size:var(--fs-l);cursor:pointer}
+.kb #list .ie-sadd{align-self:flex-start;height:var(--h-s);padding:0 12px;border:1px dashed var(--u-strong);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-acct);font:inherit;font-size:var(--fs-s);font-weight:700;cursor:pointer}
+.kb #list .ie-srest{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 2px;font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
 .kb #list .ie-srest b{color:var(--u-ink);font-size:var(--fs-base)}
 .kb #list .ie-srest b.neg{color:var(--u-danger)}
+.kb #list .ie-th{display:inline-flex;align-items:center;gap:2px}
+.kb #list .ie-thb{width:var(--h-s);height:var(--h-s);padding:0;border:1px solid var(--u-line);border-radius:var(--r-s);background:var(--u-surface);overflow:hidden;cursor:pointer}
+.kb #list .ie-thb img{width:100%;height:100%;object-fit:cover;display:block}
+.kb #list .ie-pic{cursor:pointer}
 .kb #list .ie-hint{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-s);color:var(--u-sub)}
 .kb #list .ie-hint:empty{display:none}
 .kb #list .ie-hint b{color:var(--u-ink)}
 .kb #list .ie-hint small{margin-left:2px}
 .kb #list .ie-hint .bad,.kb #list .ie-hint .bad b{color:var(--u-danger);font-weight:700}
-/* 一覧：同じレシートを分けた明細のまとまり */
-.kb #list .rc{margin:4px 0;border:1px solid var(--u-line);border-radius:var(--r-m);background:color-mix(in srgb,var(--u-chip) 45%,transparent);overflow:hidden}
-.kb #list .rc-h{display:flex;align-items:center;gap:10px;padding:8px 10px 6px;border-bottom:1px dashed var(--u-line)}
-.kb #list .rc-ic{font-size:20px;width:32px;text-align:center;flex:none}
-.kb #list .rc-t{flex:1;min-width:0;display:flex;flex-direction:column}
-.kb #list .rc-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kb #list .rc-t small{font-size:var(--fs-xs);color:var(--u-sub)}
+/* 一覧：同じレシートを分けた明細のまとまり（上にお店の行、下に分けた明細を線でつないで少し下げる） */
+.kb #list .rc{margin:4px 0;border:1px solid var(--u-line);border-radius:var(--r-m);overflow:hidden}
+.kb #list .rc .rc-h{padding:6px 10px;min-height:0;border-bottom:1px solid var(--u-soft);background:var(--u-chip);cursor:pointer}
+.kb #list .rc.on .rc-h{background:var(--u-accent2)}
+.kb #list .rc-ic{background:var(--u-surface)}
 .kb #list .rc-h .amt{font-weight:800}
-.kb #list .rc .it3{padding-inline:10px 10px;padding-left:22px;min-height:44px;border-bottom:1px solid var(--u-soft)}
-.kb #list .rc .it3:last-child{border-bottom:0}
-.kb #list .rc .it3 .amt{font-weight:600;color:var(--u-sub)}
+.kb #list .rc-b{margin-left:24px;border-left:2px solid var(--u-line)}
+.kb #list .rc-b .it3{gap:8px;padding:4px 10px;min-height:38px;border-bottom:1px solid var(--u-soft)}
+.kb #list .rc-b .it3:last-child{border-bottom:0}
+.kb #list .rc-b .ico{width:24px;height:24px;min-width:24px;font-size:var(--fs-m)}
+.kb #list .rc-b .i-t{font-size:var(--fs-m)}
+.kb #list .rc-b .amt{font-weight:600;color:var(--u-sub)}
 .kb #list .rc .ie{margin:6px}
+.kb #list .rc-img{flex:none;border:0;background:none;padding:0 2px;font-size:var(--fs-base);line-height:1;cursor:pointer}
+/* レシート画像を画面いっぱいに */
+.imgv{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:16px;background:var(--u-scrim)}
+.imgv img{max-width:100%;max-height:100%;border-radius:var(--r-m);object-fit:contain}
+.imgv .u-btn{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px}
+.imgv .mu{color:#fff}
 
 /* ======================================================================
    予算（data-tab="budget"・kb-budget.js）
@@ -3804,7 +3816,6 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .kb #v-budget .bg-cl small{font-size:var(--fs-xs);font-weight:600}
 .kb #v-budget .bg-cn .num{white-space:nowrap}
 .kb #v-budget .bg-en .lnk{padding:0;font-size:inherit}
-@media (max-width:400px){.kb #list .ie-sla{flex-basis:5.6em}}
 
 /* ===== 毎月決まって出るお金・家計簿の書き出し（kb2.js）・明細の「仮」 ===== */
 .kb .itm3 .i-k{font-weight:700;color:var(--u-acct);background:var(--u-accent2);border-radius:6px;padding:0 6px}

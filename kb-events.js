@@ -18,8 +18,10 @@ function blank() {
 /* ---------- 明細の削除 ---------- */
 function deleteItem(id) {
   snap();
+  const img = (items.find(i => i.id === id) || {}).img;
   items = items.filter(i => i.id !== id);
   save();
+  if (img) imgDrop(img);
   toast("削除しました", true);
   render();
 }
@@ -193,7 +195,7 @@ document.addEventListener("u-theme", paintTheme);
 document.addEventListener("click", e => {
   if (e.target.closest(".pay, #st-pay, #ie")) return; // 支払いの部品は pay.js、明細の入力欄は kb-entry.js が受け持つ
   if (clickListCheck(e)) return;
-  const t = e.target.closest("button,[data-edit],[data-day],[data-memo],[data-gm],[data-g],[data-gsub],.pvr") || e.target;
+  const t = e.target.closest("button,[data-edit],[data-rcedit],[data-day],[data-memo],[data-gm],[data-g],[data-gsub],.pvr") || e.target;
   /* 画面全体（body）へのクリックは無視する（body の data-tab を画面の切り替えと取り違えないように） */
   if (t === document.body || t === document.documentElement) return;
   const d = t.dataset || {};
@@ -209,6 +211,15 @@ function clickListCheck(e) {
     const id = ck.dataset.ck;
     ck.checked ? ledger.sel.add(id) : ledger.sel.delete(id);
     closeEntry(false);
+    render();
+    return true;
+  }
+  const rc = e.target.closest("[data-rcedit]");
+  if (rc && (ledger.sel.size || ledger.selMode)) {
+    /* 選択中にレシートのまとめの行：分けた明細をまとめて選ぶ・外す */
+    const g = items.filter(i => i.rid === rc.dataset.rcedit),
+      all = g.every(i => ledger.sel.has(i.id));
+    g.forEach(i => (all ? ledger.sel.delete(i.id) : ledger.sel.add(i.id)));
     render();
     return true;
   }
@@ -310,6 +321,8 @@ function clickLedger(t, d) {
     render();
   } else if (d.edit) {
     openEntry(null, d.edit);
+  } else if (d.rcedit) {
+    openEntry(null, null, d.rcedit);
   } else return false;
   return true;
 }

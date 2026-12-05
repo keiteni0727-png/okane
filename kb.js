@@ -170,7 +170,7 @@ function bcol(n) {
 
 /* ===================== 状態 ===================== */
 /* データ（クラウドと端末に保存するもの） */
-let items = []; // 明細 {id, date, amount, category, sub?, method, msub?（支払い方法の中分類）, memo, ruled?, use?（食費のいつの分）, rid?（同じレシートを分けた明細に共通の印）}
+let items = []; // 明細 {id, date, amount, category, sub?, method, msub?（支払い方法の中分類）, memo, ruled?, use?（食費のいつの分）, rid?（同じレシートを分けた明細に共通の印）, img?（レシート画像の id。中身は rcimg/<id>）}
 let rules = []; // 分類ルール（自動分類はなくした。前に作ったものはクラウドにそのまま残す）
 let MASTER = null; // 分類・支払い方法のマスタ {cats:[{n,e,h,s?}], mets:[...]}
 /* 家計簿の設定（kb2.js）。マスタとは別の文書にする（前の版のアプリがマスタを書き直しても消えないように）
@@ -194,7 +194,7 @@ const ledger = {
   bf: "", // 選んだ明細の下のバーで開いている編集欄（cs 分類 / method 支払い方法 / date 日付 / memo メモ）
 };
 /* 明細の入力欄（kb-entry.js）：開いているか・追加か編集か・編集中の明細ID・中身 d・分類を自分で選んだか */
-const entry = { open: false, mode: "add", id: null, d: null, catTouched: false, split: null }; // split：レシートを分けているときの行 [{c: 分類, u: いつの分, a: 金額}]
+const entry = { open: false, mode: "add", id: null, rid: null, d: null, catTouched: false, split: null, imgNew: null }; // rid：レシートをまとめて編集しているときの印 / split：分けた行 [{c: 大分類, s: 中分類, a: 金額}] / imgNew：保存前の画像 {id, data}
 /* 日ごとの折りたたみ（この端末に覚える）。たたんでいる日付の一覧 */
 const KDF = "okane.dayfold";
 const dayFold = new Set(lsGet(KDF, []) || []);
@@ -423,6 +423,7 @@ function normRule(r) {
   ・端末内の保存（localStorage）は、開いた直後と接続できないときの表示用の控え */
 /* 保存中・未保存・自動での保存し直し・読み込みのつなぎ直しは、共通の U.sync（u-core.js）が行う。
    クラウドから届く内容には、自分がまだ送信中の変更も入っている（Firebase がそうしてくれる）ので、そのまま反映してよい */
+let kbDb = null; // 保存先（レシート画像用）
 let col = null, // data/users/<id> のコレクション
   live = false; // 最初の読み込みが終わった
 let shown = {}, // shown[月] = {明細ID: 内容}：クラウドにある（または送信済みの）内容
@@ -516,6 +517,7 @@ async function initSync() {
     const { db: d, uid: id } = await U.store();
     if (!d || !id) throw 0;
     col = d.collection("data/users/" + id);
+    kbDb = d; // レシート画像（rcimg/<id>）の読み書きに使う
     col.onSnapshot(onRemote);
   } catch (e) {
     /* クラウドに接続できないときは、この端末だけで移行・自動入力する（kb2.js がまだなら読み込んだときに行う） */

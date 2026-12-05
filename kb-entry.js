@@ -6,14 +6,24 @@
   ・追加は日付を選ばない（その行の日付）。編集だけ日付を変えられる。保存したら閉じる
   ・分類は大分類のタイルを選ぶと、その下に中分類が出る（最初の中分類を選んだ状態。変えるときだけ押す）
   ・「分ける」：1枚のレシートを、大分類・中分類ごとに分けて記録する。分けた残りは上で選んだ分類になる。
-    分けた明細には同じ印（rid）を付け、一覧では1枚のレシートとしてまとめて出す
+    分けた明細には同じ印（rid）を付け、一覧では1枚のレシート（お店の名前＝メモ）としてまとめて出す。まとめの行を押すとレシートごと編集する
+  ・レシート画像：縮めて JPEG にし、保存先の rcimg/<id> に置く（明細には id だけ。分けた明細は同じ id）
   ・支払い方法の下に、その分類の予算の残り・カードの上限までの残りを出す（kb-budget.js）
   kb.js / kb-view.js / kb-events.js の関数（items・save・render など）をそのまま使う */
 /* 入力欄の状態 entry は kb.js にある（一覧の描画が先に使うため） */
 
 /* ---------- 開く・閉じる ---------- */
-function openEntry(date, id) {
-  if (id) {
+function openEntry(date, id, rid) {
+  entry.rid = null;
+  entry.imgNew = null;
+  if (rid) {
+    /* レシートごと：最初の明細（残りの分類）を上の欄に、ほかを分けた行に */
+    const g = items.filter(i => i.rid === rid);
+    if (!g.length) return;
+    const f = g[0];
+    Object.assign(entry, { open: true, mode: "edit", id: f.id, rid, d: { ...f, amount: sumOf(g) }, catTouched: true, split: g.slice(1).map(i => ({ c: i.category, s: i.sub || "", a: i.amount })) });
+    if (!entry.split.length) entry.split = null;
+  } else if (id) {
     const src = items.find(i => i.id === id);
     if (!src) return;
     Object.assign(entry, { open: true, mode: "edit", id, d: { ...src }, catTouched: true, split: null });
@@ -85,12 +95,12 @@ function entryHTML() {
     <label class="ie-amt${U.TOUCH ? " ie-amt-t" : ""}"><span class="ie-y" aria-hidden="true">¥</span><span class="ie-ex" id="ieEx" aria-hidden="true"></span><span class="ie-v num" id="ieV" aria-hidden="true">${x.amount ? Number(x.amount).toLocaleString("ja-JP") : "0"}</span><input type="number" id="ieAmt" class="num" inputmode="numeric" value="${x.amount || ""}" placeholder="0" aria-label="金額" autocomplete="off" data-calcgo="${go}"></label>
     <select id="ieCs" class="ie-sel" aria-label="分類">${csOpts(x.category, x.sub)}</select>
     <select id="ieMs" class="ie-sel" aria-label="支払い方法">${msOpts(x.method, x.msub)}</select>
-    <input type="text" id="ieMemo" class="ie-memo" list="memos" value="${esc(x.memo || "")}" placeholder="メモ" aria-label="メモ" autocomplete="off" enterkeyhint="done">
+    <input type="text" id="ieMemo" class="ie-memo" list="memos" value="${esc(x.memo || "")}" placeholder="${entry.split ? "お店の名前" : "メモ"}" aria-label="メモ" autocomplete="off" enterkeyhint="done">
     <div class="ie-go"><button type="button" class="u-btn pri" id="ieSave" data-iesave="1">${go}</button><button type="button" class="u-btn icon sm txt" data-iex="1" aria-label="閉じる">✕</button></div>
   </div>
   <div id="ieSplit">${splitHTML()}</div>
   <div class="ie-hint" id="ieHint" aria-live="polite">${budgetHintHTML()}</div>
-  <div class="ie-ft">${ed ? `<label class="ie-date">日付<input type="date" id="ieDate" value="${esc(x.date)}" max="${today()}"></label>` : ""}<button type="button" class="u-btn sm txt" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分けない" : "レシートを分ける"}</button>${ed ? `<button type="button" class="u-btn sm danger ie-del" data-iedel="1">削除</button>` : ""}</div>
+  <div class="ie-ft">${ed ? `<label class="ie-date">日付<input type="date" id="ieDate" value="${esc(x.date)}" max="${today()}"></label>` : ""}<button type="button" class="u-btn sm" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分けない" : "分ける"}</button><span id="ieImg">${imgFormHTML()}</span>${ed ? `<button type="button" class="u-btn sm txt danger ie-del" data-iedel="1">削除</button>` : ""}</div>
 </div>`;
 }
 /* 開いたままの書きかえ（全体を描き直すと入力中の欄から外れるので、変わったところだけ） */
@@ -112,14 +122,13 @@ function splitHTML() {
   if (!sp) return "";
   const x = entry.d;
   return `<div class="ie-split" role="group" aria-label="レシートの内訳">
-    <p class="ie-sph">合計のうち、別にしたい分を入れてください。残りは上で選んだ分類になります。</p>
     ${sp
       .map(
         (l, k) => `<div class="ie-sl"><select data-slc="${k}" aria-label="分類">${splitOpts(l.c, l.s)}</select><label class="ie-sla"><span aria-hidden="true">¥</span><input type="number" inputmode="numeric" id="ieSl${k}" data-sla="${k}" value="${l.a || ""}" placeholder="0" aria-label="金額" autocomplete="off"></label><button type="button" class="ie-sld" data-sld="${k}" aria-label="この行を消す">×</button></div>`,
       )
       .join("")}
     <button type="button" class="ie-sadd" data-sladd="1">＋ 行を足す</button>
-    <div class="ie-srest">残り <b id="ieSpRest" class="num"></b> は ${emo(x.category)} ${esc(catLabel(x.category, x.sub))}</div>
+    <div class="ie-srest"><span>${emo(x.category)} ${esc(catLabel(x.category, x.sub))}</span><b id="ieSpRest" class="num${splitRest() < 0 ? " neg" : ""}">${yen(splitRest())}</b></div>
   </div>`;
 }
 function paintSplitRest() {
@@ -140,8 +149,10 @@ function paintSplit() {
   const b = document.querySelector("#ie [data-iesplit]");
   if (b) {
     b.setAttribute("aria-pressed", !!entry.split);
-    b.textContent = entry.split ? "分けない" : "レシートを分ける";
+    b.textContent = entry.split ? "分けない" : "分ける";
   }
+  const m = $("ieMemo");
+  if (m) m.placeholder = entry.split ? "お店の名前" : "メモ";
 }
 /* 分け始めの行：同じ大分類のほかの中分類（食費・食料品なら 食費・外食）。中分類がなければ別の大分類 */
 function splitStart() {
@@ -185,20 +196,28 @@ function entrySave() {
   delete x.use; // 前の版の「いつの分」（朝・昼・夜）は使わない
   if (!subsOf(x.category).includes(x.sub)) delete x.sub;
   if (!msubsOf(x.method).includes(x.msub)) delete x.msub;
+  if (!x.img) delete x.img;
+  const before = entry.mode === "edit" ? items.find(i => i.id === entry.id) : null;
   const sp = splitItems(x); // レシートを分けているときは分けた明細
   if (sp === false) return;
   if (sp) {
     snap();
-    if (entry.mode === "edit") items = items.filter(i => i.id !== entry.id);
+    if (entry.mode === "edit") items = items.filter(i => (entry.rid ? i.rid !== entry.rid : i.id !== entry.id));
     items = items.concat(sp);
     sp.forEach(learn);
     save();
-    toast(`${md(x.date)} のレシート ${yen(a)} を${sp.length}つに分けて記録しました${budgetToast(sp)}`, entry.mode === "edit");
+    toast(`${md(x.date)} のレシート ${yen(a)} を記録しました${budgetToast(sp)}`, entry.mode === "edit");
   } else if (entry.mode === "edit") {
+    if (entry.rid) {
+      /* レシートの分けた行をぜんぶ消した：1件にもどす */
+      items = items.filter(i => i.rid !== entry.rid || i.id === entry.id);
+      delete x.rid;
+    }
     const k = items.findIndex(i => i.id === entry.id);
     if (k >= 0) {
       snap();
       items[k] = { ...x, id: entry.id };
+      if (!x.rid) delete items[k].rid;
       delete items[k].kari; // 直して保存したら「仮」（固定費を前回の額で入れた分）は外す
       learn(items[k]);
       save();
@@ -211,6 +230,9 @@ function entrySave() {
     save();
     toast(`${md(x.date)} に ${yen(a)} を記録しました${budgetToast([it])}`);
   }
+  /* 画像：新しい画像を送り、外した・差しかえた古い画像は（ほかで使っていなければ）消す */
+  if (entry.imgNew && entry.imgNew.id === x.img) imgPut(entry.imgNew.id, entry.imgNew.data);
+  if (before && before.img && before.img !== x.img) imgDrop(before.img);
   if (!inPeriod(x.date, view.month)) view.month = FIN.periodOf(x.date);
   closeEntry();
 }
@@ -219,11 +241,16 @@ function entrySave() {
 document.addEventListener("click", e => {
   const f = e.target.closest("#ie");
   if (!f) return;
-  const b = e.target.closest("[data-iesave],[data-iex],[data-iedel],[data-iesplit],[data-sladd],[data-sld]");
+  const b = e.target.closest("[data-iesave],[data-iex],[data-iedel],[data-iesplit],[data-sladd],[data-sld],[data-ieimgx],[data-rcimg]");
   if (!b) return;
   const d = b.dataset;
   e.stopPropagation();
-  if (d.iesave) entrySave();
+  if (d.rcimg) imgShow(d.rcimg, entry.imgNew && entry.imgNew.id === d.rcimg ? entry.imgNew.data : null);
+  else if (d.ieimgx) {
+    entry.d.img = "";
+    entry.imgNew = null;
+    $("ieImg").innerHTML = imgFormHTML();
+  } else if (d.iesave) entrySave();
   else if (d.iex) closeEntry();
   else if (d.iesplit || d.sladd || d.sld) {
     entry.d.memo = ($("ieMemo")?.value || "").trim();
@@ -247,9 +274,18 @@ document.addEventListener("click", e => {
   }
   else if (d.iedel) {
     if (!arm("ie-del", b, "もう一度押すと削除")) {
-      const id = entry.id;
+      const id = entry.id,
+        rid = entry.rid;
       closeEntry(false);
-      deleteItem(id);
+      if (rid) {
+        snap();
+        const img = (items.find(i => i.rid === rid) || {}).img;
+        items = items.filter(i => i.rid !== rid);
+        save();
+        if (img) imgDrop(img);
+        toast("削除しました", true);
+        render();
+      } else deleteItem(id);
     }
   }
 });
@@ -331,3 +367,107 @@ document.addEventListener("keydown", e => {
     entrySave();
   }
 });
+
+/* ---------- レシート画像 ----------
+  選んだ画像は長い辺 1000px・JPEG に縮め、200KB を超えるときはさらに縮める（保存先 rcimg/<id>）。
+  クラウドにつながっていないときはこの端末（localStorage）にだけ置く */
+const imgCache = {}; // id → dataURL
+const IMG_LS = "kakeibo.img.";
+function imgFormHTML() {
+  const id = entry.d && entry.d.img;
+  if (!id) return `<label class="u-btn sm ie-pic">📷 画像<input type="file" id="ieFile" accept="image/*" hidden></label>`;
+  const src = entry.imgNew && entry.imgNew.id === id ? entry.imgNew.data : imgCache[id];
+  if (!src) imgGet(id).then(d => d && $("ieImg") && entry.d && entry.d.img === id && ($("ieImg").innerHTML = imgFormHTML()));
+  return `<span class="ie-th"><button type="button" class="ie-thb" data-rcimg="${esc(id)}" aria-label="レシート画像を見る">${src ? `<img src="${src}" alt="">` : "📷"}</button><button type="button" class="u-btn icon sm txt" data-ieimgx="1" aria-label="画像を外す">✕</button></span>`;
+}
+async function imgShrink(file) {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw new Error("img");
+  let side = 1000,
+    q = 0.6,
+    out = "";
+  for (let k = 0; k < 5; k++) {
+    const r = Math.min(1, side / Math.max(bmp.width, bmp.height)),
+      cv = document.createElement("canvas");
+    cv.width = Math.round(bmp.width * r);
+    cv.height = Math.round(bmp.height * r);
+    cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+    out = cv.toDataURL("image/jpeg", q);
+    if (out.length < 200000) break;
+    side = Math.round(side * 0.8);
+    q = Math.max(0.4, q - 0.08);
+  }
+  bmp.close && bmp.close();
+  return out;
+}
+function imgPut(id, data) {
+  imgCache[id] = data;
+  if (kbDb) kbDb.doc("rcimg/" + id).set({ d: data }).catch(() => toast("画像を保存できませんでした"));
+  else
+    try {
+      localStorage.setItem(IMG_LS + id, data);
+    } catch (e) {
+      toast("この端末に画像を置く場所が足りません");
+    }
+}
+async function imgGet(id) {
+  if (imgCache[id]) return imgCache[id];
+  let d = null;
+  try {
+    d = kbDb ? (await kbDb.doc("rcimg/" + id).get()).data()?.d || null : localStorage.getItem(IMG_LS + id);
+  } catch (e) {
+    d = null;
+  }
+  if (d) imgCache[id] = d;
+  return d;
+}
+/* ほかの明細が使っていなければ消す */
+function imgDrop(id) {
+  if (!id || items.some(i => i.img === id)) return;
+  delete imgCache[id];
+  if (kbDb) kbDb.doc("rcimg/" + id).delete().catch(() => {});
+  else localStorage.removeItem(IMG_LS + id);
+}
+/* 画像を画面いっぱいに出す（押すか Esc で閉じる） */
+async function imgShow(id, src) {
+  document.querySelector(".imgv")?.remove();
+  const v = document.createElement("div");
+  v.className = "imgv";
+  v.setAttribute("role", "dialog");
+  v.setAttribute("aria-label", "レシート画像");
+  v.innerHTML = `<button type="button" class="u-btn icon" aria-label="閉じる">✕</button><div class="mu">読み込み中…</div>`;
+  const close = () => {
+    v.remove();
+    removeEventListener("keydown", esc_);
+  };
+  const esc_ = e => e.key === "Escape" && close();
+  v.addEventListener("click", close);
+  addEventListener("keydown", esc_);
+  document.body.appendChild(v);
+  const d = src || (await imgGet(id));
+  const m = v.querySelector(".mu");
+  if (!m) return;
+  if (!d) m.textContent = "画像が見つかりません";
+  else m.outerHTML = `<img src="${d}" alt="レシート画像">`;
+}
+document.addEventListener("change", async e => {
+  if (e.target.id !== "ieFile" || !entry.open) return;
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  try {
+    const data = await imgShrink(f);
+    const id = uid();
+    entry.imgNew = { id, data };
+    entry.d.img = id;
+    if ($("ieImg")) $("ieImg").innerHTML = imgFormHTML();
+  } catch (err) {
+    toast("画像を読み込めませんでした");
+  }
+});
+/* 一覧の📷：画像を開く */
+document.addEventListener("click", e => {
+  const b = e.target.closest("#list [data-rcimg]");
+  if (!b || b.closest("#ie")) return;
+  e.stopPropagation();
+  imgShow(b.dataset.rcimg);
+}, true);
