@@ -111,7 +111,7 @@ function render(fromAll) {
   renderMonthBar();
   renderKbMon();
   const mi = items.filter(i => inPeriod(i.date, view.month)).sort((a, b) => b.date.localeCompare(a.date));
-  renderStreak();
+  renderKari();
   renderList(mi);
   renderSettings();
   renderGraph();
@@ -157,31 +157,12 @@ function toast(t, undo) {
   U.toast(t, { undo: undo ? undoLast : null });
 }
 
-/* ---------- 家計簿：毎日の記録（今日の記録・記録カレンダー） ---------- */
-function renderStreak() {
-  const el = $("kbStreak");
+/* ---------- 家計簿：固定費が「仮」のまま入っているときだけ、明細の上に知らせる ---------- */
+function renderKari() {
+  const el = $("kbKari");
   if (!el) return;
-  const td = today();
-  const by = {};
-  items.forEach(i => (by[i.date] = (by[i.date] || 0) + i.amount));
-  const has = d => by[d] != null;
-  const ti = items.filter(i => i.date === td);
-  /* カレンダーも、いま見ている月度のもの（過去の月度を開いたらその月度） */
-  const m = view.month,
-    isNow = m === thisPeriod();
-  const [ps, pe] = FIN.periodRange(m);
-  const days = [];
-  for (let x = ps; x <= pe; x = FIN.ds(new Date(FIN.pd(x).getTime() + 864e5))) days.push(x);
-  const past = days.filter(x => x <= td);
-  const rec = past.filter(has).length;
-  const mx = Math.max(1, ...past.map(x => by[x] || 0));
-  const lv = x => (by[x] ? 1 + Math.min(3, Math.floor(((by[x] || 0) / mx) * 4)) : 0);
-  const lead = (FIN.pd(ps).getDay() + 6) % 7; // 月曜はじまり
-  const vi = items.filter(i => inPeriod(i.date, m));
-  el.innerHTML = `<div class="st-top"><div class="st-today"><span class="st-sub">${isNow ? (ti.length ? `今日 <b class="num">${yen(sumOf(ti))}</b>（${ti.length}件）記録済み ✓` : "今日はまだ記録がありません") : `${vi.length}件`}</span>${typeof kariItems === "function" && kariItems().length ? `<button type="button" class="st-kari" data-kxopen="1">仮のまま ${kariItems().length}件（${esc([...new Set(kariItems().map(i => i.memo))].join("・"))}）→ 直す</button>` : ""}</div><button type="button" class="st-calbtn" data-stcal="1" aria-label="記録カレンダーを開く"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></div>
-    <div class="st-cal" role="img" aria-label="${FIN.periodLabel(m)}の記録カレンダー：${past.length}日中${rec}日記録"><div class="st-wd">${"月火水木金土日".split("").map(w => `<span>${w}</span>`).join("")}</div>
-    <div class="st-grid">${"<i></i>".repeat(lead)}${days.map(x => `<button type="button" class="st-d l${lv(x)}${x === td ? " td" : ""}${x > td ? " fu" : ""}" data-jump="${x}" title="${x.slice(5).replace("-", "/")} ${by[x] ? yen(by[x]) : "記録なし"}"${x > td ? " disabled" : ""}>${+x.slice(8)}</button>`).join("")}</div>
-    <div class="st-foot"><span>${FIN.periodLabel(m)}は <b class="num">${past.length}日中 ${rec}日</b> 記録</span><span class="st-lg"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> 多い</span></div></div>`;
+  const k = typeof kariItems === "function" ? kariItems() : [];
+  el.innerHTML = k.length ? `<button type="button" class="st-kari" data-kxopen="1">仮のまま ${k.length}件（${esc([...new Set(k.map(i => i.memo))].join("・"))}）→ 直す</button>` : "";
 }
 /* ホームの入口に出す数字：いまの月度の支出・件数・1日平均 */
 function spendNums() {
