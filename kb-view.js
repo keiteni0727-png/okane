@@ -47,7 +47,7 @@ function markTabs(t) {
     .forEach(b => (KBV.includes(t) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
 }
 /* 上の帯：今いる画面の名前（エンタメ管理と同じく、アイコンと名前を出す） */
-const TAB_NAME = { dash: "ホーム", list: "家計簿", home: "支払い", graph: "家計簿のグラフ", balance: "返済", plan: "計画", rules: "設定" };
+const TAB_NAME = { dash: "ホーム", list: "家計簿", home: "支払い", graph: "家計簿のグラフ", food: "食費", balance: "返済", plan: "計画", rules: "設定" };
 /* 家計簿の一番上の支出カード：総額の行だけ出して、内訳・件数などはたたむ（最初はたたむ。この端末に保存） */
 const KSUMF = "okane.sumfold";
 const sumFolded = () => lsRaw(KSUMF) !== "0";
@@ -135,6 +135,7 @@ function render(fromAll) {
   renderRules();
   renderSettings();
   renderGraph();
+  renderFood();
   updateSel();
   fillMemos();
   if (!fromAll && PAYT.includes(view.tab) && FIN.pay.render) FIN.pay.render(); // 現金の支出が変わる（ホームの今月の支出も）
@@ -339,7 +340,7 @@ function renderList(mi) {
       html +=
         entry.open && entry.mode === "edit" && i.id === entry.id
           ? entryHTML()
-          : `<div class="it it3${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(i.memo && i.memo !== i.category ? i.memo : i.category)}</b><span class="i-s">${i.memo && i.memo !== i.category ? `<span class="i-c" style="${hs(i.category)}">${esc(i.category)}</span>` : ""}<span class="i-m">${emo(i.method)} ${esc(i.method)}</span></span></div><span class="amt">${yen(i.amount)}</span></div>`;
+          : `<div class="it it3${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(i.memo && i.memo !== i.category ? i.memo : i.category)}</b><span class="i-s">${i.memo && i.memo !== i.category ? `<span class="i-c" style="${hs(i.category)}">${esc(i.category)}</span>` : ""}${USES.includes(i.use) ? `<span class="i-u">${USE_EMO[i.use]} ${i.use}</span>` : ""}<span class="i-m">${emo(i.method)} ${esc(i.method)}</span></span></div><span class="amt">${yen(i.amount)}</span></div>`;
     });
   });
   $("list").innerHTML = html || `<div class="mu empty">${fon ? "条件に合う明細はありません" : "この月度はまだ始まっていません"}</div>`;

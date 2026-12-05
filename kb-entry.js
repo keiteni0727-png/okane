@@ -12,6 +12,7 @@ function openEntry(date, id) {
     const src = items.find(i => i.id === id);
     if (!src) return;
     Object.assign(entry, { open: true, mode: "edit", id, d: { ...src }, catTouched: true });
+    foodEntryOpen();
   } else {
     const last = items.length ? [...items].sort((a, b) => (a.date < b.date ? 1 : -1))[0] : null;
     Object.assign(entry, {
@@ -21,6 +22,7 @@ function openEntry(date, id) {
       d: { ...blank(), date: date || today(), amount: 0, category: catOrder()[0], method: last && METHODS.includes(last.method) ? last.method : METHODS[0] },
       catTouched: false,
     });
+    foodEntryOpen();
     dayFold.delete(entry.d.date);
     saveDayFold();
   }
@@ -74,6 +76,7 @@ function entryHTML() {
   <div class="ie-row ie-cats" role="group" aria-label="分類">${catOrder()
     .map(c => `<button type="button" class="ie-c${x.category === c ? " on" : ""}" data-iecat="${esc(c)}" aria-pressed="${x.category === c}"><span aria-hidden="true">${emo(c)}</span>${esc(c)}</button>`)
     .join("")}</div>
+  <div id="ieUse">${useRowHTML()}</div>
   <div class="ie-row ie-mets" role="group" aria-label="支払い方法">${METHODS.map(
     m => `<button type="button" class="ie-c${x.method === m ? " on" : ""}" data-iemet="${esc(m)}" aria-pressed="${x.method === m}"><span aria-hidden="true">${emo(m)}</span>${esc(m)}</button>`,
   ).join("")}</div>
@@ -105,6 +108,7 @@ function paintEntry() {
   $("ieIco").textContent = emo(x.category);
   if ($("ieMemo").value !== (x.memo || "")) $("ieMemo").value = x.memo || "";
   $("ieMcs").innerHTML = memoChipsHTML();
+  paintUseRow();
 }
 
 /* ---------- 保存・削除 ---------- */
@@ -116,6 +120,8 @@ function entrySave() {
     return;
   }
   const x = { ...entry.d, amount: a, memo: ($("ieMemo")?.value || "").trim() };
+  const sp = foodSplitItems(x); // 食費：いつの分（kb-food.js）。分けているときは分けた明細
+  if (sp === false) return;
   if (entry.mode === "edit") {
     const k = items.findIndex(i => i.id === entry.id);
     if (k >= 0) {
@@ -126,7 +132,7 @@ function entrySave() {
       toast("保存しました", true);
     }
   } else {
-    const nw = runRules([{ ...x, id: uid() }]);
+    const nw = runRules(sp || [{ ...x, id: uid() }]);
     items = items.concat(nw.out);
     nw.out.forEach(learn);
     save();
@@ -164,6 +170,7 @@ document.addEventListener("click", e => {
       const prev = [...items].sort((a, c) => (a.date < c.date ? 1 : -1)).find(i => i.memo === d.iememo);
       if (prev && !entry.catTouched) entry.d.category = prev.category;
     }
+    foodEntryAuto();
     paintEntry();
   }
 });
