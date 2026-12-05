@@ -115,7 +115,7 @@ function splitHTML() {
     <p class="ie-sph">合計のうち、別にしたい分を入れてください。残りは上で選んだ分類になります。</p>
     ${sp
       .map(
-        (l, k) => `<div class="ie-sl"><select data-slc="${k}" aria-label="分類">${splitOpts(l.c, l.s)}</select><label class="ie-sla"><span aria-hidden="true">¥</span><input type="number" inputmode="numeric" data-nocalc="1" data-sla="${k}" value="${l.a || ""}" placeholder="0" aria-label="金額" autocomplete="off"></label><button type="button" class="ie-sld" data-sld="${k}" aria-label="この行を消す">×</button></div>`,
+        (l, k) => `<div class="ie-sl"><select data-slc="${k}" aria-label="分類">${splitOpts(l.c, l.s)}</select><label class="ie-sla"><span aria-hidden="true">¥</span><input type="number" inputmode="numeric" id="ieSl${k}" data-sla="${k}" value="${l.a || ""}" placeholder="0" aria-label="金額" autocomplete="off"></label><button type="button" class="ie-sld" data-sld="${k}" aria-label="この行を消す">×</button></div>`,
       )
       .join("")}
     <button type="button" class="ie-sadd" data-sladd="1">＋ 行を足す</button>
@@ -309,7 +309,8 @@ addEventListener(
   "scroll",
   () => {
     const c = document.getElementById("calc"),
-      a = $("ieAmt");
+      ae = document.activeElement,
+      a = ae && ae.closest && ae.closest("#ie") && ae.type === "number" ? ae : $("ieAmt"); // 電卓で打っている欄（金額・分けた行の金額）
     if (!entry.open || !a || !c || c.hidden || !c.classList.contains("sheet-m")) return;
     const r = a.getBoundingClientRect(),
       hd = document.querySelector(".appbar")?.getBoundingClientRect().bottom || 56;

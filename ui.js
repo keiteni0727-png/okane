@@ -1219,6 +1219,7 @@ const UI = {};
     b.innerHTML = `<div class="c-h"><span class="c-lab" id="calcLab"></span><button type="button" tabindex="-1" class="c-nav" data-cnav="-1" aria-label="前の欄">‹</button><button type="button" tabindex="-1" class="c-nav" data-cnav="1" aria-label="次の欄">›</button></div>
       <div class="c-disp"><div class="c-expr" id="calcExpr"></div><div class="c-res" id="calcRes"></div></div>
       <div class="c-keys">${[
+        k("t8", "＋税 8%", "tax"), k("t10", "＋税 10%", "tax"),
         k("C", "C", "fn"), k("bs", "⌫", "fn"), k("/", "÷", "op"), k("*", "×", "op"),
         k("7", "7"), k("8", "8"), k("9", "9"), k("-", "−", "op"),
         k("4", "4"), k("5", "5"), k("6", "6"), k("+", "+", "op"),
@@ -1285,6 +1286,12 @@ const UI = {};
     } else if (k === "=") {
       const r = evalExpr(cs.expr);
       cs.expr = r == null ? "" : String(Math.max(0, r));
+      cs.fresh = true;
+    } else if (k === "t8" || k === "t10") {
+      /* 税を足す：いまの式の答えに 8% / 10% を足す（1円未満は切り捨て） */
+      const r = evalExpr(cs.expr);
+      if (r == null) return;
+      cs.expr = String(Math.max(0, Math.floor((r * (k === "t8" ? 108 : 110)) / 100)));
       cs.fresh = true;
     }
     cPaint();

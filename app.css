@@ -1462,6 +1462,7 @@ html.fshopen,html.fshopen body{overflow:hidden}
 #calc .cky:active{filter:brightness(.9);transform:scale(.97)}
 #calc .cky.fn{background:var(--u-soft);color:var(--u-sub);font-size:var(--fs-xl)}
 #calc .cky.op,#calc .cky.eq{background:var(--u-accent2);color:var(--u-acct);font-size:var(--fs-2xl)}
+#calc .cky.tax{grid-column:span 2;background:var(--u-soft);color:var(--u-acct);font-family:var(--u-f);font-size:var(--fs-base);font-weight:700}
 #calc .cky.go{background:var(--u-accent);color:var(--u-on);font-family:var(--u-f);font-size:var(--fs-l);font-weight:700}
 #calc .c-hint{font-size:var(--fs-xs);color:var(--u-sub);margin-top:6px;text-align:center}
 #calc.sheet-m .c-hint{display:none}
@@ -2339,7 +2340,7 @@ body[data-tab="list"] .kb #list .day .tdy{background:var(--u-accent)}
 .kb #list .ie-amt:focus-within{border-color:var(--u-accent)}
 .kb #list .ie-y{font-family:var(--u-num);font-size:var(--fs-l);font-weight:700;color:var(--u-sub)}
 .kb #list .ie-amt input{flex:1;min-width:0;width:100%;height:100%;border:0;background:none;padding:0;margin:0;font-family:var(--u-num);font-size:24px;font-weight:700;color:var(--u-ink);text-align:right;outline:none;box-shadow:none;-moz-appearance:textfield}
-.kb #list .ie-amt input::-webkit-inner-spin-button,.kb #list .ie-amt input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.kb #list .ie-amt input::-webkit-inner-spin-button,.kb #list .ie-amt input::-webkit-outer-spin-button,.kb #list .ie-sla input::-webkit-inner-spin-button,.kb #list .ie-sla input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .kb #list .ie-amt input.calcon{border:0!important;box-shadow:none!important}
 
 
