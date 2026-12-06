@@ -528,8 +528,8 @@ body.sel .kb .layout{padding-bottom:190px}
 
 /* 翌月へ回した元の支払：灰色・取り消し線 */
 .pay .row.st-deferred{background:repeating-linear-gradient(135deg,transparent 0 8px,color-mix(in srgb,var(--u-line) 35%,transparent) 8px 9px)}
-.pay .row.st-deferred .sico{border-style:dashed;color:var(--u-sub)}
-.pay .row.st-deferred .nm,.pay .row.st-deferred .amt{color:var(--u-sub);text-decoration:line-through;text-decoration-color:var(--u-sub)}
+.pay .row.st-deferred .sico,.pay .row.st-skipped .sico{border-style:dashed;color:var(--u-sub)}
+.pay .row.st-deferred .nm,.pay .row.st-deferred .amt,.pay .row.st-skipped .nm,.pay .row.st-skipped .amt{color:var(--u-sub);text-decoration:line-through;text-decoration-color:var(--u-sub)}
 .pay .row.st-deferred .slbl{color:var(--u-warn)}
 .pay .row.st-deferred .mtag,.pay .row.st-deferred .chip{opacity:.6}
 /* この期間のお金の流れ */
@@ -599,6 +599,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .adc-r:hover{background:var(--u-chip)}
 .pay .adc-d{font-weight:700;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .pay .adc-due{display:flex;align-items:center;gap:4px;font-size:var(--fs-xs);font-weight:500;color:var(--u-sub)}
+.pay .adc-r.skip .adc-a{color:var(--u-sub);font-weight:500}
 .pay .adc-late{font-style:normal;font-size:var(--fs-xs);font-weight:800;color:var(--u-danger);border:1px solid currentColor;border-radius:4px;padding:0 4px}
 .pay .adc-m{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:var(--fs-s);color:var(--u-sub)}
 .pay .adc-m b{color:var(--u-ink);font-weight:600}
@@ -654,6 +655,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .stbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-m);font-size:var(--fs-m);font-weight:700}
 .pay .stbar.paid{background:var(--u-ok2);color:var(--u-ok)}
 .pay .stbar.deferred{background:var(--u-warn2);color:var(--u-warn)}
+.pay .stbar.skipped{background:var(--u-chip);color:var(--u-sub)}
 .pay .stbar button{white-space:nowrap}
 /* シートのボタン */
 .pay .actions{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
@@ -1950,6 +1952,7 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 .pay #v-home .row.st-planned.over{--st-c:#d0453a;--st-bg:color-mix(in srgb,#d0453a 8%,var(--u-surface))}
 .pay #v-home .row.st-late{--st-c:#d0453a;--st-bg:color-mix(in srgb,#d0453a 12%,var(--u-surface))}
 .pay #v-home .row.st-deferred{--st-c:#d98a1c;--st-bg:color-mix(in srgb,#d98a1c 11%,var(--u-surface));background-image:repeating-linear-gradient(135deg,transparent 0 8px,color-mix(in srgb,#d98a1c 10%,transparent) 8px 9px)!important}
+.pay #v-home .row.st-skipped{--st-c:var(--u-sub);--st-bg:var(--u-surface)}
 .pay #v-home .row.st-paid .rname,.pay #v-home .row.st-paid .amt{color:var(--u-ink)}
 /* 未払（通常）の札も青に、前月延滞分は赤の塗り */
 .pay #v-home .row.st-planned:not(.over) .slbl{background:#3b5bdb!important;color:#fff!important;box-shadow:none!important}

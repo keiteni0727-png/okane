@@ -245,6 +245,13 @@
       rows = [],
       stalled = false,
       e = 0;
+    /* スキップした月（最後に払った後）は払わない。その月の利息は、次に払う月の利息にまとめて足す */
+    const lastPaid = allItems()
+      .filter(i => i.accountId === a.id && i.status === "paid")
+      .reduce((m, i) => (i.date > m ? i.date : m), "");
+    const skips = allItems().filter(i => i.accountId === a.id && i.status === "skipped" && i.date > lastPaid);
+    let carry = skips.filter(i => i.date < from).reduce((t, i) => t + interestFor(bal, rate, i.date), 0);
+    const skipBM = new Set(skips.filter(i => i.date >= from).map(bmOf));
     const applyEv = i => {
       if (bal <= 0) return;
       const interest = i.interest ?? interestFor(bal, rate, i.date);
@@ -271,10 +278,12 @@
       while (e < ev.length && ev[e].date <= d) applyEv(ev[e++]);
       if (bal <= 0) break;
       if (evBM.has(ym)) {
+        if (skipBM.has(ym)) carry += interestFor(bal, rate, d);
         ym = addMonths(ym, 1);
         continue;
       }
-      const interest = interestFor(bal, rate, d);
+      const interest = interestFor(bal, rate, d) + carry;
+      carry = 0;
       const sv = stepVal(a, ym, bal);
       let pr = a.repayType === "principal" ? sv : sv - interest;
       /* 計画（plan.js）・「もしも」の上乗せ：その月だけ・その月から毎月、元金に上乗せする */
@@ -420,6 +429,7 @@
         def += i.amount || 0;
         return;
       }
+      if (i.status === "skipped") return;
       n++;
       t += amtOf(i); // 払った支払は実際に払った額で数える（予定額と違っても、未払がずれないように）
       if (i.status === "paid") {
@@ -831,7 +841,7 @@
     $("cAlert").innerHTML = alertHTML();
     const st = periodStats(S.period);
     let its = [...st.its].sort(byDateAmt).filter(FILTER_FN[S.filter] || Boolean);
-    $("cFbar").innerHTML = `<div class="fline fchips">${[["all", "すべて"], ["unpaid", "未払"], ["late", "延滞"]].map(([v, l]) => `<button type="button" class="fchip3${S.filter === v ? " on" : ""}" data-f="${v}">${l}</button>`).join("")}<span class="fcnt">${its.length}件<b class="num">${yen(its.filter(i => i.status !== "deferred").reduce((s, i) => s + amtOf(i), 0))}</b></span></div>${its.length || S.filter !== "all" ? `<button type="button" class="u-btn sm padd" data-add="1" aria-label="支払を追加">＋<span class="lbl">支払を追加</span><span class="lbs">追加</span></button>` : ""}<div class="stlg"><span><i style="background:#3b5bdb"></i>未払</span><span><i style="background:#d0453a"></i>前月延滞分・期日超過</span><span><i style="background:#2e9a5e"></i>支払済</span><span><i style="background:#d98a1c"></i>翌月へ延滞</span></div>`;
+    $("cFbar").innerHTML = `<div class="fline fchips">${[["all", "すべて"], ["unpaid", "未払"], ["late", "延滞"]].map(([v, l]) => `<button type="button" class="fchip3${S.filter === v ? " on" : ""}" data-f="${v}">${l}</button>`).join("")}<span class="fcnt">${its.length}件<b class="num">${yen(its.filter(i => i.status !== "deferred").reduce((s, i) => s + amtOf(i), 0))}</b></span></div>${its.length || S.filter !== "all" ? `<button type="button" class="u-btn sm padd" data-add="1" aria-label="支払を追加">＋<span class="lbl">支払を追加</span><span class="lbs">追加</span></button>` : ""}<div class="stlg"><span><i style="background:#3b5bdb"></i>未払</span><span><i style="background:#d0453a"></i>前月延滞分・期日超過</span><span><i style="background:#2e9a5e"></i>支払済</span><span><i style="background:#d98a1c"></i>翌月へ延滞</span><span><i style="background:var(--u-sub)"></i>スキップ</span></div>`;
     if (!its.length)
       $("cList").innerHTML =
         S.filter !== "all"
@@ -867,14 +877,15 @@
   const DONE_KEY = "pay:done-open";
   function splitDone(its) {
     if (S.filter !== "all") return { done: [], rest: its };
-    const isDone = i => i.status === "paid" || i.status === "deferred";
+    const isDone = i => i.status === "paid" || i.status === "deferred" || i.status === "skipped";
     return { done: its.filter(isDone), rest: its.filter(i => !isDone(i)) };
   }
   function doneHeadHTML(done) {
     const open = isF(DONE_KEY),
       paid = done.filter(i => i.status === "paid"),
-      def = done.length - paid.length;
-    return `<div class="dayhead donehead fh" data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}">${FIC(!open)}<span class="dh-d">✓ 済んだ支払い ${done.length}件</span><span class="dh-m"><span class="dh-done">${paid.length ? `支払済 ${paid.length}件` : ""}${paid.length && def ? "・" : ""}${def ? `翌月へ ${def}件` : ""}</span></span><span class="dh-t num">${yen(paid.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
+      sk = done.filter(i => i.status === "skipped").length,
+      def = done.length - paid.length - sk;
+    return `<div class="dayhead donehead fh" data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}">${FIC(!open)}<span class="dh-d">✓ 済んだ支払い ${done.length}件</span><span class="dh-m"><span class="dh-done">${paid.length ? `支払済 ${paid.length}件` : ""}${paid.length && def ? "・" : ""}${def ? `翌月へ ${def}件` : ""}${(paid.length || def) && sk ? "・" : ""}${sk ? `スキップ ${sk}件` : ""}</span></span><span class="dh-t num">${yen(paid.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
   }
   /* 一覧の絞り込み：状態（未払・前月延滞分）。ボタンは一覧の上に常時表示（data-f で切り替え）
      前月延滞分＝前の月から回ってきた延滞分だけ。この月に払わず翌月へ回した分（deferred）は出さない */
@@ -892,7 +903,7 @@
   }
   /* 日付の見出し：その日の合計と、まだ払っていない分の支払方法ごとの額 */
   function dayHeadHTML(its, cur) {
-    const day = its.filter(x => x.date === cur && x.status !== "deferred");
+    const day = its.filter(x => x.date === cur && x.status !== "deferred" && x.status !== "skipped");
     const sum = day.reduce((s, x) => s + amtOf(x), 0);
     const un = day.filter(x => x.status === "planned");
     const byM = {};
@@ -911,6 +922,7 @@
       const l = i.deferredTo && findItem(i.deferredTo);
       return `延滞 → ${l ? md(l.it.date) + "に支払" : "翌月へ"}`;
     }
+    if (i.status === "skipped") return "スキップ";
     if (late) return over ? "延滞中・期日超過" : "延滞分・要支払";
     return over ? "期日超過" : "未払";
   }
@@ -919,8 +931,8 @@
     const c = catOf(i);
     const late = i.kind === "late";
     const over = i.status === "planned" && i.date < today();
-    const st = i.status === "paid" ? "paid" : i.status === "deferred" ? "deferred" : late ? "late" : "planned";
-    const ico = { paid: "✓", deferred: "→", late: "!", planned: "" }[st];
+    const st = i.status === "paid" ? "paid" : i.status === "deferred" ? "deferred" : i.status === "skipped" ? "skipped" : late ? "late" : "planned";
+    const ico = { paid: "✓", deferred: "→", skipped: "−", late: "!", planned: "" }[st];
     const lbl = stLbl(i, over, late);
     return `<div class="row st-${st}${over ? " over" : ""}${isKari(i) ? " kari" : ""}" data-edit="${i.id}" role="button" tabindex="0">
       <span class="sico" aria-hidden="true">${ico}</span>
@@ -933,7 +945,7 @@
      前月延滞分は区分に関係なく1行にまとめ、区分の行には入れない（二重に数えない） */
   const FLOW_ROWS = [["late", "前月延滞分"], ...COLS.map(c => [c, COL_L[c]])];
   function flowHTML(st) {
-    const live = st.its.filter(i => i.status !== "deferred");
+    const live = st.its.filter(i => i.status !== "deferred" && i.status !== "skipped");
     const by = c => live.filter(i => (i.kind === "late" ? "late" : colOf(i)) === c).reduce((s, i) => s + amtOf(i), 0);
     const { inc, cash, rest, real } = moneyOf(st);
     return `<button class="kv kvbtn" data-inc="${st.p}"><span>手取り（${md(st.s)}）${real ? '<span class="pill done">実績</span>' : '<span class="note">標準</span>'}</span><span class="num">${yen(inc)} <span class="edit">✎</span></span></button>
@@ -1067,7 +1079,7 @@
     const r = s.rows;
     const end = r.length && r[r.length - 1].after === 0 ? r[r.length - 1].date : null;
     const paid = allItems()
-      .filter(i => i.accountId === id && (i.date >= FIN.MIN_PERIOD + "-01" || i.imported) && i.status === "paid") // 下の「支払った」「うち利息」と同じ範囲
+      .filter(i => i.accountId === id && (i.date >= FIN.MIN_PERIOD + "-01" || i.imported) && (i.status === "paid" || i.status === "skipped")) // 下の「支払った」「うち利息」と同じ範囲（スキップも履歴に出す）
       .sort((x, y) => ((y.paidDate || y.date) < (x.paidDate || x.date) ? -1 : 1));
     /* 今後の予定・返済計画は「計画」にまとめたので、ここは履歴だけ */
     const body = accHistHTML(paid, a);
@@ -1103,14 +1115,15 @@
   /* 履歴：年ごとに折りたためる1件1行（日付｜残高の推移・内訳｜支払額） */
   function accHistHTML(paid, acc) {
     if (!paid.length) return `<div class="empty">支払いの履歴はまだありません</div>`;
-    const amt = i => (i.paidAmount ?? i.amount) || 0;
+    const amt = i => (i.status === "skipped" ? 0 : (i.paidAmount ?? i.amount) || 0);
     const n0 = v => Math.round(v).toLocaleString("ja-JP");
     const rowOf = i => {
       const d = i.paidDate || i.date;
-      const after = i.balanceBefore != null ? Math.max(0, i.balanceBefore - (i.principal || 0)) : null;
+      const sk = i.status === "skipped";
+      const after = i.balanceBefore != null ? Math.max(0, i.balanceBefore - (sk ? 0 : i.principal || 0)) : null;
       const md2 = s => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "");
-      const bd = [i.principal ? `元金 ${n0(i.principal)}` : "", i.interest ? `利息 ${n0(i.interest)}` : "", i.lateFee ? `延滞利息 ${n0(i.lateFee)}` : "", i.other ? `その他 ${n0(i.other)}` : ""].filter(Boolean).map(x => `<span class="nw">${x}</span>`).join("・");
-      return `<button type="button" class="adc-r${i.kind === "late" ? " late" : ""}" data-edit="${i.id}">
+      const bd = sk ? `<span class="nw">スキップ</span>` : [i.principal ? `元金 ${n0(i.principal)}` : "", i.interest ? `利息 ${n0(i.interest)}` : "", i.lateFee ? `延滞利息 ${n0(i.lateFee)}` : "", i.other ? `その他 ${n0(i.other)}` : ""].filter(Boolean).map(x => `<span class="nw">${x}</span>`).join("・");
+      return `<button type="button" class="adc-r${i.kind === "late" ? " late" : ""}${sk ? " skip" : ""}" data-edit="${i.id}">
         <span class="adc-d num">${md2(d)}${i.kind === "late" ? `<span class="adc-due"><i class="adc-late">延</i>${md2(dueOf(i))}</span>` : ""}</span>
         <span class="adc-m num">${i.balanceBefore != null ? `<span>残高 ${n0(i.balanceBefore)} → <b>${n0(after)}</b></span>` : ""}<span>${bd}</span></span>
         <span class="adc-a num">${yen(amt(i))}</span>
@@ -1600,6 +1613,7 @@
       $("p-save").onclick = e => (accMoved() ? saveItemSettings(ctx) : moneyOk("p", e.currentTarget) && paySave(ctx));
       $("p-ok").onclick = e => (accMoved() ? saveItemSettings(ctx) : moneyOk("p", e.currentTarget) && payDone(ctx));
       $("p-defer").onclick = () => openDefer(id);
+      $("p-skip").onclick = () => skipItem(id, $("k-memo").value);
       /* 切り替え：data-pp に入っている用事のときだけ出す */
       document.querySelectorAll("#sheetHost [data-ptab]").forEach(
         b =>
@@ -1719,7 +1733,7 @@
     const t = today();
     const tab = (k, l) => `<button type="button" data-ptab="${k}" aria-selected="${k === "pay"}">${l}</button>`;
     return `<div class="ad-top"><div><h3>${esc(it.name)}${fxTag(it)}${it.kind === "late" ? ' <span class="chip late">延滞分</span>' : ""}</h3><div class="note fxnote">${md(it.date)}（${wd(it.date)}）予定${it.method ? "・" + esc(it.method) : ""}${it.status === "planned" && it.fixed ? `<button type="button" class="u-btn txt sm" data-unfix="${it.id}">仮に戻す</button>` : ""}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
-  <div class="u-seg ptabs" role="tablist">${tab("pay", "支払う")}${tab("plan", "予定を直す")}${tab("late", "延滞にする")}</div>
+  <div class="u-seg ptabs" role="tablist">${tab("pay", "支払う")}${tab("plan", "予定を直す")}${tab("late", "延滞にする")}${it.kind === "late" ? "" : tab("skip", "スキップ")}</div>
   <div data-pp="pay plan"><div class="form af">${moneyFlat("p", moneyInit(it, a), "支払額")}</div>${debt ? `<div class="after" id="p-after"></div>` : ""}</div>
   <div data-pp="pay"><div class="form af">
     <div class="field"><label for="p-date">払った日</label><input type="date" id="p-date" value="${t}" max="${t}"></div>
@@ -1733,7 +1747,8 @@
     <div class="field" id="u-catf" ${it.accountId ? "hidden" : ""}><label for="u-cat">区分</label><select id="u-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), it.category || "post")}</select></div>
     <label class="cb"><input type="checkbox" id="u-late" ${it.kind === "late" ? "checked" : ""}>延滞分</label>
   </div></div>
-  <div class="actions"><div><button type="button" class="u-btn danger" id="u-del" data-pp="pay plan">削除</button></div><div><button type="button" class="u-btn pri" id="p-ok" data-pp="pay">支払済にする</button><button type="button" class="u-btn pri" id="p-save" data-pp="plan" hidden>予定を保存</button><button type="button" class="u-btn pri" id="p-defer" data-pp="late" hidden>延滞にして翌月へ</button></div></div>`;
+  <div data-pp="skip" hidden><div class="form af"><div class="field af2"><label for="k-memo">メモ</label><input id="k-memo" value="${esc(it.memo)}"></div></div></div>
+  <div class="actions"><div><button type="button" class="u-btn danger" id="u-del" data-pp="pay plan">削除</button></div><div><button type="button" class="u-btn pri" id="p-ok" data-pp="pay">支払済にする</button><button type="button" class="u-btn pri" id="p-save" data-pp="plan" hidden>予定を保存</button><button type="button" class="u-btn pri" id="p-defer" data-pp="late" hidden>延滞にして翌月へ</button><button type="button" class="u-btn pri" id="p-skip" data-pp="skip" hidden>スキップする</button></div></div>`;
   }
   /* 延滞分の振込先（支払い先の設定で登録）。項目ごとにコピーできる */
   function bankHTML(it, a) {
@@ -2000,6 +2015,37 @@
     await Promise.all([saveMonth(y1), y2 && y2 !== y1 ? saveMonth(y2) : null]);
   }
 
+  /* ---------- スキップ：今月は払わない（延滞にしない）。残高はそのまま、その月の利息は次に払う月に足す ---------- */
+  async function skipItem(id, memo) {
+    const f = findItem(id);
+    if (!f || f.it.status !== "planned") return;
+    const it = f.it;
+    const sn = snapOf(Object.keys(S.months)); // 今後の予定も作り直すので、全部の月を控える
+    const o = { ...it, status: "skipped", skippedAt: today(), memo: memo ?? it.memo };
+    delete o._m;
+    const ym = putItem(o);
+    const rg = it.accountId ? regenFuture([it.accountId]) : [];
+    closeSheet();
+    render();
+    toast(`${esc(it.name)} をスキップしました`, sn);
+    await saveMonths([...new Set([ym, ...rg])]);
+  }
+  async function unskip(id) {
+    const f = findItem(id);
+    if (!f) return;
+    const it = f.it;
+    const sn = snapOf(Object.keys(S.months));
+    const o = { ...it, status: "planned" };
+    delete o.skippedAt;
+    delete o._m;
+    const ym = putItem(o);
+    const rg = it.accountId ? regenFuture([it.accountId]) : [];
+    closeSheet();
+    render();
+    toast(`${esc(it.name)} のスキップを取り消しました`, sn);
+    await saveMonths([...new Set([ym, ...rg])]);
+  }
+
   /* ---------- 削除 ---------- */
   async function deleteItem(id) {
     const f = findItem(id);
@@ -2140,7 +2186,9 @@
     const stBar =
       f && it.status === "paid"
         ? `<div class="stbar paid"><span>✓ 支払済 ${it.paidDate ? md(it.paidDate) : ""}・${yen(it.paidAmount ?? it.amount)}</span><button class="u-btn sm" data-unpay="${it.id}">未払に戻す</button></div>`
-        : f && it.status === "deferred"
+        : f && it.status === "skipped"
+          ? `<div class="stbar skipped"><span>− スキップ${it.skippedAt ? ` ${md(it.skippedAt)}` : ""}</span><button class="u-btn sm" data-unskip="${it.id}">スキップを取り消す</button></div>`
+          : f && it.status === "deferred"
           ? `<div class="stbar deferred"><span>${(() => {
               const l = it.deferredTo && findItem(it.deferredTo);
               if (!l) return "→ 延滞にして翌月へ回しました";
@@ -2684,6 +2732,8 @@
     } else if (d.undefer) {
       closeSheet();
       undefer(d.undefer);
+    } else if (d.unskip) {
+      unskip(d.unskip);
     } else if (d.edit) {
       /* 支払い先の画面の履歴から開いたときは、閉じたら支払い先の画面に戻る */
       S.backAcc = t.closest(".adc-list") && S.ad ? S.ad.id : null;
