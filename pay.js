@@ -1124,7 +1124,7 @@
       const md2 = s => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "");
       const bd = sk ? `<span class="nw">スキップ</span>` : [i.principal ? `元金 ${n0(i.principal)}` : "", i.interest ? `利息 ${n0(i.interest)}` : "", i.lateFee ? `延滞利息 ${n0(i.lateFee)}` : "", i.other ? `その他 ${n0(i.other)}` : ""].filter(Boolean).map(x => `<span class="nw">${x}</span>`).join("・");
       return `<button type="button" class="adc-r${i.kind === "late" ? " late" : ""}${sk ? " skip" : ""}" data-edit="${i.id}">
-        <span class="adc-d num">${md2(d)}${i.kind === "late" ? `<span class="adc-due"><i class="adc-late">延</i>${md2(dueOf(i))}</span>` : ""}</span>
+        <span class="adc-d num">${i.kind === "late" ? `<i class="adc-late">延</i>${dueOf(i) ? `<small class="adc-due">${md2(dueOf(i))}→</small>` : ""}` : ""}${md2(d)}</span>
         <span class="adc-m num">${i.balanceBefore != null ? `<span>残高 ${n0(i.balanceBefore)} → <b>${n0(after)}</b></span>` : ""}<span>${bd}</span></span>
         <span class="adc-a num">${yen(amt(i))}</span>
       </button>`;
