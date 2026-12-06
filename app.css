@@ -1937,6 +1937,7 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 .pay #v-home .row .amt{font-size:var(--fs-l)}
 .pay #v-home .row .slbl{border-radius:999px!important}
 .pay #v-home .row .paybtn{border-radius:999px;padding:6px 16px;min-height:32px;font-size:var(--fs-s)}
+.pay #v-home .row .paybtn~.rgo,.pay #v-home .row .fxs{display:none}
 .pay .rbd{display:flex;flex-wrap:wrap}
 .pay .rbd>span{font-size:var(--fs-xs);border-radius:999px;padding:1px 8px;background:var(--u-chip);color:var(--u-sub)}
 .pay .rbd .pr{background:var(--u-ok2);color:var(--u-ok)} .pay .rbd .in{background:var(--u-warn2);color:var(--u-warn)}
@@ -2107,12 +2108,16 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
   .pay #v-home .row .nm{font-size:var(--fs-base)!important;line-height:1.3}
   .pay #v-home .row .rdate{display:none}
   .pay #v-home .row .sub{display:flex!important;gap:6px}
-  .pay #v-home .row .sub .chip,.pay #v-home .row .smet,.pay #v-home .row .smemo{display:none!important}
+  .pay #v-home .row .smet,.pay #v-home .row .smemo,.pay #v-home .row .nm .fxt,.pay #v-home .row .paybtn{display:none!important}
+  .pay #v-home .row .fxs{display:inline-flex}
+  .pay #v-home .row .paybtn~.rgo{display:inline}
+  .pay #v-home .row .nm{flex-wrap:nowrap;max-width:100%;overflow:hidden}
+  .pay #v-home .row .rname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .pay #v-home .row .rmain{min-width:0;width:100%}
   .pay #v-home .row .slbl{height:auto!important;padding:0!important;background:none!important;box-shadow:none!important;font-size:var(--fs-xs)!important;color:var(--st-c)!important;border-radius:0!important}
   .pay #v-home .row .rbd{display:none!important}
   .pay #v-home .row .rright{flex-direction:row!important;align-items:center}
   .pay #v-home .row .amt{font-size:var(--fs-base)!important}
-  .pay #v-home .row .paybtn{padding:4px 10px!important;min-height:28px!important;font-size:var(--fs-xs)!important}
   .pay #v-home .alert-h{padding:8px 12px}
   .pay #v-home .arow{grid-template-columns:auto minmax(0,1fr) auto auto!important;padding:6px 12px}
   .pay #v-home .arow .ad{display:none}

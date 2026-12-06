@@ -936,8 +936,8 @@
     return `<div class="row st-${st}${over ? " over" : ""}${isKari(i) ? " kari" : ""}" data-edit="${i.id}" role="button" tabindex="0">
       <span class="sico" aria-hidden="true">${ico}</span>
       <div class="rmain"><div class="nm">${showDate ? `<span class="rdate num">${md(i.date)}（${wd(i.date)}）</span>` : ""}<span class="rname">${esc(i.name)}</span>${i.manual && i.status === "planned" ? '<span class="edited" title="金額を変更済み">✎</span>' : ""}${fxTag(i)}</div>
-      <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div>${i.accountId && (i.principal || i.interest) ? `<div class="rbd"><span class="pr">元金 <b class="num">${yen(i.principal || 0)}</b></span><span class="in">利息 <b class="num">${yen((i.interest || 0) + (i.lateFee || 0))}</b>${i.lateFee ? `<small>（延滞 ${yen(i.lateFee)}）</small>` : ""}</span>${i.other ? `<span class="ot">${otherSplit(i, S.accounts[i.accountId], true)}</span>` : ""}${i.balanceBefore != null ? `<span class="bb">残高 ${yen(i.balanceBefore)} → <b class="num">${yen(Math.max(0, i.balanceBefore - (i.principal || 0)))}</b></span>` : ""}</div>` : ""}</div>
-      <div class="rright"><div class="amt">${yen(amtOf(i))}</div>${i.status === "planned" ? fxBtn(i) : '<span class="rgo" aria-hidden="true">›</span>'}</div>
+      <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${i.status === "planned" ? `<span class="fxs">${fxTag(i)}</span>` : ""}${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div>${i.accountId && (i.principal || i.interest) ? `<div class="rbd"><span class="pr">元金 <b class="num">${yen(i.principal || 0)}</b></span><span class="in">利息 <b class="num">${yen((i.interest || 0) + (i.lateFee || 0))}</b>${i.lateFee ? `<small>（延滞 ${yen(i.lateFee)}）</small>` : ""}</span>${i.other ? `<span class="ot">${otherSplit(i, S.accounts[i.accountId], true)}</span>` : ""}${i.balanceBefore != null ? `<span class="bb">残高 ${yen(i.balanceBefore)} → <b class="num">${yen(Math.max(0, i.balanceBefore - (i.principal || 0)))}</b></span>` : ""}</div>` : ""}</div>
+      <div class="rright"><div class="amt">${yen(amtOf(i))}</div>${i.status === "planned" ? fxBtn(i) : ""}<span class="rgo" aria-hidden="true">›</span></div>
     </div>`;
   }
   /* この期間のお金の流れ：手取り − 前月延滞分 − 区分ごとの支払（カード・消費者金融・その他）= 残るお金
@@ -1764,6 +1764,7 @@
       $("p-save").onclick = e => (accMoved() ? saveItemSettings(ctx) : moneyOk("p", e.currentTarget) && paySave(ctx));
       $("p-ok").onclick = e => (accMoved() ? saveItemSettings(ctx) : moneyOk("p", e.currentTarget) && payDone(ctx));
       $("p-defer").onclick = () => openDefer(id);
+      if ($("p-fix")) $("p-fix").onclick = e => moneyOk("p", e.currentTarget) && fixSave(ctx);
       $("p-skip").onclick = () => skipItem(id, $("k-memo").value);
       /* 切り替え：data-pp に入っている用事のときだけ出す */
       document.querySelectorAll("#sheetHost [data-ptab]").forEach(
@@ -1897,7 +1898,7 @@
     <div class="field" id="u-catf" ${it.accountId ? "hidden" : ""}><label for="u-cat">区分</label><select id="u-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), it.category || "post")}</select></div>
   </div></div>
   <div data-pp="skip" hidden><div class="form af"><div class="field af2"><label for="k-memo">メモ</label><input id="k-memo" value="${esc(it.memo)}"></div></div></div>
-  <div class="actions"><div><button type="button" class="u-btn danger" id="u-del" data-pp="pay plan">削除</button></div><div><button type="button" class="u-btn pri" id="p-ok" data-pp="pay">支払済にする</button><button type="button" class="u-btn pri" id="p-save" data-pp="plan" hidden>予定を保存</button><button type="button" class="u-btn pri" id="p-defer" data-pp="late" hidden>延滞にして翌月へ</button><button type="button" class="u-btn pri" id="p-skip" data-pp="skip" hidden>スキップする</button></div></div>`;
+  <div class="actions"><div><button type="button" class="u-btn danger" id="u-del" data-pp="pay plan">削除</button></div><div>${it.fixed ? "" : `<button type="button" class="u-btn" id="p-fix" data-pp="pay">確定</button>`}<button type="button" class="u-btn pri" id="p-ok" data-pp="pay">支払済にする</button><button type="button" class="u-btn pri" id="p-save" data-pp="plan" hidden>予定を保存</button><button type="button" class="u-btn pri" id="p-defer" data-pp="late" hidden>延滞にして翌月へ</button><button type="button" class="u-btn pri" id="p-skip" data-pp="skip" hidden>スキップする</button></div></div>`;
   }
   /* 延滞分の振込先（支払い先の設定で登録）。項目ごとにコピーできる */
   function bankHTML(it, a) {
