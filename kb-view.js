@@ -115,7 +115,6 @@ function render(fromAll) {
   renderList(mi);
   renderSettings();
   renderGraph();
-  renderFood();
   renderBudget();
   updateSel();
   fillMemos();
@@ -163,38 +162,6 @@ function renderKari() {
   if (!el) return;
   const k = typeof kariItems === "function" ? kariItems() : [];
   el.innerHTML = k.length ? `<button type="button" class="st-kari" data-kxopen="1">仮のまま ${k.length}件（${esc([...new Set(k.map(i => i.memo))].join("・"))}）→ 直す</button>` : "";
-}
-/* ホームの入口に出す数字：いまの月度の支出・件数・1日平均 */
-function spendNums() {
-  const m = thisPeriod();
-  const mi = items.filter(i => inPeriod(i.date, m));
-  const sum = sumOf(mi);
-  return { sum, n: mi.length, avg: Math.round(sum / (FIN.dayIndex(today(), m) + 1)) };
-}
-/* ---------- ホームの「今月の支出」：いまの月度の合計・前月比・多い分類・1日平均（家計簿のまとめ） ---------- */
-function dashSpendHTML() {
-  const m = thisPeriod();
-  const mi = items.filter(i => inPeriod(i.date, m)),
-    pi = items.filter(i => inPeriod(i.date, shiftM(m, -1)));
-  const sum = sumOf(mi),
-    psum = sumOf(pi);
-  const days = FIN.dayIndex(today(), m) + 1;
-  /* 前の月度の同じ日までと比べる（月の途中でも公平に） */
-  const [pps] = FIN.periodRange(shiftM(m, -1));
-  const pSame = sumOf(pi.filter(i => FIN.dayIndex(i.date, shiftM(m, -1)) < days));
-  const by = {};
-  mi.forEach(i => (by[i.category] = (by[i.category] || 0) + i.amount));
-  const top = Object.entries(by)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 4);
-  const mx = top.length ? top[0][1] : 1;
-  const d = sum - pSame;
-  if (!mi.length) return `<div class="ds-empty">この月度の明細はまだありません。家計簿の日付の行の＋から記録できます。</div>`;
-  return `<div class="ds-top"><div><span class="lb">${FIN.periodLabel(m)}の支出</span><b class="num">${yen(sum)}</b></div>
-    <div class="ds-cmp ${d > 0 ? "up" : "down"}"><span class="lb">前の月度の同じ日まで</span><b class="num">${d > 0 ? "＋" : d < 0 ? "−" : "±"}${yen(Math.abs(d))}</b><span class="s">${pps ? yen(pSame) : ""}</span></div></div>
-    <div class="ds-cats">${top.map(([c, v]) => `<div class="ds-c"><span class="ds-n">${emo(c)} ${esc(c)}</span><span class="ds-b"><i style="width:${(v / mx) * 100}%;background:${bcol(c)}"></i></span><b class="num">${yen(v)}</b></div>`).join("")}</div>
-    ${dashBudgetHTML()}
-    <div class="ds-foot"><span>1日平均 <b class="num">${yen(Math.round(sum / days))}</b></span><span>${mi.length}件</span><span>前の月度 合計 <b class="num">${yen(psum)}</b></span></div>`;
 }
 
 /* ---------- 明細の絞り込み（分類・支払い方法）：「絞り込み」ボタンで出るパネルの中身 ---------- */
@@ -627,6 +594,7 @@ const SET_IC = {
   cats: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
   mets: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
   inc: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
+  pacc: '<rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M2.5 10.5h19M6.5 15h4M6 3.5h12"/>',
   paym: '<path d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
   gen: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v4M10 15h4"/>',
   save: '<path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/><path d="m9.5 13.5 2 2 3.5-4"/>',

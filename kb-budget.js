@@ -9,7 +9,6 @@ const budget = { edit: false }; // 予算を書きかえ中か
 
 /* ---------- 取り出し ---------- */
 const catEntry = n => MASTER.cats.find(x => x.n === n);
-const metEntry = n => MASTER.mets.find(x => x.n === n);
 const budgetOf = c => catEntry(c)?.b || 0;
 /* カード＝締め日のある支払い先のうち、家計簿の支払い方法をつないだもの {id, name, close, off, pay} */
 const useCards = () => ((FIN.pay.useAccs && FIN.pay.useAccs()) || []).filter(a => linksOf(a.id).length);
@@ -133,12 +132,14 @@ function budgetHintHTML() {
   if (!x) return "";
   const a = Math.round(Number(x.amount) || 0),
     ac = entry.split ? splitSumOf(x.category) : a; // 分類の予算には、分けているときはその分類の行の分だけ
-  const orig = entry.mode === "edit" ? items.find(i => i.id === entry.id) : null;
+  /* 編集のときは元の明細（レシートごとなら分けた明細すべて）を引いてから足す */
+  const origs = entry.mode !== "edit" ? [] : items.filter(i => (entry.rid ? i.rid === entry.rid : i.id === entry.id)),
+    oid = new Set(origs.map(i => i.id));
   const out = [];
   const now = thisPeriod();
   const b = budgetOf(x.category);
   if (b && inPeriod(x.date, now)) {
-    const used = sumOf(items.filter(i => i.category === x.category && inPeriod(i.date, now) && i.id !== entry.id));
+    const used = sumOf(items.filter(i => i.category === x.category && inPeriod(i.date, now) && !oid.has(i.id)));
     const rest = b - used - ac,
       left = FIN.periodDays(now) - FIN.dayIndex(today(), now);
     out.push(
@@ -147,11 +148,11 @@ function budgetHintHTML() {
         : `<span class="bad">${emo(x.category)} ${esc(x.category)}の予算を <b class="num">${yen(-rest)}</b> 超えます</span>`,
     );
   }
-  /* カード：今回の締めの分に入るときだけ（編集なら元の額を引いてから足す） */
+  /* カード：今回の締めの分に入るときだけ */
   const cc = cardOfItem(x),
     cyc = cc && cardCycle(cc, today()),
     inCyc = d => !!cyc && d >= cyc.start && d <= cyc.end;
-  const cd = inCyc(x.date) ? cardData(cc.id, a - (orig && linkOf(orig) === cc.id && inCyc(orig.date) ? orig.amount : 0)) : null;
+  const cd = inCyc(x.date) ? cardData(cc.id, a - sumOf(origs.filter(i => linkOf(i) === cc.id && inCyc(i.date)))) : null;
   if (cd) out.push(`<span>💳 ${esc(cd.n)} 今回 <b class="num">${yen(cd.used)}</b><small>（${md(cd.cur.end)}締め・${md(cd.cur.pay)}払い）</small></span>`);
   return out.join("");
 }
@@ -166,25 +167,9 @@ function budgetToast(list) {
     const rest = b - sumOf(items.filter(i => i.category === c && inPeriod(i.date, now)));
     out.push(rest >= 0 ? `${c} 残り${yen(rest)}` : `${c} ${yen(-rest)}超え`);
   });
-  const cc = cardOfItem(list[0]);
-  const cd = cc ? cardData(cc.id) : null;
   return out.length ? "・" + out.join("・") : "";
 }
 
-/* ホームの「今月の支出」の下に出す一行（予算・カード） */
-function dashBudgetHTML() {
-  const g = budgetData(thisPeriod()),
-    out = [];
-  if (g.has) {
-    const rest = g.B - g.V;
-    out.push(rest >= 0 ? `<span>予算の残り <b class="num">${yen(rest)}</b>・今日から1日 <b class="num">${yen(perDay(rest, g.left))}</b></span>` : `<span class="bad">予算を <b class="num">${yen(-rest)}</b> 超えています</span>`);
-  }
-  useCards().forEach(c => {
-    const d = cardData(c.id);
-    out.push(`<span>💳 ${esc(d.n)} 今回 <b class="num">${yen(d.used)}</b></span>`);
-  });
-  return out.length ? `<button type="button" class="ds-bg" data-tab="budget">${out.join("")}<span class="ds-go" aria-hidden="true">›</span></button>` : "";
-}
 
 /* ---------- 描画 ---------- */
 const bgBar = (v, b, mark, over) =>
@@ -220,7 +205,6 @@ function bgCatsHTML(g) {
   if (budget.edit) return bgEditHTML(g);
   const pace = g.isNow && g.upto ? g.upto / g.dim : null;
   const rows = g.rows.filter(r => r.b || r.v).sort((a, b) => (b.b ? 1 : 0) - (a.b ? 1 : 0) || (b.b && a.b ? b.v / b.b - a.v / a.b : b.v - a.v));
-  const fg = Number(lsGet(KFG, 0)) || 0;
   return `<div class="gh">分類ごとの予算<button type="button" class="lnk" data-bg="edit">${g.has ? "変える" : "決める"}</button></div>${
     rows.length
       ? rows

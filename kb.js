@@ -16,10 +16,8 @@ const KB = "kakeibo.backup.v1"; // 取り消し用の直前の状態
 const KNOWN = "kakeibo.known.v2"; // クラウドにあると分かっている月（他の端末で消された月を見分ける）
 const KTAB = "kakeibo.tab"; // 最後に開いた画面（文字列のまま保存）
 const KAN = "okane.an"; // 旧「分析」の中で最後に開いた画面（移行用）
-const KANF = "okane.anfold"; // 左メニューの「家計簿」の項目をたたんでいるか
-const KPF = "okane.payfold"; // 左メニューの「支払い管理」の項目をたたんでいるか
 const AN = ["graph", "balance"]; // 旧「分析」にまとめていた画面（移行用）
-const KBV = ["list", "budget", "food", "graph"]; // 家計簿の画面
+const KBV = ["list", "budget", "graph"]; // 家計簿の画面
 const PAYV = ["home", "balance", "plan"]; // 支払い管理の画面（支払い・返済）
 const PAYT = ["dash", "home", "balance", "plan"]; // 支払いのデータ（pay.js）で描く画面：ホーム・支払い・返済
 const KKB = "okane.kb"; // 家計簿の中で最後に開いた画面
@@ -27,8 +25,7 @@ const KPAY = "okane.pay"; // 支払い管理の中で最後に開いた画面
 
 /* ---------- 決まった数字 ---------- */
 const TOMB_LIMIT = 40; // 月の文書の削除の印がこれを超えたら、丸ごと書き直す
-const MEMO_CHIPS = 8, // 入力欄の上に並べる直近のメモの数
-  MEMO_LIST = 60; // 入力候補（datalist）に入れるメモの数
+const MEMO_LIST = 60; // 入力候補（datalist）に入れるメモの数
 
 /* ===================== 小さな関数 ===================== */
 const $ = id => document.getElementById(id);
@@ -77,7 +74,6 @@ function dstr(d, b) {
 }
 const dow = d => new Date(d + "T00:00:00").getDay();
 const short = v => (v >= 10000 ? (v / 10000).toFixed(v >= 100000 ? 0 : 1) + "万" : yen(v));
-const isWide = () => window.matchMedia("(min-width:900px)").matches;
 const norm = s =>
   String(s || "")
     .normalize("NFKC")
@@ -265,10 +261,10 @@ const csSplit = v => {
 /* 支払い方法も大分類と中分類の2段（明細は method＝大分類・msub＝中分類。中分類の並びは KS.msubs） */
 const msubsOf = m => (KS && KS.msubs && KS.msubs[m]) || [];
 const metLabel = (m, s) => (s ? `${m} › ${s}` : m);
-/* 支払い方法 → 支払い先（支払いの画面。KS.mlink {"大分類|中分類": 支払い先ID}。中分類なしは "大分類|"）
-   締め日は支払い先の側で決める。中分類につないでいなければ大分類のつなぎ先を使う */
+/* 支払い方法 → 支払い先（支払いの画面。KS.mlink {"大分類|中分類": 支払い先ID}）
+   締め日は支払い先の側で決める。中分類なしはつながない */
 const mlKey = (m, s) => `${m}|${s || ""}`;
-const linkOf = i => (KS && KS.mlink && (KS.mlink[mlKey(i.method, i.msub)] || KS.mlink[mlKey(i.method, "")])) || "";
+const linkOf = i => (i.msub && KS && KS.mlink && KS.mlink[mlKey(i.method, i.msub)]) || "";
 const linksOf = acc => Object.keys((KS && KS.mlink) || {}).filter(k => KS.mlink[k] === acc).map(k => metLabel(...csSplit(k)));
 /* 大分類と中分類を選ぶ欄の中身（大分類だけ・中分類つき）。分類は csOpts、支払い方法は msOpts */
 const csOpts = (c0, s0, none) => treeOpts(CATS, subsOf, c0, s0, none);
@@ -291,7 +287,7 @@ function normKS(x) {
   const o = { v: Number(x.v) || 0, subs: {}, msubs: {}, mlink: {}, look: {}, kinds: Array.isArray(x.kinds) ? uniq(x.kinds) : KINDS0.slice(), mkind: {}, fixed: [] };
   if (x.subs && typeof x.subs === "object") Object.keys(x.subs).forEach(k => (o.subs[k] = uniq(x.subs[k])));
   if (x.msubs && typeof x.msubs === "object") Object.keys(x.msubs).forEach(k => (o.msubs[k] = uniq(x.msubs[k])));
-  if (x.mlink && typeof x.mlink === "object") Object.keys(x.mlink).forEach(k => str(x.mlink[k]) && (o.mlink[k] = str(x.mlink[k])));
+  if (x.mlink && typeof x.mlink === "object") Object.keys(x.mlink).forEach(k => csSplit(k)[1] && str(x.mlink[k]) && (o.mlink[k] = str(x.mlink[k])));
   if (x.look && typeof x.look === "object")
     Object.keys(x.look).forEach(k => {
       const l = x.look[k] || {},
@@ -313,10 +309,6 @@ function normKS(x) {
 }
 function saveRulesLocal() {
   lsSet(KR, rules);
-}
-function saveRules() {
-  saveRulesLocal();
-  queuePush();
 }
 /* 取り消し用に、変更前の明細を控える */
 function snap() {
@@ -602,8 +594,6 @@ function prevItems(p, match) {
   return items.filter(i => inPeriod(i.date, pm) && (upto === Infinity || FIN.dayIndex(i.date, pm) < upto) && (!match || match(i)));
 }
 const sameDay = p => p === thisPeriod();
-/* 差の札：同じ日までのときはそう書く */
-const cmpLabel = p => (sameDay(p) ? "前の月度の同じ日まで" : "前月比");
 
 /* ---------- グラフの集計 ---------- */
 function periodMonths() {

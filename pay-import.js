@@ -2,7 +2,7 @@
   設定 → 支払い・返済の設定 → 「Notionから取り込む」で、Notionから書き出したCSVを選ぶ。
   ・支払済（Yes）で、今日までの行だけを取り込む（未来の予定・未払は取り込まない）
   ・サブカテゴリ（a_SMBCゴールド など）を支払い先に当てはめる。当てはまらない支払い先は、画面で選び直せる
-  ・元金・利息・支払前残高をそのまま記録する。いまの残高は変えない（imported の印をつけ、残高に反映済みとしない）
+  ・元金・利息・支払前残高をそのまま記録する。いまの残高は支払の履歴から自動で入れ直す（pay.js chainSave）
   ・すでにアプリにある支払（同じ支払い先・近い日付・同じ金額）は二重に取り込まない
   列：支出,金額,カテゴリ,サブカテゴリ,支払日,支払方法,支払済,メモ,支払い対象,支払予定,元金,利息,支払前残高 */
 (() => {
@@ -159,7 +159,7 @@
         date: x.date,
         amount: x.amount,
         accountId: a ? accId : null,
-        category: a ? a.category || "other" : x.late ? "other" : "other",
+        category: (a && a.category !== "other" && a.category) || "post",
         method: x.method,
         /* 元の請求で延滞の行が見つかったもの＝「延滞→翌月へ」、延滞の行＝「延滞分」として支払済 */
         status: x.lateRow ? "deferred" : "paid",
@@ -172,7 +172,7 @@
         balanceBefore: a ? src.before : null,
         memo: x.memo,
         applied: false,
-        imported: true, // 取り込んだ履歴：いまの残高には反映しない
+        imported: true, // 取り込んだ履歴
         source: "notion",
       });
     });
@@ -201,7 +201,7 @@
       <div class="mu">すでにアプリにある分 ${p.dup}件・取り込まない支払い先 ${p.skip}件は除きます。未来の分・未払の分は取り込みません。</div></div>
       <div class="imp-h">支払い先の当てはめ</div>
       <div class="imp-map">${p.subs.map(s => `<div class="imp-r"><span class="imp-s">${esc(s)}</span>${opt(s)}</div>`).join("")}</div>
-      <div class="mu imp-note">元金・利息・支払前残高も記録し、返済の進み具合（借りた合計・増えた額・返した割合）と支払い先の履歴に反映します。いまの残高は変わりません。</div>
+      <div class="mu imp-note">元金・利息・支払前残高も記録し、返済の進み具合と支払い先の履歴に反映し、いまの残高も履歴から入れ直します。</div>
       <div class="row sp imp-acts"><button class="u-btn txt" data-impcancel="1">やめる</button><button class="u-btn pri" data-impgo="1"${p.items.length ? "" : " disabled"}>${p.items.length}件を取り込む</button></div>`;
   }
   async function go() {
@@ -209,18 +209,22 @@
     const p = plan();
     if (!p.items.length) return;
     const yms = [...new Set(p.items.map(i => i.date.slice(0, 7)))];
-    const before = P.snapOf(yms, []);
+    const accIds = [...new Set(p.items.map(i => i.accountId).filter(Boolean))];
+    const before = P.snapOf(yms, accIds);
     p.items.forEach(i => P.putItem(i));
     P.render();
     const ok = await P.saveMonths(yms);
+    await P.chainSave(accIds); // いまの残高を支払の履歴から入れ直す
     imp.rows = null;
     imp.map = {};
     render();
     U.toast(`${p.items.length}件の支払の履歴を取り込みました${ok ? "" : "（保存し直しを待っています）"}`, {
       undo: async () => {
         Object.entries(before.m).forEach(([ym, v]) => (P.S.months[ym] = v || { items: [] }));
+        Object.entries(before.a).forEach(([id, v]) => v && (P.S.accounts[id] = v));
         P.render();
-        await P.saveMonths(yms);
+        await Promise.all([P.saveMonths(yms), ...accIds.map(P.saveAcc)]);
+        await P.chainSave(accIds);
       },
     });
   }

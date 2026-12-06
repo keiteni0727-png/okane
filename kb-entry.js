@@ -104,7 +104,7 @@ function entryHTML() {
   </div>
   <div id="ieSplit">${splitHTML()}</div>
   <div class="ie-hint" id="ieHint" aria-live="polite">${budgetHintHTML()}</div>
-  <div class="ie-ft"><button type="button" class="u-btn sm" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分けない" : "分ける"}</button><span id="ieImg">${imgFormHTML()}</span><span class="ie-sp"></span>${ed ? `<button type="button" class="u-btn sm txt danger" data-iedel="1">削除</button>` : ""}<button type="button" class="u-btn sm pri ie-save" id="ieSave" data-iesave="1">${go}</button></div>
+  <div class="ie-ft"><button type="button" class="u-btn sm" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分けない" : "分ける"}</button><span id="ieImg">${imgFormHTML()}</span><span class="ie-sp"></span>${ed ? `<button type="button" class="u-btn sm danger" data-iedel="1">削除</button>` : ""}<button type="button" class="u-btn sm pri ie-save" id="ieSave" data-iesave="1">${go}</button></div>
 </div>`;
 }
 /* 開いたままの書きかえ（全体を描き直すと入力中の欄から外れるので、変わったところだけ） */
@@ -457,12 +457,15 @@ async function imgGet(id) {
   if (d) imgCache[id] = d;
   return d;
 }
-/* ほかの明細が使っていなければ消す */
+/* ほかの明細が使っていなければ消す。「元に戻す」で明細が戻ることがあるので、知らせが消えてから確かめて消す */
 function imgDrop(id) {
-  if (!id || items.some(i => i.img === id)) return;
-  delete imgCache[id];
-  if (kbDb) kbDb.doc("rcimg/" + id).delete().catch(() => {});
-  else localStorage.removeItem(IMG_LS + id);
+  if (!id) return;
+  setTimeout(() => {
+    if (items.some(i => i.img === id)) return;
+    delete imgCache[id];
+    if (kbDb) kbDb.doc("rcimg/" + id).delete().catch(() => {});
+    else localStorage.removeItem(IMG_LS + id);
+  }, 10000);
 }
 /* 画像を画面いっぱいに出す（押すか Esc で閉じる） */
 async function imgShow(id, src) {

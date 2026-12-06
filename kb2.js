@@ -190,6 +190,24 @@ function kbSaveAll() {
   saveKSLocal();
   save();
 }
+/* 設定で消す前の控え。返す関数を呼ぶと、明細・マスタ・家計簿の設定をその時に戻す（「元に戻す」用） */
+function kbKeep() {
+  const b = { items, j: JSON.stringify({ KS, MASTER, rules }) };
+  return () => {
+    const o = JSON.parse(b.j);
+    items = b.items;
+    KS = o.KS;
+    MASTER = o.MASTER;
+    rules = o.rules;
+    applyMaster();
+    kbSaveAll();
+    saveKS();
+    saveMaster();
+    render();
+    if (!$("rulepanel").hidden) renderSettings();
+    U.toast("元に戻しました");
+  };
+}
 
 /* ===================== 固定費 =====================
   {id, n:名前, a:金額（毎回変わるものは最初の額）, cat, day:毎月何日（31=末日）, met, vary:毎回変わる, memo, last:入れ終わった月 YYYY-MM, until:この月で終わり}
@@ -274,7 +292,6 @@ function kb2Settings(pg) {
   el.innerHTML = pg === "kexp" ? expHTML() : pg === "sub" ? subHTML() : fixHTML();
 }
 const kRe = () => kb2Settings(setting.tab);
-const optsOf = (arr, v) => arr.map(x => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join("");
 const DAY_OPTS = v => Array.from({ length: 31 }, (_, k) => k + 1).map(d => `<option value="${d}"${d === v ? " selected" : ""}>${d === 31 ? "末日" : d + "日"}</option>`).join("");
 
 function fixHTML() {
@@ -497,11 +514,12 @@ document.addEventListener("click", e => {
       return;
     }
     const o = KS.fixed.find(x => x.id === kx.form.id);
+    const undo = kbKeep();
     KS.fixed = KS.fixed.filter(x => x.id !== kx.form.id);
     kx.form = null;
     saveKS();
     kRe();
-    return toast(`「${o ? o.n : ""}」を削除しました（今までの明細は残ります）`);
+    return U.toast(`「${o ? o.n : ""}」を削除しました（今までの明細は残ります）`, { undo });
   }
   if (d.kxkfix) {
     const el = $("kxk-" + d.kxkfix),
@@ -599,7 +617,7 @@ function subMoveRefs(c, old, to) {
   KS.fixed.forEach(f => f[K.fk] === c && f[K.fs] === old && (f[K.fs] = to));
   if (kx.subK === "mets" && KS.mlink) {
     const a = mlKey(c, old), b = mlKey(c, to);
-    if (KS.mlink[a] && !KS.mlink[b]) KS.mlink[b] = KS.mlink[a];
+    if (to && KS.mlink[a] && !KS.mlink[b]) KS.mlink[b] = KS.mlink[a];
     delete KS.mlink[a];
   }
   if (entry.open && entry.d[K.ik] === c && entry.d[K.is] === old) entry.d[K.is] = to;
@@ -630,12 +648,13 @@ function subRename(k, nn) {
   toast(ex ? `「${old}」を「${nn}」にまとめました（明細 ${n}件）` : `「${old}」を「${nn}」に変えました（明細 ${n}件）`);
 }
 function subDelete(old, to) {
+  const undo = kbKeep();
   const c = kx.subOf,
     L = subSet(c, subList(c).filter(x => x !== old));
   const n = subMoveRefs(c, old, to);
   kx.sdel = null;
   subSave();
-  toast(`「${old}」を削除しました${n ? `（明細 ${n}件を${to ? `「${to}」` : "中分類なし"}に）` : ""}`);
+  U.toast(`「${old}」を削除しました${n ? `（明細 ${n}件を${to ? `「${to}」` : "中分類なし"}に）` : ""}`, { undo });
   return L;
 }
 function subAdd() {
@@ -668,7 +687,7 @@ document.addEventListener("click", e => {
     c = kx.subOf;
   if (d.kxsdel) {
     const old = subList(c)[+d.kxsdel];
-    if (!subCnt(c, old)) return subDelete(old, "");
+    if (!subCnt(c, old)) return arm("ks" + c + old, b, "もう一度押すと削除") || subDelete(old, "");
     kx.sdel = { old, to: subList(c).find(x => x !== old && /^その他/.test(x)) || subList(c).find(x => x !== old) || "" };
     kRe();
   } else if (d.kxsok && kx.sdel) subDelete(kx.sdel.old, kx.sdel.to);

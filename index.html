@@ -73,19 +73,6 @@
     </div>
   </section>
 
-  <!-- 食費：朝・昼・夜・おやつ別に見て、減らせる額を探す（kb-food.js） -->
-  <section class="view" id="v-food">
-    <div class="fd-col">
-      <div class="card" id="fdGoal"></div>
-      <div class="card" id="fdCut"></div>
-      <div class="card" id="fdWeek"></div>
-    </div>
-    <div class="fd-col">
-      <div class="card" id="fdUse"></div>
-      <div class="card" id="fdTag"></div>
-      <div class="card" id="fdShop"></div>
-    </div>
-  </section>
 </div>
 </div>
 
@@ -93,21 +80,6 @@
 <div class="wrap" id="payWrap">
   <div id="status" class="status" hidden></div>
 
-  <!-- ホーム（開いて最初に出る画面）：完済への道のり・今日やること・今月のお金・今月の支出 -->
-  <section id="v-dash" class="v2 vdash">
-    <div class="d-hello" id="dHello"></div>
-    <nav class="dnav" id="dNav" aria-label="ページ"></nav>
-    <div class="dgrid">
-      <div class="dcol">
-        <div id="dGoal"></div>
-        <div class="panel dtoday"><div class="panel-h"><h2>近いうちの支払い</h2><button type="button" class="lnk" data-tab="home">支払いを見る ›</button></div><div id="dToday"></div></div>
-      </div>
-      <div class="dcol">
-        <div class="panel dmoney"><div class="panel-h"><h2>今月のお金</h2><span class="note" id="dPer"></span></div><div id="dMoney"></div></div>
-        <div class="panel dspend"><div class="panel-h"><h2>今月の支出</h2><button type="button" class="lnk" data-tab="list">家計簿を見る ›</button></div><div id="dSpend"></div></div>
-      </div>
-    </div>
-  </section>
 
   <!-- 支払い（概要＋毎月の支払い） -->
   <section id="v-home" class="v2">
@@ -118,18 +90,8 @@
         <div class="panel plist">
           <div class="ptoolbar"><div id="cFbar"></div></div>
           <div id="cList" class="pcards"></div>
-          <div class="tablewrap pctable"><table class="ptable" id="cTable"></table></div>
         </div>
       </div>
-      <aside class="pside">
-        <div class="panel pweeks" id="cWeeks"></div>
-        <div id="hNext"></div>
-        <div class="panel pflow" data-foldbox="flow">
-          <div class="panel-h fold-h" data-fold="flow" role="button" tabindex="0"><h2>この期間のお金の流れ</h2></div>
-          <div class="cf" id="cFlow"></div>
-          <div class="pnote"><button type="button" class="notefold" data-notefold aria-expanded="false">ⓘ 集計のしかた</button><div class="note cnote" hidden></div></div>
-        </div>
-      </aside>
     </div>
   </section>
 
@@ -145,20 +107,7 @@
           <div class="panel-h"><h2>支払い先</h2><button type="button" class="u-btn sm padd" id="mAdd">＋ 支払い先を追加</button></div>
           <div id="bGroups"></div>
         </div>
-        <button type="button" class="panel bplan" data-tab="plan"><span class="bp-i" aria-hidden="true">＋</span><span class="bp-t"><b>補填したらどうなる？</b><span>月ごと・支払い先ごとに上乗せして、完済の早まり方と減る利息を「計画」で試せます</span></span><span class="bp-go" aria-hidden="true">›</span></button>
-        <div class="panel broad" data-foldbox="road">
-          <div class="panel-h fold-h" data-fold="road" role="button" tabindex="0"><h2>毎月の返済が軽くなっていく日</h2><span class="note">いまの返済条件のまま（家賃などは除く）</span></div>
-          <div class="chartbox" id="pChart"></div>
-          <div class="timeline" id="pRoad"></div>
-        </div>
       </div>
-      <aside class="pside">
-        <div class="panel outlook">
-          <div class="panel-h"><h2>完済の見通し</h2><span class="note">いまの返済条件のまま</span></div>
-          <div id="olTop"></div>
-          <div class="ol-int" id="olInt"></div>
-        </div>
-      </aside>
     </div>
   </section>
 
@@ -180,7 +129,6 @@
 </div></div>
 <div id="sbbk" hidden></div>
 <div class="sbed" id="sbed" hidden role="dialog" aria-modal="true" aria-label="選んだ明細の変更"></div>
-<div id="planSheet" class="plsheet" hidden></div>
 <button type="button" id="toTop" class="totop hide" aria-label="ページの先頭に戻る" tabindex="-1" aria-hidden="true"><span aria-hidden="true">↑</span>トップへ</button>
 <datalist id="memos"></datalist>
 <div id="rbk" hidden></div>
@@ -218,7 +166,6 @@
 <script src="pay.js"></script>
 <script src="pay-import.js"></script>
 <script src="plan.js"></script>
-<script src="kb-food.js"></script>
 <script src="kb-budget.js"></script>
 <script src="kb.js"></script>
 <script src="kb-view.js"></script>

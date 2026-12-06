@@ -70,7 +70,9 @@ function applySel() {
 function deleteSel() {
   snap();
   const n = ledger.sel.size;
+  const imgs = items.filter(i => ledger.sel.has(i.id) && i.img).map(i => i.img);
   items = items.filter(i => !ledger.sel.has(i.id));
+  imgs.forEach(imgDrop);
   ledger.sel.clear();
   save();
   toast(n + "件を削除しました", true);
@@ -87,7 +89,8 @@ function showInList(k, sub) {
 }
 
 /* ---------- マスタ ---------- */
-function mRenameApply(kind, old, nn) {
+/* undo を渡すと（移して削除したとき）、知らせに「元に戻す」を付ける */
+function mRenameApply(kind, old, nn, undo) {
   const f = kind === "cats" ? "category" : "method",
     L = MASTER[kind],
     idx = L.findIndex(x => x.n === old),
@@ -105,11 +108,9 @@ function mRenameApply(kind, old, nn) {
   applyMaster();
   saveMasterLocal();
   save();
-  setM(
-    ex >= 0
-      ? `「${old}」を「${nn}」に統合しました（明細 ${k}件）`
-      : `「${old}」を「${nn}」に変更しました（明細 ${k}件）`,
-  );
+  const msg = ex >= 0 ? `「${old}」を「${nn}」に統合しました（明細 ${k}件）` : `「${old}」を「${nn}」に変更しました（明細 ${k}件）`;
+  if (undo) U.toast(msg, { undo });
+  else setM(msg);
   render();
 }
 function mRename(i, nn) {
@@ -160,10 +161,11 @@ function mDelete(i, btn) {
     return;
   }
   if (arm("m" + setting.kind + i, btn, "もう一度押すと削除")) return;
+  const undo = kbKeep();
   L.splice(i, 1);
   applyMaster();
   saveMaster();
-  setM(`「${x.n}」を削除しました`);
+  U.toast(`「${x.n}」を削除しました`, { undo });
   render();
 }
 function mAdd() {
@@ -401,7 +403,7 @@ function clickMaster(t, d) {
   } else if (d.mcok) {
     const c = setting.merge;
     setting.merge = null;
-    if (c) mRenameApply(c.kind, c.old, c.nn);
+    if (c) mRenameApply(c.kind, c.old, c.nn, kbKeep());
   } else if (d.mcno) {
     setting.merge = null;
     render();
@@ -507,8 +509,6 @@ Object.assign(FIN.kb, {
   render,
   setTab,
   settingsOpen,
-  dashSpend: () => dashSpendHTML(),
-  spendNums: () => spendNums(),
   /* その月度に現金で払った額（支払いの「残るお金」から引く） */
   cashIn: p => sumOf(items.filter(i => i.method === FIN.CASH && inPeriod(i.date, p))),
   /* 支払い先（締め日あり）の、その支払日に払う当月利用分 */
