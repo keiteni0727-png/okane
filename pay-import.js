@@ -212,7 +212,7 @@
     const accIds = [...new Set(p.items.map(i => i.accountId).filter(Boolean))];
     const before = P.snapOf(yms, accIds);
     p.items.forEach(i => P.putItem(i));
-    const rl = P.relink(); // 延滞の行が取り込み済みで飛ばされたときも、元の請求とつなぐ
+    const rl = P.relink().yms; // 延滞の行が取り込み済みで飛ばされたときも、元の請求とつなぐ
     P.render();
     const ok = await P.saveMonths([...new Set([...yms, ...rl])]);
     await P.chainSave(accIds); // いまの残高を支払の履歴から入れ直す
