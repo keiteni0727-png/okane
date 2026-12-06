@@ -399,7 +399,7 @@ function graphSummaryHTML(g) {
     if (rest > 0) top.push(["その他", rest]);
     const mx = Math.max(1, ...rows.map(r => r[1]));
     h +=
-      `<div class="gh">構成比と${cur ? "前月比" : "月平均"}<small>タップでその項目だけ表示</small></div><div class="donutwrap">${donutSVG(top, tot)}<div class="lg2 col">${top.map(([k, v]) => `<span><i style="background:${bcol(k)}"></i>${esc(k)} <b class="num">${Math.round((v / tot) * 100)}%</b></span>`).join("")}</div></div>` +
+      `<div class="gh">構成比と${cur ? "前月比" : "月平均"}</div><div class="donutwrap">${donutSVG(top, tot)}<div class="lg2 col">${top.map(([k, v]) => `<span><i style="background:${bcol(k)}"></i>${esc(k)} <b class="num">${Math.round((v / tot) * 100)}%</b></span>`).join("")}</div></div>` +
       `<div class="mt8">${rows.map(([k, v]) => itemRowHTML(g, k, v, mx)).join("")}</div>`;
   }
   if (sel && tot && gSubs(sel).length) h += subBreakHTML(g);

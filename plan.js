@@ -103,8 +103,7 @@
       if (tab === "mon") return monthHTML(base, now, plan, inc, has);
       if (tab === "drop") return `<div class="pv-one"><div class="panel pv-drop"><div class="panel-h"><h2>毎月の返済が軽くなる月</h2><span class="note">手取り ${yen(inc)}<button type="button" class="pv-lk" data-inc="${FIN.currentPeriod()}">変更</button></span></div>${dropHTML(now, inc, plan)}</div>${outlookMini(now)}</div>`;
       return `<div class="pv-two"><div class="panel pv-chart"><div class="panel-h"><h2>借金の残高の減り方</h2><span class="note">${has ? '<i class="lg base"></i>補填なし <i class="lg now"></i>補填あり' : "いまの条件のまま"}</span></div>${chartSVG(base, now, has)}</div><div class="panel pv-tl"><div class="panel-h"><h2>支払い先ごとの完済</h2><span class="note">早い順</span></div>${timelineHTML(base, now, has)}</div></div>`;
-    })()}
-    <div class="mu pl-note">計算は支払いの返済予定表と同じ（利息＝残高×年利×前月の日数÷365）。補填は、その月の元金に上乗せします。</div>`;
+    })()}`;
   }
   /* ---------- 月ごと・補填：月をえらぶ → その月に残るお金 → 支払い先を押して補填 ---------- */
   function monthHTML(base, now, plan, inc, has) {
@@ -154,7 +153,7 @@
         ${plan.living ? `<div><span>− 生活費</span><b class="num">${yen(plan.living)}</b></div>` : ""}
         <div class="pm-left ${L < 0 ? "ng" : ""}"><span>この月に残るお金</span><b class="num">${yen(L)}</b></div>
       </div>
-      <div class="pm-lh">支払い先<span>押すと補填を入れられます</span></div>
+      <div class="pm-lh">支払い先</div>
       <div class="pm-accs">${rows.map(rowHTML).join("")}</div>
     </div>`;
     return `<div class="pm">

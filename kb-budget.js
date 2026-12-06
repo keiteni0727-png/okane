@@ -225,7 +225,7 @@ function bgCatsHTML(g) {
 }
 /* 予算を書きかえる：分類ごとの入力欄（空にすると予算なし） */
 function bgEditHTML(g) {
-  return `<div class="gh">分類ごとの予算を決める<small>月度あたり・空にすると予算なし</small></div>
+  return `<div class="gh">分類ごとの予算を決める</div>
   <div class="bg-ed">${CATS.map(c => {
     const r = g.rows.find(x => x.c === c) || { b: 0, avg: 0 };
     const sug = r.avg ? Math.round((r.avg * 0.9) / 500) * 500 : 0;
@@ -236,7 +236,7 @@ function bgEditHTML(g) {
 /* カード（締め日・上限は支払いの画面の支払い先で決める） */
 function bgCardsHTML() {
   const ds = useCards().map(c => cardData(c.id));
-  const head = `<div class="gh">クレカの使いすぎ防止<small>締めまでに使った額 ＝ 次の支払いの当月利用分</small></div>`;
+  const head = `<div class="gh">クレカの使いすぎ防止</div>`;
   if (!ds.length)
     return head + `<p class="mu fd-note">締め日のある支払い先につないだ支払い方法はありません</p>`;
   /* これから払う当月利用分の合計（支払日の近い順） */

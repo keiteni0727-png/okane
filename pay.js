@@ -104,7 +104,7 @@
     Object.entries(S.accounts)
       .map(([id, a]) => ({ id, ...a }))
       .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
-  const debtAccs = () => accList().filter(a => a.active !== false && a.repayType && a.repayType !== "none");
+  const debtAccs = () => accList().filter(a => a.active !== false && hasBal(a)); // 返済中（残高を持つ）支払い先
   function allItems() {
     const out = [];
     for (const [ym, doc] of Object.entries(S.months)) (doc.items || []).forEach(it => out.push({ ...it, _m: ym }));
@@ -159,6 +159,11 @@
     return `家賃 ${withAmt ? `<b class="num">${yen(rent)}</b>` : yen(rent)}・当月 ${withAmt ? `<b class="num">${yen(use)}</b>` : yen(use)}`;
   }
   const isDebt = a => !!(a && a.repayType && a.repayType !== "none");
+  /* 定額（利息なし）で残高を持つ支払い先（奨学金・個人など）：払った額だけ残高が減る（元金＝払った額） */
+  const isFlat = a => !!(a && a.repayType === "none" && a.balance != null);
+  const hasBal = a => isDebt(a) || isFlat(a);
+  /* 残高を減らす額：元金。定額で元金が入っていない支払は、払った額（延滞利息を除く） */
+  const prOf = (i, a) => i.principal ?? (isFlat(a) ? Math.max(0, ((i.status === "paid" ? (i.paidAmount ?? i.amount) : i.amount) || 0) - (i.lateFee || 0)) : 0);
   const amtOf = i => (i.status === "paid" ? (i.paidAmount ?? i.amount) : i.amount) || 0;
   const byDateAmt = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : amtOf(b) - amtOf(a));
   const incomeOf = p => S.cfg.incomeBy?.[p] ?? S.cfg.income ?? 0;
@@ -212,8 +217,8 @@
     return v;
   }
   function schedule(a, opt = {}) {
-    if (!a || !a.balance || a.balance <= 0 || !a.repayType || a.repayType === "none")
-      return { rows: [], stalled: false };
+    if (!a || !a.balance || a.balance <= 0 || !hasBal(a)) return { rows: [], stalled: false };
+    const rate = isDebt(a) ? a.rate : 0; // 定額（利息なし）は利息なし
     // 今期までに登録済みの未払と延滞分を先に反映し、次の給料日以降は残高・年利・支払い先の設定の条件で計算する
     // 延滞分（元金がわかるもの）は、払えばその分だけ残高が減るので、期日に返済として入れる
     const from = nextStart();
@@ -222,7 +227,6 @@
         i.accountId === a.id &&
         i.status === "planned" &&
         i.id !== opt.skip &&
-        !i.noBal && // 残高に反映しない支払（管理を始める前の延滞分など）は残高を減らさない
         (i.date < from || i.manual || i.kind === "late"),
     );
     // 次の給料日以降に手で直した（確定した）支払がある月は、その支払がその月の返済。同じ月の返済を二重に数えない
@@ -243,7 +247,7 @@
       e = 0;
     const applyEv = i => {
       if (bal <= 0) return;
-      const interest = i.interest ?? interestFor(bal, a.rate, i.date);
+      const interest = i.interest ?? interestFor(bal, rate, i.date);
       let pr = i.principal;
       if (pr == null) {
         if (i.kind === "late") return;
@@ -270,7 +274,7 @@
         ym = addMonths(ym, 1);
         continue;
       }
-      const interest = interestFor(bal, a.rate, d);
+      const interest = interestFor(bal, rate, d);
       const sv = stepVal(a, ym, bal);
       let pr = a.repayType === "principal" ? sv : sv - interest;
       /* 計画（plan.js）・「もしも」の上乗せ：その月だけ・その月から毎月、元金に上乗せする */
@@ -427,7 +431,7 @@
     return { p, s, e, its, t, paid, unpaid: t - paid, late, def, n, np };
   }
   function outlookData() {
-    const acc = debtAccs().filter(a => a.balance > 0);
+    const acc = debtAccs().filter(a => a.balance > 0 && a.category !== "personal"); // 個人からの借入は総残高に入れない
     const start = ymOf(nextStart());
     const rows = acc.map(a => {
       const r = S.sched[a.id]?.rows || [];
@@ -471,19 +475,19 @@
      追加借入・リボの増加として「増えた額」に数える。返した割合＝返した元金 ÷（はじめの残高＋増えた額） */
   function progressOf(a) {
     const its = allItems()
-      .filter(i => i.accountId === a.id && i.status === "paid" && (i.applied || i.imported) && (!i.noBal || i.imported))
+      .filter(i => i.accountId === a.id && i.status === "paid" && (i.applied || i.imported))
       .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
-    const paid = its.reduce((t, i) => t + (i.principal || 0), 0);
+    const paid = its.reduce((t, i) => t + prOf(i, a), 0);
     const pre = its.filter(isPrepay).reduce((t, i) => t + (i.principal || 0), 0);
     const pts = its.filter(i => i.balanceBefore != null);
     let inc = 0;
     for (let k = 1; k < pts.length; k++) {
-      const exp = pts[k - 1].balanceBefore - (pts[k - 1].principal || 0);
+      const exp = pts[k - 1].balanceBefore - prOf(pts[k - 1], a);
       if (pts[k].balanceBefore > exp + 1) inc += pts[k].balanceBefore - exp;
     }
     if (pts.length) {
       const last = pts[pts.length - 1];
-      const exp = last.balanceBefore - (last.principal || 0);
+      const exp = last.balanceBefore - prOf(last, a);
       if ((a.balance || 0) > exp + 1) inc += (a.balance || 0) - exp;
     }
     const start = pts.length ? pts[0].balanceBefore : (a.balance || 0) + paid;
@@ -1059,7 +1063,7 @@
     if (!box || !S.ad) return;
     const id = S.ad.id;
     const a = { id, ...S.accounts[id] };
-    const debt = isDebt(a) && a.balance > 0;
+    const debt = hasBal(a) && a.balance > 0;
     const s = debt ? schedule(a) : { rows: [] };
     const r = s.rows;
     const end = r.length && r[r.length - 1].after === 0 ? r[r.length - 1].date : null;
@@ -1077,7 +1081,7 @@
     const ints = allItems().filter(i => i.accountId === id && i.status === "paid" && i.date >= FIN.MIN_PERIOD + "-01");
     const intPaid = ints.reduce((t, i) => t + (i.interest || 0) + (i.lateFee || 0), 0);
     const payPaid = ints.reduce((t, i) => t + ((i.paidAmount ?? i.amount) || 0), 0);
-    const pg = isDebt(a) ? progressOf(a) : null;
+    const pg = hasBal(a) ? progressOf(a) : null;
     const pct = pg && pg.total ? Math.round(pg.rate * 100) : null;
     const st = [
       end ? ["完済予定", ymLabel(ymOf(end))] : debt ? ["完済予定", "見込みなし"] : null,
@@ -1249,12 +1253,19 @@
     const p = allItems()
       .filter(i => i.accountId === it.accountId && i.id !== it.id && i.balanceBefore != null && i.status === "paid" && (i.date < it.date || (i.date === it.date && (it.status !== "paid" || (i.paidDate || "") < (it.paidDate || "")))))
       .sort((x, y) => (x.date !== y.date ? (x.date < y.date ? 1 : -1) : (x.paidDate || "") < (y.paidDate || "") ? 1 : -1))[0];
-    if (p) return Math.max(0, p.balanceBefore - (p.principal || 0)) + (it.toRevo || 0);
+    if (p) return Math.max(0, p.balanceBefore - prOf(p, a)) + (it.toRevo || 0);
     return it.balanceBefore ?? (a.balance || 0) + (it.applied ? it.principal || 0 : 0) + (it.toRevo || 0);
+  }
+  /* 定額（利息なし）の支払を支払済にしたとき：元金＝払った額（延滞利息を除く）、支払前残高は前の支払からつなぐ */
+  function flatPaid(n, a) {
+    n.principal = Math.max(0, ((n.paidAmount ?? n.amount) || 0) - (n.lateFee || 0));
+    n.interest = 0;
+    if (n.balanceBefore == null) n.balanceBefore = prevBal(n, a);
+    n.applied = true;
   }
   /* 支払前残高を直したら、それがいちばん新しい支払なら支払い先の残高も合わせる（リボを増やして残高が変わったときなど）。合わせたら true */
   function bbSync(n, a) {
-    if (!isDebt(a) || n.balanceBefore == null || n.noBal) return false;
+    if (!isDebt(a) || n.balanceBefore == null) return false;
     const id = n.accountId,
       its = allItems().filter(i => i.accountId === id && i.id !== n.id);
     if (its.some(i => i.applied && i.date > n.date)) return false;
@@ -1271,9 +1282,9 @@
   function rechain(id) {
     const a = S.accounts[id];
     const out = { yms: [], acc: false };
-    if (!isDebt(a)) return out;
+    if (!hasBal(a)) return out;
     const its = allItems()
-      .filter(i => i.accountId === id && i.status === "paid" && !i.noBal)
+      .filter(i => i.accountId === id && i.status === "paid")
       .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : (x.paidDate || "") < (y.paidDate || "") ? -1 : 1));
     let prev = null;
     its.forEach(i => {
@@ -1285,7 +1296,7 @@
         delete n._m;
         out.yms.push(putItem(n));
       }
-      prev = Math.max(0, bb - (i.principal || 0));
+      prev = Math.max(0, bb - prOf(i, a));
     });
     if (prev != null && a.balance !== prev) {
       S.accounts[id] = { ...a, balance: prev };
@@ -1309,7 +1320,7 @@
     if (ren.size) saveMonths([...ren]);
     chainSave(debtAccs().map(a => a.id));
   }
-  const hasChain = id => allItems().some(i => i.accountId === id && i.status === "paid" && !i.noBal && i.balanceBefore != null);
+  const hasChain = id => allItems().some(i => i.accountId === id && i.status === "paid" && i.balanceBefore != null);
   /* 支払を保存したあと：つながりを入れ直し、残高が変わったら今後の予定も作り直す。保存は呼んだ側の月とあわせて */
   async function chainSave(ids, skipYms = []) {
     const yms = new Set(),
@@ -1733,10 +1744,6 @@
   /* 支払前・支払後の残高と、完済までの回数の見込み */
   function payAfter({ it, a, debt }) {
     if (!debt) return;
-    if (it.noBal) {
-      $("p-after").innerHTML = `<span>この支払は残高に反映しません（管理を始める前の分）</span>`;
-      return;
-    }
     const pr = Number($("p-pr").value) || 0;
     const before = $("p-bb") && $("p-bb").value !== "" ? Number($("p-bb").value) || 0 : a.balance || 0;
     const after = Math.max(0, before - pr);
@@ -1811,6 +1818,7 @@
     };
     delete nit._m;
     if (debt) nit.applied = true; // 残高は支払の履歴から自動（rechain）
+    if (!debt && isFlat(a)) flatPaid(nit, a);
     const ym = putItem(nit);
     const linkYms = syncLinked(nit); // 延滞分の内訳を元の請求にも入れる
     const ch = chainSave([it.accountId], [ym]);
@@ -2214,6 +2222,7 @@
     const sn = snapOf([old, ymOf(date)], [it.accountId, accountId]);
     if (old && old !== ymOf(date)) dropItem(it.id);
     if (n.status === "paid" && isDebt(a)) n.applied = true; // 残高は支払の履歴から自動（rechain）
+    if (n.status === "paid" && isFlat(a)) flatPaid(n, a);
     const ym = putItem(n);
     const linkYms = syncLinked(n);
     const bc = n.status === "planned" && ctx.moneyDirty && isDebt(a) && bbSync(n, a);
@@ -2474,11 +2483,11 @@
           a.payDay &&
           !have.has(a.id) &&
           (a.payment || a.principalPay) &&
-          (a.repayType === "none" || a.balance > 0 || a.extra > 0),
+          (isFlat(a) ? a.balance > 0 : a.repayType === "none" || a.balance > 0 || a.extra > 0),
       )
       .map(a => {
         const date = bizDay(`${ym}-${pad(Math.min(a.payDay, last))}`);
-        const debt = a.repayType && a.repayType !== "none" && a.balance > 0;
+        const debt = hasBal(a) && a.balance > 0;
         if (isDebt(a) && !debt)
           return {
             id: uid(),
@@ -2502,10 +2511,10 @@
         const row = debt ? schedule(a).rows.find(r => !r.fixed && r.bm === ym) : null;
         const bal = row ? row.before : a.balance;
         const sv = stepVal(a, ym, bal);
-        let int = row ? row.interest : debt ? interestFor(bal, a.rate, date) : null;
+        let int = row ? row.interest : debt ? interestFor(bal, isDebt(a) ? a.rate : 0, date) : null;
         let pr = row
           ? row.principal
-          : a.repayType === "principal"
+          : a.repayType === "principal" || isFlat(a)
             ? Math.min(sv, bal)
             : a.repayType === "level"
               ? Math.max(0, Math.min(bal, sv - int))
