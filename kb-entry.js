@@ -535,9 +535,9 @@ function memoStats() {
 }
 let sugAt = -1; // キーボードで選んでいる候補
 function memoSug(q) {
-  const k = memoKey(q),
-    all = memoStats();
-  if (!k) return all.sort((a, b) => b.last.localeCompare(a.last) || b.c - a.c).slice(0, 6); // 何も打っていないときは最近使った順
+  const k = memoKey(q);
+  const all = k ? memoStats() : [];
+  if (!k) return []; // 打ち始めてから出す（空のときは下のボタンを隠さない）
   return all
     .filter(o => o.k.includes(k) && o.n !== q)
     .sort((a, b) => (b.k.startsWith(k) ? 1 : 0) - (a.k.startsWith(k) ? 1 : 0) || b.c - a.c || b.last.localeCompare(a.last))
