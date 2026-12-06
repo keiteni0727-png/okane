@@ -1316,9 +1316,54 @@
     return out;
   }
   /* 読み込んだら1回だけ、すべての返済中の支払い先の残高のつながりを入れ直す（前の版のずれも直す） */
+  /* 延滞にした請求（deferred の deferredTo）と延滞分（late の origin）のつながりを直す。
+     片方しか指していないものは指し返し、どちらも見つからないものは、同じ支払い先で元の期日（dueDate・名前の日付）が合う延滞分と結ぶ */
+  function relink() {
+    const byId = new Map(allItems().map(i => [i.id, i]));
+    const ch = new Set();
+    const put = n => {
+      delete n._m;
+      byId.set(n.id, n);
+      ch.add(putItem(n));
+    };
+    const okDef = d => byId.get(d.deferredTo)?.kind === "late";
+    const okLate = l => byId.get(l.origin)?.status === "deferred";
+    [...byId.values()].forEach(l => {
+      if (l.kind !== "late" || !okLate(l)) return;
+      const o = byId.get(l.origin);
+      if (!okDef(o)) put({ ...o, deferredTo: l.id });
+      if (!l.dueDate) put({ ...byId.get(l.id), dueDate: o.date });
+    });
+    [...byId.values()].forEach(d => {
+      if (d.status !== "deferred" || !okDef(d)) return;
+      const l = byId.get(d.deferredTo);
+      if (!okLate(l)) put({ ...l, origin: d.id, dueDate: l.dueDate || d.date });
+    });
+    const base = s => (s || "").replace(/\s*[（(][^）)]*[）)]\s*$/, "");
+    const keyOf = i => i.accountId || base(i.name);
+    const free = [...byId.values()].filter(l => l.kind === "late" && !okLate(l));
+    [...byId.values()]
+      .filter(d => d.status === "deferred" && !okDef(d))
+      .sort((x, y) => (x.date < y.date ? -1 : 1))
+      .forEach(d => {
+        const tag = md(d.date);
+        const hit = free
+          .filter(l => keyOf(l) === keyOf(d) && l.date > d.date)
+          .map(l => ({ l, k: l.dueDate === d.date || new RegExp(`[（(]${tag}[）)]\\s*$`).test(l.name || "") ? 0 : 1 }))
+          .filter(x => !x.k || daysBetween(d.date, x.l.date) <= 62)
+          .sort((x, y) => x.k - y.k || (x.l.date < y.l.date ? -1 : 1))[0];
+        if (!hit) return;
+        free.splice(free.indexOf(hit.l), 1);
+        put({ ...d, deferredTo: hit.l.id });
+        put({ ...hit.l, origin: d.id, dueDate: hit.l.dueDate || d.date });
+      });
+    return [...ch];
+  }
   function chainOnce() {
     if (S.chained || !S.db || !S.loaded.m || !S.loaded.a) return;
     S.chained = true;
+    const rl = relink();
+    if (rl.length) saveMonths(rl);
     /* 前の版の延滞分の名前「〇〇（10月分）」を「〇〇(10/10)」（延滞する前の期日）に直す */
     const ren = new Set();
     allItems().forEach(i => {
@@ -2855,7 +2900,7 @@
     },
     months: () => Object.keys(S.months), // 月度の選択肢に入れる月
     /* Notionからの取り込み（pay-import.js）で使う */
-    imp: { S, accList, allItems, putItem, saveMonths, saveAcc, chainSave, snapOf, render, uid, CAT, toast },
+    imp: { S, accList, allItems, putItem, saveMonths, saveAcc, chainSave, relink, snapOf, render, uid, CAT, toast },
     /* 計画（plan.js）で使う */
     fold: { isF, togF, FIC },
     plan: { S, accList, schedule, saveCfg, nextStart, interestFor, incomeOf, CAT, toast, putItem, saveMonth, uid, render, isDebt, bizDay },
