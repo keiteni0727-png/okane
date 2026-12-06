@@ -11,7 +11,7 @@ const budget = { edit: false }; // 予算を書きかえ中か
 const catEntry = n => MASTER.cats.find(x => x.n === n);
 const metEntry = n => MASTER.mets.find(x => x.n === n);
 const budgetOf = c => catEntry(c)?.b || 0;
-/* カード＝締め日のある支払い先のうち、家計簿の支払い方法をつないだもの {id, name, close, off, pay, cap} */
+/* カード＝締め日のある支払い先のうち、家計簿の支払い方法をつないだもの {id, name, close, off, pay} */
 const useCards = () => ((FIN.pay.useAccs && FIN.pay.useAccs()) || []).filter(a => linksOf(a.id).length);
 const cardById = id => (id && useCards().find(a => a.id === id)) || null;
 const cardOfItem = i => (i ? cardById(linkOf(i)) : null);
@@ -60,7 +60,7 @@ function cardData(id, extra = 0) {
     cy = cardCycle(c, addDays(cy.start, -1));
   }
   const prev = cardCycle(c, addDays(cur.start, -1));
-  return { id, n, c, cur, used, days, done, left, proj, bills, prevUsed: usedIn(prev), cap: c.cap || 0, rest: (c.cap || 0) - used };
+  return { id, n, c, cur, used, days, done, left, proj, bills, prevUsed: usedIn(prev) };
 }
 
 /* 支払い先（締め日あり）の、その支払日に払う分：つないだ支払い方法で締めまでに使った額 */
@@ -152,13 +152,7 @@ function budgetHintHTML() {
     cyc = cc && cardCycle(cc, today()),
     inCyc = d => !!cyc && d >= cyc.start && d <= cyc.end;
   const cd = inCyc(x.date) ? cardData(cc.id, a - (orig && linkOf(orig) === cc.id && inCyc(orig.date) ? orig.amount : 0)) : null;
-  if (cd && cd.cap)
-    out.push(
-      cd.rest >= 0
-        ? `<span>💳 ${esc(cd.n)}の上限まで <b class="num">${yen(cd.rest)}</b><small>（${md(cd.cur.end)}締め）</small></span>`
-        : `<span class="bad">💳 ${esc(cd.n)}の上限を <b class="num">${yen(-cd.rest)}</b> 超えます</span>`,
-    );
-  else if (cd) out.push(`<span>💳 ${esc(cd.n)} 今回 <b class="num">${yen(cd.used)}</b><small>（${md(cd.cur.end)}締め・${md(cd.cur.pay)}払い）</small></span>`);
+  if (cd) out.push(`<span>💳 ${esc(cd.n)} 今回 <b class="num">${yen(cd.used)}</b><small>（${md(cd.cur.end)}締め・${md(cd.cur.pay)}払い）</small></span>`);
   return out.join("");
 }
 /* 保存したときの知らせに足す一言 */
@@ -174,7 +168,6 @@ function budgetToast(list) {
   });
   const cc = cardOfItem(list[0]);
   const cd = cc ? cardData(cc.id) : null;
-  if (cd && cd.cap && list.some(i => i.date >= cd.cur.start)) out.push(cd.rest >= 0 ? `${cd.n} 上限まで${yen(cd.rest)}` : `${cd.n} 上限を${yen(-cd.rest)}超え`);
   return out.length ? "・" + out.join("・") : "";
 }
 
@@ -188,7 +181,7 @@ function dashBudgetHTML() {
   }
   useCards().forEach(c => {
     const d = cardData(c.id);
-    out.push(`<span${d.cap && d.rest < 0 ? ' class="bad"' : ""}>💳 ${esc(d.n)} 今回 <b class="num">${yen(d.used)}</b>${d.cap ? ` / ${yen(d.cap)}` : ""}</span>`);
+    out.push(`<span>💳 ${esc(d.n)} 今回 <b class="num">${yen(d.used)}</b></span>`);
   });
   return out.length ? `<button type="button" class="ds-bg" data-tab="budget">${out.join("")}<span class="ds-go" aria-hidden="true">›</span></button>` : "";
 }
@@ -273,16 +266,11 @@ function bgCardsHTML() {
   );
 }
 function cardBlockHTML(d) {
-  const { n, c, cur, used, left, proj, cap, rest, days, done, prevUsed } = d;
-  const pace = done / days;
-  let msg;
-  if (!cap) msg = prevUsed ? `<p class="mu fd-note">前回の締めは ${yen(prevUsed)}</p>` : "";
-  else if (rest < 0) msg = `<p class="fd-big bad">上限を <b class="num">${yen(-rest)}</b> 超えています<small>締めの ${md(cur.end)} まで、このカードは使わない日に</small></p>`;
-  else
-    msg = `<p class="fd-big">締めまで1日 <b class="num">${yen(perDay(rest, left))}</b> まで<small>上限まで あと ${yen(rest)}・残り${left}日</small></p>${proj > cap ? `<p class="mu fd-note bad">このペースだと締めまでに ${yen(proj)}（上限を ${yen(proj - cap)} 超え）。</p>` : `<p class="mu fd-note">このペースなら締めまでに約 ${yen(proj)}。</p>`}`;
+  const { n, c, cur, used, prevUsed } = d;
+  const msg = prevUsed ? `<p class="mu fd-note">前回の締めは ${yen(prevUsed)}</p>` : "";
   return `<div class="bg-card"><div class="bg-ch"><span class="ico" aria-hidden="true">💳</span><div class="cell"><b>${esc(n)}</b><small class="mu">${dayLabel(c.close)}締め・${c.off === 2 ? "翌々月" : "翌月"}${dayLabel(c.pay)}払い・${esc(linksOf(d.id).join("・"))}</small></div><button type="button" class="lnk" data-bgacc="${esc(d.id)}">設定</button></div>
-    <div class="nm bg-cn"><span class="bg-cl">今回の締め<small class="mu">${md(cur.start)}〜${md(cur.end)}・${md(cur.pay)}に払う</small></span><span class="num"><b>${yen(used)}</b>${cap ? `<small> / ${yen(cap)}</small>` : ""}</span></div>
-    ${cap ? bgBar(used, cap, pace, rest < 0) : ""}${msg}</div>`;
+    <div class="nm bg-cn"><span class="bg-cl">今回の締め<small class="mu">${md(cur.start)}〜${md(cur.end)}・${md(cur.pay)}に払う</small></span><span class="num"><b>${yen(used)}</b></span></div>
+    ${msg}</div>`;
 }
 /* ---------- 操作 ---------- */
 function budgetSave() {

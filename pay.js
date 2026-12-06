@@ -2877,7 +2877,6 @@
     `${fld("a-close", "締め日", `<select id="a-close">${opt([["0", "なし"], ...DAY_OPTS], String(a.close || 0))}</select>`, "acl")}
     ${fld("a-off", "支払う月", `<select id="a-off">${opt([["1", "翌月"], ["2", "翌々月"]], String(a.payOff || 1))}</select>`, "acl")}
     ${fld("a-day", "支払日", `<select id="a-day">${opt(DAY_OPTS, String(Math.min(31, a.payDay || DEFAULT_ACC_DAY)))}</select>`)}
-    ${fld("a-cap", "1回の締めの予算", num("a-cap", a.cap, "なし"), "acl")}
     ${lk.length ? fld("", "家計簿でつないだ支払い方法", `<div class="aflk">${lk.map(l => `<span>${esc(l.split(" › ").pop())}</span>`).join("")}</div>`, "full acl") : ""}`,
   )}
   ${sec(
@@ -2928,7 +2927,6 @@
       payDay: numOrNull($("a-day").value),
       close: $("a-cat").value === "cardx" ? 0 : Number($("a-close").value) || 0, // 返済のみのカードは締めない
       payOff: Number($("a-off").value) === 2 ? 2 : 1,
-      cap: numOrNull($("a-cap").value),
       method: $("a-me").value,
       limit: numOrNull($("a-lim").value),
       memo: $("a-memo").value,
@@ -2940,6 +2938,7 @@
       active: $("a-act").checked,
     };
     delete d.startBalance;
+    delete d.cap; // 前の版の「締め1回の上限」
     /* 元金・刻みを変えたときだけ、いまの残高を「毎月返す元金」の基準にする */
     const slSame = a.slideBal > 0 && d.principalPay === a.principalPay && d.slideStep === a.slideStep && d.slideDown === a.slideDown;
     d.slideBal = d.slideStep > 0 && d.slideDown > 0 ? (slSame ? a.slideBal : d.balance || 0) : null;
@@ -3457,7 +3456,7 @@
     useAccs: () =>
       accList()
         .filter(a => a.active !== false && a.category !== "cardx" && a.close > 0)
-        .map(a => ({ id: a.id, name: a.name, close: a.close, off: a.payOff === 2 ? 2 : 1, pay: a.payDay || DEFAULT_ACC_DAY, cap: a.cap || 0 })),
+        .map(a => ({ id: a.id, name: a.name, close: a.close, off: a.payOff === 2 ? 2 : 1, pay: a.payDay || DEFAULT_ACC_DAY })),
     editAcc: id => editAccount(id),
     catCol: c => colKey(c),
     accCount: () => accList().filter(a => a.active !== false).length,
