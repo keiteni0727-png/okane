@@ -816,9 +816,15 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .afs h4{margin:0 0 2px;font-size:var(--fs-s);font-weight:700;color:var(--u-ink)}
 .pay .aflk{display:flex;flex-wrap:wrap;gap:6px;min-height:var(--h-in);align-items:center}
 .pay .aflk span{display:inline-flex;align-items:center;height:var(--h-chip);padding:0 10px;border-radius:999px;background:var(--u-accent2);color:var(--u-acct);font-size:var(--fs-s);font-weight:600}
-.pay .aflab{font-size:var(--fs-s);font-weight:600;color:var(--u-sub);line-height:1.3}
-.pay .afv{display:flex;align-items:center;height:var(--h-in);font-size:var(--fs-l)}
+.pay .afsum{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:var(--fs-s);color:var(--u-sub)}
+.pay .afsum b{margin-left:4px;font-size:var(--fs-base);color:var(--u-ink)}
 .pay .form.af .totf input{font-weight:700;font-size:var(--fs-l)!important}
+@media (max-width:899px){
+  .pay .actions.act3{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px}
+  .pay .actions.act3>div{display:contents}
+  .pay .actions.act3 #p-ok{grid-column:1/-1;grid-row:1}
+  .pay .actions.act3 button{padding:0 8px;min-width:0}
+}
 .pay .afbn{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px}
 @media (min-width:900px){
   .pay .form.af{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -836,8 +842,6 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .ro{background:transparent;border-style:dashed;color:var(--u-sub)}
 .pay .memo-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
 .pay .memo-row .cb{height:40px;white-space:nowrap}
-.pay .nobal{font-size:var(--fs-s);margin-top:-2px}
-.pay .nobal .note{font-size:var(--fs-xs)}
 .pay #e-money{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .pay .sumline{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 10px;background:var(--u-accent2);border-radius:var(--r-m);font-size:var(--fs-m);flex-wrap:wrap}
 .pay .sumline b{font-size:var(--fs-l)}
@@ -1211,8 +1215,6 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .pay .rd .note{font-size:var(--fs-m)}
   .pay .sheet h3{font-size:var(--fs-xl)}
   .pay .cb{font-size:var(--fs-l)}
-  .pay .nobal{font-size:var(--fs-base)}
-  .pay .nobal .note{font-size:var(--fs-m)}
   .pay .sumline{font-size:var(--fs-l)}
   .pay .sumline b{font-size:var(--fs-xl)}
   .pay .after{font-size:var(--fs-base)}
