@@ -2040,6 +2040,7 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 }
 .pay .pv-one>*,.pay .pv-two>*{grid-area:auto!important}
 /* 入力欄の見出し：短く、自動計算は小さな印 */
+.pay .lautov{font-size:var(--fs-xs);font-weight:500;color:var(--u-sub);margin-left:6px}
 .pay .lauto{font-size:var(--fs-xs);font-weight:700;color:var(--u-acct);background:var(--u-accent2);border-radius:3px;padding:0 4px;margin-left:5px;vertical-align:1px}
 /* スマホの支払い・編集シート：画面いっぱい、上の見出しと下のボタンは固定、欄は2列でそろえる */
 @media (max-width:639px){

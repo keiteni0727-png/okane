@@ -1489,7 +1489,7 @@
   /* 延滞分だけ、延滞手数料の欄と根拠の一行を出す */
   function feeHTML(P, m) {
     if (!m.late) return "";
-    return `<div class="field"><label for="${P}-fee">延滞利息<small class="lauto">自動</small></label><input type="number" id="${P}-fee" inputmode="numeric" value="${m.lateFee ?? ""}"></div>
+    return `<div class="field"><label for="${P}-fee">延滞利息<small class="lauto">自動</small><small class="lautov num" id="${P}-feeauto"></small></label><input type="number" id="${P}-fee" inputmode="numeric" value="${m.lateFee ?? ""}"></div>
   <div class="feenote full" id="${P}-feenote"></div>`;
   }
   /* 支払の編集：区切りの中に並べる形（支払総額・支払前残高 → 元金・利息・当月利用分 → 合計の一行） */
@@ -1501,7 +1501,7 @@
         : f("-amt", amtLabel || "支払額", m.amount, "af2 totf");
     return `${f("-tot", m.late ? "支払総額（延滞利息こみ）" : "支払総額", m.total, "af2 totf")}
   ${f("-pr", "元金", m.principal)}
-  <div class="field"><label for="${P}-in">利息<small class="lauto">自動</small></label><input type="number" id="${P}-in" inputmode="numeric" value="${m.interest ?? ""}"></div>
+  <div class="field"><label for="${P}-in">利息<small class="lauto">自動</small><small class="lautov num" id="${P}-inauto"></small></label><input type="number" id="${P}-in" inputmode="numeric" value="${m.interest ?? ""}"></div>
   <div class="field"><label for="${P}-bb">支払前残高</label><input type="number" id="${P}-bb" inputmode="numeric" data-def="${m.bbDef ?? ""}" value="${m.balanceBefore ?? ""}"></div>
   ${f("-oth", "当月利用分", (m.otherKind === "家賃" ? m.otherUse : m.other) || "", "", "0")}
   ${m.revoOk || m.toRevo ? `<div class="field"><label for="${P}-rv">リボに回した</label><input type="number" id="${P}-rv" inputmode="numeric" placeholder="0" data-v="${m.toRevo || 0}" value="${m.toRevo || ""}"></div>` : ""}
@@ -1558,8 +1558,22 @@
       const v = num("-tot") - num("-in") - num("-oth") - num("-rent") - (feeEl ? num("-fee") : 0);
       if (v >= 0) $(P + "-pr").value = v;
     };
+    /* 「自動」の横に自動計算の額（欄の値と違うときだけ） */
+    const autoShow = (k, v) => {
+      const el = $(P + k + "auto");
+      if (el) el.textContent = v != null && v !== num(k) ? Math.round(v).toLocaleString("ja-JP") : "";
+    };
+    const autoPaint = () => {
+      const a = ctx.acc();
+      if (debt) autoShow("-in", a && isDebt(a) ? interestFor(balOf(), a.rate, ctx.date() || today()) : null);
+      if (feeEl) {
+        const due = ctx.due ? ctx.due() : null;
+        autoShow("-fee", a?.lateRate && due ? lateFeeFor(base(), a.lateRate, due, (ctx.payDate ? ctx.payDate() : ctx.date()) || today()) : null);
+      }
+    };
     /* 内訳の合計と支払総額の差を出し、ボタン1回で合わせられるようにする */
     const ps = () => {
+      autoPaint();
       if (debt) {
         $(P + "-revo").textContent = yen(num("-pr") + num("-in"));
         if ($(P + "-aft")) $(P + "-aft").textContent = yen(Math.max(0, balOf() - num("-pr")));
