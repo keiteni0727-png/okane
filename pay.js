@@ -1870,11 +1870,11 @@
     const bbDef = prevBal(it, a);
     return { debt: true, bbDef, toRevo: it.toRevo || 0, revoOk: a.category === "card", balanceBefore: it.bbSet ? (it.balanceBefore ?? bbDef) : bbDef, total, other: x.other, otherKind: kind, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, kbUse, ...late };
   }
-  /* 支払前残高の初めの値：前の支払の「支払前残高 − 元金」＋この支払でリボに回した額。なければいまの残高 */
+  /* 支払前残高の初めの値（同じ日なら支払済が先・支払済どうしは払った日の順）：前の支払の「支払前残高 − 元金」＋この支払でリボに回した額。なければいまの残高 */
   function prevBal(it, a) {
     const p = allItems()
-      .filter(i => i.accountId === it.accountId && i.id !== it.id && i.balanceBefore != null && i.status === "paid" && i.date < it.date)
-      .sort((x, y) => (x.date < y.date ? 1 : -1))[0];
+      .filter(i => i.accountId === it.accountId && i.id !== it.id && i.balanceBefore != null && i.status === "paid" && (i.date < it.date || (i.date === it.date && (it.status !== "paid" || (i.paidDate || "") < (it.paidDate || "")))))
+      .sort((x, y) => (x.date !== y.date ? (x.date < y.date ? 1 : -1) : (x.paidDate || "") < (y.paidDate || "") ? 1 : -1))[0];
     if (p) return Math.max(0, p.balanceBefore - (p.principal || 0)) + (it.toRevo || 0);
     return it.balanceBefore ?? (a.balance || 0) + (it.applied ? it.principal || 0 : 0) + (it.toRevo || 0);
   }

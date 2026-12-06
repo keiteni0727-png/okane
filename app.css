@@ -1005,14 +1005,11 @@ body.sel .kb .layout{padding-bottom:190px}
   .pay .sheet .stbar{padding:5px 8px;font-size:var(--fs-s)}
   .pay table.sch td,.pay table.sch th{font-size:var(--fs-xs)}
   .pay .sheet th:first-child,.pay .sheet td:first-child{padding-left:10px}
-  .pay .actions{position:static;padding:8px 0 0;margin:0;background:var(--u-surface);border-top:1px solid var(--u-soft)}
+  .pay .actions{position:static;padding:8px 0 0;margin:0;background:var(--u-surface);border-top:1px solid var(--u-soft);flex-wrap:nowrap;align-items:center}
+  .pay .actions>div{flex-wrap:nowrap}
   .pay .actions>div:last-child{margin-left:auto;gap:6px}
-  .pay .actions:not(.act-pay){flex-wrap:nowrap;align-items:center}
-  .pay .actions:not(.act-pay)>div{flex-wrap:nowrap}
   .pay .actions button{padding:10px 12px}
   .pay .sheet .actions button{padding:8px 12px}
-  .pay .act-pay button{width:100%}
-  .pay .sheet .act-pay button{padding:9px 8px}
 }
 
 /* ===================== 統合で足した部品 ===================== */
@@ -3232,7 +3229,6 @@ body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter
   .pay .sheet .totin input{font-size:22px!important}
   .pay .sheet input:not([type=checkbox]):not([type=range]),.pay .sheet select{height:36px!important;font-size:var(--fs-base)!important}
   .pay .sheet .field label{font-size:var(--fs-xs)}
-  .pay .sheet .act-pay{gap:8px}
   .pay .sheet .after{padding:8px 12px}
   .pay .sheet .bank{padding:8px 12px}
 }
@@ -3245,7 +3241,8 @@ body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter
   .pay .scrim:has(#e-money),.pay .scrim:has(#p-tot),.pay .scrim:has(#p-amt){align-items:stretch!important;padding:0!important}
   .pay .sheet:has(#e-money),.pay .sheet:has(#p-tot),.pay .sheet:has(#p-amt){max-height:calc(100dvh - var(--sheetcut,0px))!important;height:calc(100dvh - var(--sheetcut,0px));border-radius:0!important;padding:0 14px calc(10px + env(safe-area-inset-bottom,0px))!important;gap:10px}
   .pay .sheet:has(#e-money) .ad-top,.pay .sheet:has(#p-tot) .ad-top,.pay .sheet:has(#p-amt) .ad-top{position:sticky;top:0;z-index:3;background:var(--u-surface);padding:12px 0 8px;margin:0;border-bottom:1px solid var(--u-soft)}
-  .pay .sheet:has(#e-money)>.actions:last-child,.pay .sheet:has(#p-tot) .act-pay{position:sticky;bottom:0;z-index:3;background:var(--u-surface);padding:10px 0 4px;margin:0;border-top:1px solid var(--u-soft)}
+  /* 下のボタンの帯：シートの下の余白までふさいで、うしろの欄が帯の下からのぞかないようにする */
+  .pay .sheet:has(#e-money)>.actions:last-child,.pay .sheet:has(#p-tot)>.actions:last-child{position:sticky;bottom:calc(-10px - env(safe-area-inset-bottom,0px));z-index:3;background:var(--u-surface);padding:10px 0 calc(14px + env(safe-area-inset-bottom,0px));margin:0 0 calc(-10px - env(safe-area-inset-bottom,0px));border-top:1px solid var(--u-soft)}
   .pay .sheet .form{gap:8px 10px!important}
   .pay .sheet .field label{font-size:var(--fs-xs)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pay .sheet input:not([type=checkbox]):not([type=range]),.pay .sheet select{height:42px!important;font-size:16px!important}
@@ -3439,7 +3436,7 @@ body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter
 /* 支払い・編集シート：ボタン・入力・プルダウン・×の大きさと文字をそろえる */
 .pay .sheet button,.pay .sheet input,.pay .sheet select{font-family:var(--u-f)}
 .pay .sheet input.num,.pay .sheet input[type=number]{font-family:var(--u-num)}
-.pay .sheet .actions button,.pay .sheet .act-pay button,.pay .sheet .act-del button{height:var(--h-m)!important;font-size:var(--fs-base)!important;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;line-height:1;border-radius:10px}
+.pay .sheet .actions button,.pay .sheet .act-del button{height:var(--h-m)!important;font-size:var(--fs-base)!important;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;line-height:1;border-radius:10px}
 .pay .sheet select{font-size:var(--fs-base)!important;line-height:1.2;padding-top:0;padding-bottom:0;display:flex;align-items:center}
 .pay .sheet input:not([type=checkbox]):not([type=range]){font-size:var(--fs-base)!important;line-height:1.2}
 .pay .sheet .totin input{font-size:20px!important}
@@ -3559,13 +3556,10 @@ body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter
    ・いちばん下のボタンは「支払済にする」1つ（スマホは画面の下に固定）
    ・予定の変更・延滞・項目の設定・削除は「その他の操作」の中
    ====================================================================== */
-.pay .sheet .actions.act-pay{display:flex!important;gap:8px;margin:0}
-.pay .sheet .actions.act-pay #p-ok{flex:1;width:100%;height:48px!important;font-size:var(--fs-l)!important}
 .pay .sheet .actions.act-fix{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
 .pay .sheet .actions.act-fix button{width:100%;white-space:nowrap;min-width:0;padding:0 8px}
 .pay .sheet .fxhelp2{margin:-4px 0 0;font-size:var(--fs-xs)}
 @media (max-width:639px){
-  .pay .sheet .actions.act-pay{position:sticky;bottom:0;z-index:3;background:var(--u-surface);padding:10px 0 4px!important;border-top:1px solid var(--u-soft)}
   /* 支払前後の残高と完済までの月数は、短い2行で出す（払う励みになるので隠さない） */
   .pay .sheet .after{display:flex!important;padding:6px 10px!important;gap:0;font-size:var(--fs-xs)}
   .pay .sheet .after .balrow{gap:6px}
