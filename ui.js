@@ -1375,9 +1375,21 @@ const UI = {};
       /* 欄が電卓に隠れないように動かす（シートの中はシートを、ほかは画面を） */
       requestAnimationFrame(() => {
         const r = el.getBoundingClientRect(),
-          lim = innerHeight - b.offsetHeight - 16,
+          sc = el.closest(".sheet,.pop");
+        let lim = innerHeight - b.offsetHeight - 16,
           top = (document.querySelector(".appbar")?.getBoundingClientRect().bottom || 56) + 8;
-        const sc = el.closest(".sheet,.pop");
+        /* シートの中：上の見出し・下のボタンの帯（固定）の間に入れる */
+        if (sc) {
+          const sr = sc.getBoundingClientRect();
+          top = sr.top + 8;
+          lim = Math.min(lim, sr.bottom - 8);
+          [...sc.children].forEach(c => {
+            if (getComputedStyle(c).position !== "sticky") return;
+            const cr = c.getBoundingClientRect();
+            if (cr.top < sr.top + sr.height / 2) top = Math.max(top, cr.bottom + 8);
+            else lim = Math.min(lim, cr.top - 8);
+          });
+        }
         const d = r.bottom > lim ? r.bottom - lim : r.top < top ? r.top - top : 0;
         if (!d) return;
         if (sc && sc.scrollHeight > sc.clientHeight) sc.scrollTop += d;
