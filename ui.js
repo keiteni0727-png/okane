@@ -1384,7 +1384,7 @@ const UI = {};
           top = sr.top + 8;
           lim = Math.min(lim, sr.bottom - 8);
           [...sc.children].forEach(c => {
-            if (getComputedStyle(c).position !== "sticky") return;
+            if (!c.offsetParent || getComputedStyle(c).position !== "sticky") return;
             const cr = c.getBoundingClientRect();
             if (cr.top < sr.top + sr.height / 2) top = Math.max(top, cr.bottom + 8);
             else lim = Math.min(lim, cr.top - 8);

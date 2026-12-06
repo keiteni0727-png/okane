@@ -2040,6 +2040,7 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
   .pay .sheet:has(#e-money) .ad-top,.pay .sheet:has(#p-tot) .ad-top,.pay .sheet:has(#p-amt) .ad-top{position:sticky;top:0;z-index:3;background:var(--u-surface);padding:12px 0 8px;margin:0;border-bottom:1px solid var(--u-soft)}
   /* 下のボタンの帯：シートの下の余白までふさいで、うしろの欄が帯の下からのぞかないようにする */
   .pay .sheet:has(#e-money)>.actions:last-child,.pay .sheet:has(#p-tot)>.actions:last-child{position:sticky;bottom:calc(-10px - env(safe-area-inset-bottom,0px));z-index:3;background:var(--u-surface);padding:10px 0 calc(14px + env(safe-area-inset-bottom,0px));margin:0 0 calc(-10px - env(safe-area-inset-bottom,0px));border-top:1px solid var(--u-soft)}
+  html.calcopen .pay .sheet:has(#e-money)>.actions:last-child,html.calcopen .pay .sheet:has(#p-tot)>.actions:last-child{display:none}
   .pay .sheet .form{gap:8px 10px!important}
   .pay .sheet .field label{font-size:var(--fs-xs)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pay .sheet input:not([type=checkbox]):not([type=range]),.pay .sheet select{font-size:var(--fs-l)!important}
