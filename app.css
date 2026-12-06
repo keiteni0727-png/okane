@@ -2341,7 +2341,14 @@ body[data-tab="list"] .kb #list .day .tdy{background:var(--u-accent)}
 .kb #list .ie-amt{grid-area:amt}
 .kb #list .ie-cs{grid-area:cs}
 .kb #list .ie-ms{grid-area:ms}
-.kb #list .ie-memo{grid-area:memo}
+.kb #list .ie-memo{grid-area:memo;position:relative;min-width:0}
+/* メモの候補（件数つき） */
+.kb #list .ie-sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;display:flex;flex-direction:column;padding:4px 0;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);box-shadow:var(--u-shadow);overflow:hidden}
+.kb #list .ie-sug[hidden]{display:none}
+.kb #list .ie-sg{display:flex;align-items:center;gap:8px;min-height:var(--h-in);padding:0 12px;border:0;background:none;color:var(--u-ink);font:inherit;font-size:var(--fs-base);text-align:left;cursor:pointer}
+.kb #list .ie-sg span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb #list .ie-sg small{flex:none;font-size:var(--fs-xs);color:var(--u-sub)}
+.kb #list .ie-sg.on,.kb #list .ie-sg:hover{background:var(--u-chip)}
 .kb #list .ie-date{grid-area:date}
 .kb #list .ie-in{width:100%;min-width:0;height:var(--h-in);box-sizing:border-box;padding:0 10px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:var(--fs-base)}
 .kb #list .ie-in:focus{border-color:var(--u-accent);outline:0}

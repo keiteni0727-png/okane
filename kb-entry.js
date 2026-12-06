@@ -99,7 +99,7 @@ function entryHTML() {
     <label class="ie-amt${U.TOUCH ? " ie-amt-t" : ""}"><span class="ie-y" aria-hidden="true">¥</span><span class="ie-ex" id="ieEx" aria-hidden="true"></span><span class="ie-v num" id="ieV" aria-hidden="true">${x.amount ? Number(x.amount).toLocaleString("ja-JP") : "0"}</span><input type="number" id="ieAmt" class="num" inputmode="numeric" value="${x.amount || ""}" placeholder="0" aria-label="${entry.split ? "レシートの合計" : "金額"}" autocomplete="off" data-calcgo="${go}"></label>
     ${entry.split ? "" : `<select id="ieCs" class="ie-in ie-cs" aria-label="分類">${csOpts(x.category, x.sub)}</select>`}
     <select id="ieMs" class="ie-in ie-ms" aria-label="支払い方法">${msOpts(x.method, x.msub)}</select>
-    <input type="text" id="ieMemo" class="ie-in ie-memo" list="memos" value="${esc(x.memo || "")}" placeholder="${entry.split ? "お店の名前" : "メモ"}" aria-label="${entry.split ? "お店の名前" : "メモ"}" autocomplete="off" enterkeyhint="done">
+    <div class="ie-memo"><input type="text" id="ieMemo" class="ie-in" value="${esc(x.memo || "")}" placeholder="${entry.split ? "お店の名前" : "メモ"}" aria-label="${entry.split ? "お店の名前" : "メモ"}" autocomplete="off" enterkeyhint="done" role="combobox" aria-autocomplete="list" aria-controls="ieSug" aria-expanded="false"><div class="ie-sug" id="ieSug" role="listbox" hidden></div></div>
     ${ed ? `<input type="date" id="ieDate" class="ie-in ie-date" value="${esc(x.date)}" max="${today()}" aria-label="日付">` : ""}
   </div>
   <div id="ieSplit">${splitHTML()}</div>
@@ -507,3 +507,109 @@ document.addEventListener("click", e => {
   e.stopPropagation();
   imgShow(b.dataset.rcimg);
 }, true);
+
+
+/* ---------- メモ（お店の名前）の候補 ----------
+  打った文字を含むメモを、件数つきで出す（「オリ」→ オリジン 50件・オリジン弁当 10件）。
+  ひらがな・カタカナ、全角・半角、大文字・小文字、空白の違いは同じとみなす。前から合うもの → 件数の多い順。
+  分けたレシートは1枚で1件と数える */
+const memoKey = v =>
+  String(v || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    .replace(/\s+/g, "");
+function memoStats() {
+  const m = new Map(),
+    seen = new Set();
+  items.forEach(i => {
+    const n = (i.memo || "").trim();
+    if (!n || (i.rid && seen.has(i.rid))) return;
+    if (i.rid) seen.add(i.rid);
+    const o = m.get(n) || { n, k: memoKey(n), c: 0, last: "" };
+    o.c++;
+    if (i.date > o.last) o.last = i.date;
+    m.set(n, o);
+  });
+  return [...m.values()];
+}
+let sugAt = -1; // キーボードで選んでいる候補
+function memoSug(q) {
+  const k = memoKey(q),
+    all = memoStats();
+  if (!k) return all.sort((a, b) => b.last.localeCompare(a.last) || b.c - a.c).slice(0, 6); // 何も打っていないときは最近使った順
+  return all
+    .filter(o => o.k.includes(k) && o.n !== q)
+    .sort((a, b) => (b.k.startsWith(k) ? 1 : 0) - (a.k.startsWith(k) ? 1 : 0) || b.c - a.c || b.last.localeCompare(a.last))
+    .slice(0, 6);
+}
+function paintSug() {
+  const el = $("ieMemo"),
+    box = $("ieSug");
+  if (!el || !box) return;
+  const L = document.activeElement === el ? memoSug(el.value) : [];
+  sugAt = Math.min(sugAt, L.length - 1);
+  box.innerHTML = L.map((o, k) => `<button type="button" class="ie-sg${k === sugAt ? " on" : ""}" role="option" aria-selected="${k === sugAt}" data-sug="${esc(o.n)}" tabindex="-1"><span>${esc(o.n)}</span><small class="num">${o.c}件</small></button>`).join("");
+  box.hidden = !L.length;
+  el.setAttribute("aria-expanded", String(!!L.length));
+}
+function pickSug(n) {
+  const el = $("ieMemo");
+  if (!el) return;
+  el.value = n;
+  entry.d.memo = n;
+  sugAt = -1;
+  $("ieSug").hidden = true;
+  el.setAttribute("aria-expanded", "false");
+}
+document.addEventListener("focusin", e => {
+  if (e.target.id === "ieMemo") {
+    sugAt = -1;
+    paintSug();
+  }
+});
+document.addEventListener("focusout", e => {
+  if (e.target.id === "ieMemo") setTimeout(() => document.activeElement !== $("ieMemo") && $("ieSug") && ($("ieSug").hidden = true), 0);
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "ieMemo") {
+    sugAt = -1;
+    paintSug();
+  }
+});
+/* 押しても欄から離れないように（押したら入れる） */
+document.addEventListener("pointerdown", e => e.target.closest && e.target.closest("#ieSug") && e.preventDefault(), true);
+document.addEventListener(
+  "click",
+  e => {
+    const b = e.target.closest && e.target.closest("#ieSug [data-sug]");
+    if (!b) return;
+    e.stopPropagation();
+    pickSug(b.dataset.sug);
+  },
+  true,
+);
+/* ↑↓で選んで Enter、Esc で閉じる */
+document.addEventListener(
+  "keydown",
+  e => {
+    if (e.target.id !== "ieMemo" || e.isComposing || e.keyCode === 229) return;
+    const box = $("ieSug");
+    if (!box || box.hidden) return;
+    const n = box.querySelectorAll("[data-sug]").length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      /* -1（どれも選んでいない）→ 0 → … → n-1 → -1 と回る */
+      sugAt = e.key === "ArrowDown" ? (sugAt + 1 >= n ? -1 : sugAt + 1) : sugAt <= -1 ? n - 1 : sugAt - 1;
+      paintSug();
+    } else if (e.key === "Enter" && sugAt >= 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      pickSug(box.querySelectorAll("[data-sug]")[sugAt].dataset.sug);
+    } else if (e.key === "Escape") {
+      e.stopImmediatePropagation();
+      box.hidden = true;
+    }
+  },
+  true,
+);
