@@ -1047,6 +1047,7 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
 .pay .feenote{font-size:var(--fs-xs);color:var(--u-sub);align-self:center;line-height:1.4}
 .pay .feenote b{color:var(--u-ink);font-family:var(--u-num)}
 .pay .sumline small.note{font-size:var(--fs-xs);color:var(--u-sub);margin-left:4px}
+.pay .form .sec[hidden]{display:none}
 .pay .form .sec{font-size:var(--fs-s);font-weight:700;color:var(--u-ink);padding-top:8px;margin-top:2px;border-top:1px solid var(--u-soft)}
 .pay .bank{border:1.5px solid var(--u-warn);background:var(--u-warn2);border-radius:var(--r-m);padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:var(--fs-m)}
 .pay .bank-h{display:flex;justify-content:space-between;align-items:center;color:var(--u-warn)}

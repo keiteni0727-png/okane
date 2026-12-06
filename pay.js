@@ -2,21 +2,28 @@
   家計簿の画面（kb.js）とは FIN（fin.js）を通してやりとりする。ここで決めた名前は外に出ない */
 (() => {
   /* ===================== 定数 ===================== */
-  /* 支払い先の区分。l＝正式名、s＝一覧の短い名前。COLS は「お金の流れ」に並べる区分（個人からの借入は「その他」に入れる） */
+  /* 支払い先の区分（大分類）。l＝正式名、s＝一覧の短い名前、col＝「お金の流れ」の列・色（card / loan / other / personal）
+    other は前の版の「その他」（読み込んだときに post へ移す。選ぶ候補には出さない） */
   const CAT = {
-    card: { l: "クレジットカード", s: "カード" },
-    loan: { l: "消費者金融", s: "消費者金融" },
-    other: { l: "その他", s: "その他" },
-    personal: { l: "個人からの借入", s: "個人" },
+    card: { l: "カード（利用中）", s: "カード", col: "card" },
+    cardx: { l: "カード（返済のみ）", s: "返済のみ", col: "card" },
+    post: { l: "後払い・チャージ", s: "後払い", col: "other" },
+    loan: { l: "ローン", s: "ローン", col: "loan" },
+    regular: { l: "奨学金・定額", s: "定額", col: "other" },
+    personal: { l: "個人", s: "個人", col: "personal" },
+    other: { l: "その他", s: "その他", col: "other" },
   };
+  const CAT_SEL = ["card", "cardx", "post", "loan", "regular", "personal"]; // 選ぶ候補・一覧の並び
+  const colKey = c => (CAT[c] || CAT.other).col;
   const COLS = ["card", "loan", "other"];
+  const COL_L = { card: "カード", loan: "ローン", other: "後払い・定額など" };
   const MGMT_START = "2026-10-01"; // この日以降の支払から管理
   const DEFAULT_PAYDAY = 25; // 給料日の既定値（設定で変えられる）
   const DEFAULT_ACC_DAY = 27; // 支払い先の支払日の既定値
   const REGEN_MONTHS = 36; // 支払予定を作り直す期間（月）
   const SCHEDULE_MAX = 600; // 返済予定表を計算する最大の回数
   const KFOLD = "shiharai.fold"; // 折りたたみの開閉（この端末だけに保存）
-  const FOLD_DEF = { flow: innerWidth < 900, outlook: false, once: true, int: true, road: true, "g-personal": true, "g-other": true }; // true＝最初は閉じておく
+  const FOLD_DEF = { flow: innerWidth < 900, outlook: false, once: true, int: true, road: true, "g-personal": true, "g-other": true, "g-regular": true }; // true＝最初は閉じておく
 
   /* ===================== 状態 ===================== */
   const S = {
@@ -125,10 +132,11 @@
     }
     return null;
   }
-  const catOf = it => it.category || S.accounts[it.accountId]?.category || "other";
+  /* 支払いの区分は、支払い先の今の区分（支払い先を変えたら支払いも合わせる）。支払い先のない支払いは自分の区分 */
+  const catOf = it => S.accounts[it.accountId]?.category || it.category || "other";
   const colOf = it => {
-    const c = catOf(it);
-    return c === "personal" ? "other" : c;
+    const k = colKey(catOf(it));
+    return k === "personal" ? "other" : k;
   };
   /* その他の内容：エポスは家賃、ほかは当月利用分（入力では選ばない） */
   const otherKind = acc => (acc && /エポス/.test(acc.name || "") ? "家賃" : "当月利用分");
@@ -1211,7 +1219,7 @@
     const cls = i.status === "paid" ? "done" : i.status === "deferred" ? "def" : over || late ? "warn" : "unpaid";
     const bd = i.accountId && (i.principal || i.interest || i.other) ? [`元金 ${yen(i.principal || 0)}`, `利息 ${yen(i.interest || 0)}`, ...(i.other ? [`その他 ${yen(i.other)}`] : [])].join(" ・ ") : "—";
     return `<tr class="trow${i.status === "paid" ? " paid" : ""}${isKari(i) ? " kari" : ""}" data-edit="${i.id}" role="button" tabindex="0">
-      <td class="tname">${showDate ? `<span class="tdate num">${md(i.date)}<small>${wd(i.date)}</small></span>` : ""}<span class="chip ${c}">${CAT[c]?.s || ""}</span>${esc(i.name)}${i.manual && i.status === "planned" ? '<span class="edited" title="金額を変更済み">✎</span>' : ""}${i.nobal ? '<span class="tnote">残高に反映しない</span>' : ""}${bd !== "—" || i.memo ? `<div class="tsub">${bd !== "—" ? `<span>${bd}</span>` : ""}${i.balanceBefore != null && i.accountId ? `<span>支払前の残高 ${yen(i.balanceBefore)}</span>` : ""}${i.memo ? `<span class="tmemo">${esc(i.memo)}</span>` : ""}</div>` : ""}</td>
+      <td class="tname">${showDate ? `<span class="tdate num">${md(i.date)}<small>${wd(i.date)}</small></span>` : ""}<span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${esc(i.name)}${i.manual && i.status === "planned" ? '<span class="edited" title="金額を変更済み">✎</span>' : ""}${i.nobal ? '<span class="tnote">残高に反映しない</span>' : ""}${bd !== "—" || i.memo ? `<div class="tsub">${bd !== "—" ? `<span>${bd}</span>` : ""}${i.balanceBefore != null && i.accountId ? `<span>支払前の残高 ${yen(i.balanceBefore)}</span>` : ""}${i.memo ? `<span class="tmemo">${esc(i.memo)}</span>` : ""}</div>` : ""}</td>
       <td>${i.method ? `<span class="mtag">${esc(i.method)}</span>` : "—"}</td>
       <td class="r" title="${bd === "—" ? "" : bd}">${yen(amtOf(i))}</td>
       <td class="bd">${bd}</td>
@@ -1267,13 +1275,13 @@
     return `<div class="row st-${st}${over ? " over" : ""}${isKari(i) ? " kari" : ""}" data-edit="${i.id}" role="button" tabindex="0">
       <span class="sico" aria-hidden="true">${ico}</span>
       <div class="rmain"><div class="nm">${showDate ? `<span class="rdate num">${md(i.date)}（${wd(i.date)}）</span>` : ""}<span class="rname">${esc(i.name)}</span>${i.manual && i.status === "planned" ? '<span class="edited" title="金額を変更済み">✎</span>' : ""}${fxTag(i)}</div>
-      <div class="sub"><span class="chip ${c}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div>${i.accountId && (i.principal || i.interest) ? `<div class="rbd"><span class="pr">元金 <b class="num">${yen(i.principal || 0)}</b></span><span class="in">利息 <b class="num">${yen((i.interest || 0) + (i.lateFee || 0))}</b>${i.lateFee ? `<small>（延滞 ${yen(i.lateFee)}）</small>` : ""}</span>${i.other ? `<span class="ot">${otherSplit(i, S.accounts[i.accountId], true)}</span>` : ""}${i.balanceBefore != null ? `<span class="bb">残高 ${yen(i.balanceBefore)} → <b class="num">${yen(Math.max(0, i.balanceBefore - (i.principal || 0)))}</b></span>` : ""}</div>` : ""}</div>
+      <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div>${i.accountId && (i.principal || i.interest) ? `<div class="rbd"><span class="pr">元金 <b class="num">${yen(i.principal || 0)}</b></span><span class="in">利息 <b class="num">${yen((i.interest || 0) + (i.lateFee || 0))}</b>${i.lateFee ? `<small>（延滞 ${yen(i.lateFee)}）</small>` : ""}</span>${i.other ? `<span class="ot">${otherSplit(i, S.accounts[i.accountId], true)}</span>` : ""}${i.balanceBefore != null ? `<span class="bb">残高 ${yen(i.balanceBefore)} → <b class="num">${yen(Math.max(0, i.balanceBefore - (i.principal || 0)))}</b></span>` : ""}</div>` : ""}</div>
       <div class="rright"><div class="amt">${yen(amtOf(i))}</div>${i.status === "planned" ? fxBtn(i) : '<span class="rgo" aria-hidden="true">›</span>'}</div>
     </div>`;
   }
   /* この期間のお金の流れ：手取り − 前月延滞分 − 区分ごとの支払（カード・消費者金融・その他）= 残るお金
      前月延滞分は区分に関係なく1行にまとめ、区分の行には入れない（二重に数えない） */
-  const FLOW_ROWS = [["late", "前月延滞分"], ...COLS.map(c => [c, CAT[c].l])];
+  const FLOW_ROWS = [["late", "前月延滞分"], ...COLS.map(c => [c, COL_L[c]])];
   function flowHTML(st) {
     const live = st.its.filter(i => i.status !== "deferred");
     const by = c => live.filter(i => (i.kind === "late" ? "late" : colOf(i)) === c).reduce((s, i) => s + amtOf(i), 0);
@@ -1345,10 +1353,11 @@
     const g = goalData();
     S._goal = g;
     $("bStats").innerHTML = goalHTML(g, ol);
-    $("bGroups").innerHTML = ["card", "loan", "personal", "other"]
+    $("bGroups").innerHTML = [...CAT_SEL, "other"]
       .map(c => {
+        /* 残高を持たない支払い先（後払い・定額など）は、残高を入れたものだけ出す */
         const g = acc
-          .filter(a => a.category === c && (a.balance != null || c !== "other"))
+          .filter(a => (a.category || "other") === c && (a.balance != null || colKey(c) !== "other"))
           .sort((x, y) => (y.active !== false) - (x.active !== false) || (y.balance || 0) - (x.balance || 0));
         if (!g.length) return "";
         return `<div class="grp" data-foldbox="g-${c}"><div class="grp-h fold-h" data-fold="g-${c}" role="button" tabindex="0"><h2>${CAT[c].l}${c === "personal" ? '<span class="memo-tag">備忘録・総残高外</span>' : ""}</h2><span class="num note">${yen(g.reduce((s, a) => s + (a.balance || 0), 0))}</span></div>
@@ -1748,7 +1757,7 @@
     const box = $("mAccs");
     if (!box) return;
     const L = accList();
-    box.innerHTML = Object.keys(CAT)
+    box.innerHTML = [...CAT_SEL, "other"]
       .map(c => {
         const g = L.filter(a => (a.category || "other") === c);
         if (!g.length) return "";
@@ -2250,7 +2259,7 @@
       <div class="form">
         <div class="field"><label for="u-acc">支払い先</label><select id="u-acc">${opt([["", "（支払い先なし）"], ...accList().map(x => [x.id, x.name])], it.accountId || "")}</select></div>
         <div class="field"><label for="u-name">表示名</label><input id="u-name" value="${esc(it.name)}"></div>
-        <div class="field" id="u-catf" ${it.accountId ? "hidden" : ""}><label for="u-cat">区分</label><select id="u-cat">${opt(["card", "loan", "other"].map(c => [c, CAT[c].l]), it.category || "other")}</select></div>
+        <div class="field" id="u-catf" ${it.accountId ? "hidden" : ""}><label for="u-cat">区分</label><select id="u-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), it.category || "other")}</select></div>
         <label class="cb"><input type="checkbox" id="u-late" ${it.kind === "late" ? "checked" : ""}>延滞分</label>
         <label class="cb full nobal"><input type="checkbox" id="u-nobal" ${it.noBal ? "checked" : ""}>残高に反映しない<span class="note">（管理を始める前の延滞分など）</span></label>
         <div class="full recalc-note" id="u-note" hidden></div>
@@ -2668,8 +2677,8 @@
     <div class="field"><label for="e-acc">支払い先</label><select id="e-acc">${opt(accs, it.accountId || "")}</select></div>
     <div class="field"><label for="e-name">表示名</label><input id="e-name" value="${esc(it.name)}"></div>
     <div class="field" id="e-catf" ${it.accountId ? "hidden" : ""}><label for="e-cat">区分</label><select id="e-cat">${opt(
-      ["card", "loan", "other"].map(c => [c, CAT[c].l]),
-      it.category || "other",
+      CAT_SEL.map(c => [c, CAT[c].l]),
+      it.category || "post",
     )}</select></div>
     <label class="cb"><input type="checkbox" id="e-late" ${it.kind === "late" ? "checked" : ""}>延滞分</label>
     <label class="cb full nobal"><input type="checkbox" id="e-nobal" ${it.noBal ? "checked" : ""}>残高に反映しない<span class="note">（管理を始める前の延滞分など）</span></label>
@@ -2812,6 +2821,10 @@
           toast(`${esc(a.name)} を削除しました`, sn);
           await guard(() => S.db.collection("accounts").doc(id).delete());
         };
+      /* 返済のみのカードは締め日の欄をしまう */
+      const catTgl = () => document.querySelectorAll("#sheetHost .acl").forEach(e => (e.hidden = $("a-cat").value === "cardx"));
+      $("a-cat").addEventListener("change", catTgl);
+      catTgl();
       /* 返済のしかたで使わない金額欄は出さない */
       const typeTgl = () => {
         const t = $("a-type").value;
@@ -2830,26 +2843,26 @@
     <div class="sec full">基本</div>
     <div class="field"><label for="a-name">支払い先の名前</label><input id="a-name" value="${esc(a.name)}"></div>
     <div class="field"><label for="a-cat">区分</label><select id="a-cat">${opt(
-      Object.keys(CAT).map(c => [c, CAT[c].l]),
-      a.category,
+      CAT_SEL.map(c => [c, CAT[c].l]),
+      a.category === "other" ? "post" : a.category,
     )}</select></div>
     <div class="field"><label for="a-bal">いまの残高</label><input type="number" id="a-bal" inputmode="numeric" value="${a.balance ?? ""}"></div>
     <div class="field"><label for="a-day">支払日（31=末日）</label><input type="number" id="a-day" min="1" max="31" value="${a.payDay ?? ""}"></div>
     <div class="field"><label for="a-me">支払い方法</label><select id="a-me">${mopt(a.method)}</select></div>
-    <div class="sec full">締め日（カード・後払い）</div>
-    <div class="field"><label for="a-close">締め日</label><select id="a-close">${opt(
+    <div class="sec full acl">締め日（カード・後払い）</div>
+    <div class="field acl"><label for="a-close">締め日</label><select id="a-close">${opt(
       [["0", "なし"], ...Array.from({ length: 30 }, (_, k) => [String(k + 1), k + 1 + "日"]), ["31", "末日"]],
       String(a.close || 0),
     )}</select></div>
-    <div class="field"><label for="a-off">締めた分を払う月</label><select id="a-off">${opt(
+    <div class="field acl"><label for="a-off">締めた分を払う月</label><select id="a-off">${opt(
       [
         ["1", "翌月"],
         ["2", "翌々月"],
       ],
       String(a.payOff || 1),
     )}</select></div>
-    <div class="field"><label for="a-cap">締め1回の上限</label><input type="number" id="a-cap" inputmode="numeric" data-nocalc="1" placeholder="なし" value="${a.cap ?? ""}"></div>
-    ${(lk => (lk.length ? `<div class="note full">つないだ支払い方法：${lk.map(esc).join("・")}</div>` : ""))(FIN.kb.linksOf ? FIN.kb.linksOf(id) : [])}
+    <div class="field acl"><label for="a-cap">締め1回の上限</label><input type="number" id="a-cap" inputmode="numeric" data-nocalc="1" placeholder="なし" value="${a.cap ?? ""}"></div>
+    ${(lk => (lk.length ? `<div class="note full acl">つないだ支払い方法：${lk.map(esc).join("・")}</div>` : ""))(FIN.kb.linksOf ? FIN.kb.linksOf(id) : [])}
     <div class="sec full">返済の条件</div>
     <div class="field"><label for="a-type">返済のしかた</label><select id="a-type">${opt(
       [
@@ -2907,7 +2920,7 @@
       principalPay: numOrNull($("a-pp").value),
       payment: numOrNull($("a-pay").value),
       payDay: numOrNull($("a-day").value),
-      close: Number($("a-close").value) || 0,
+      close: $("a-cat").value === "cardx" ? 0 : Number($("a-close").value) || 0, // 返済のみのカードは締めない
       payOff: Number($("a-off").value) === 2 ? 2 : 1,
       cap: numOrNull($("a-cap").value),
       method: $("a-me").value,
@@ -3433,12 +3446,13 @@
     render,
     syncUse,
     /* 家計簿の設定で、支払い方法をつなぐ先の候補・締め日のある支払い先 */
-    accs: () => accList().filter(a => a.active !== false).map(a => ({ id: a.id, name: a.name })),
+    accs: () => accList().filter(a => a.active !== false && a.category !== "cardx").map(a => ({ id: a.id, name: a.name })),
     useAccs: () =>
       accList()
-        .filter(a => a.active !== false && a.close > 0)
+        .filter(a => a.active !== false && a.category !== "cardx" && a.close > 0)
         .map(a => ({ id: a.id, name: a.name, close: a.close, off: a.payOff === 2 ? 2 : 1, pay: a.payDay || DEFAULT_ACC_DAY, cap: a.cap || 0 })),
     editAcc: id => editAccount(id),
+    catCol: c => colKey(c),
     accCount: () => accList().filter(a => a.active !== false).length,
     show,
     renderSettings: renderMaster,
@@ -3457,7 +3471,7 @@
     /* 家計簿の予算画面で、カードの名前・支払日の候補にする */
     cards: () =>
       accList()
-        .filter(a => a.category === "card" && a.active !== false)
+        .filter(a => a.category === "card" && a.active !== false) // 返済のみのカードは入れない
         .map(a => ({ id: a.id, name: a.name, payDay: a.payDay })),
     /* Notionからの取り込み（pay-import.js）で使う */
     imp: { S, accList, allItems, putItem, saveMonths, snapOf, render, uid, CAT, toast },
@@ -3522,6 +3536,13 @@
         S.accounts = o;
         S._base = null;
         S.loaded.a = true;
+        /* 前の版の区分「その他」は「後払い・チャージ」へ（1回だけ。奨学金などは設定の支払い先で「奨学金・定額」に変える） */
+        Object.keys(o).forEach(id => {
+          if (o[id].category === "other") {
+            o[id] = { ...o[id], category: "post" };
+            saveAcc(id);
+          }
+        });
         saveCache();
         render();
         syncUse();

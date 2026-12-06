@@ -241,7 +241,7 @@
       <div class="pt-body">
         <div class="pt-lb">支払い先</div>
         <div class="pt-accs">${debts
-          .map(x => `<button type="button" class="pt-acc${x.a.id === c.a.id ? " on" : ""}" data-placc="${x.a.id}" style="--ac:${COL[x.a.category] || COL.other}"><b>${esc(x.a.name)}</b><small>${x.a.rate ? `年${x.a.rate}%` : "利息なし"}・${man(x.a.balance)}</small>${top && x.a.id === top.a.id ? '<em>利息が高い</em>' : ""}</button>`)
+          .map(x => `<button type="button" class="pt-acc${x.a.id === c.a.id ? " on" : ""}" data-placc="${x.a.id}" style="--ac:${COL[(FIN.pay.catCol && FIN.pay.catCol(x.a.category)) || "other"] || COL.other}"><b>${esc(x.a.name)}</b><small>${x.a.rate ? `年${x.a.rate}%` : "利息なし"}・${man(x.a.balance)}</small>${top && x.a.id === top.a.id ? '<em>利息が高い</em>' : ""}</button>`)
           .join("")}</div>
         <div class="pt-row"><div class="pt-lb">月</div><div class="pt-mon"><button type="button" data-plmon="-1"${k <= 0 ? " disabled" : ""} aria-label="前の月">‹</button><b>${ymLabel(st.ym)}</b><button type="button" data-plmon="1"${k >= months.length - 1 ? " disabled" : ""} aria-label="次の月">›</button></div></div>
         ${v ? `<div class="pt-cur">この月の支払 <b class="num">${yen(v.pay)}</b>・支払前の残高 <b class="num">${yen(v.before)}</b></div>` : ""}
