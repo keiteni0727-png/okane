@@ -810,9 +810,20 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
 .pay .form>*{min-width:0}
 .pay .form .full{grid-column:1/-1}
-.pay .form.af .af2{grid-column:span 2}
-.pay .form.af textarea{height:var(--h-in);min-height:var(--h-in);box-sizing:border-box;resize:vertical}
-@media (min-width:900px){.pay .form.af{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pay .form.af .af2,.pay .form.af .af3{grid-column:span 2}
+.pay .form.af textarea{display:block;width:100%;height:var(--h-in);min-height:var(--h-in);box-sizing:border-box;padding:7px 12px;resize:none;overflow:hidden;line-height:1.5}
+.pay .afs{padding-top:10px;border-top:1px solid var(--u-soft)}
+.pay .afs h4{margin:0 0 2px;font-size:var(--fs-s);font-weight:700;color:var(--u-ink)}
+.pay .aflk{display:flex;flex-wrap:wrap;gap:6px;min-height:var(--h-in);align-items:center}
+.pay .aflk span{display:inline-flex;align-items:center;height:var(--h-chip);padding:0 10px;border-radius:999px;background:var(--u-accent2);color:var(--u-acct);font-size:var(--fs-s);font-weight:600}
+.pay .afbn{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px}
+@media (min-width:900px){
+  .pay .form.af{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .pay .form.af .af3{grid-column:span 3}
+  .pay .afs{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start}
+  .pay .afs h4{margin:0;padding-top:22px}
+  .pay .afs.nl h4{padding-top:9px}
+}
 .pay .form .full,.pay .form .cb,.pay .form .note,.pay .form .sumline{align-self:start}
 .pay .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .pay .field label{color:var(--u-sub);letter-spacing:.06em}
