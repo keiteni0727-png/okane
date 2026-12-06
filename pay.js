@@ -838,7 +838,7 @@
           ? `<div class="empty">条件に合う支払はありません</div>`
           : `<div class="empty">この期間の支払はまだありません<button data-add="1" class="u-btn pri">支払を追加</button></div>`;
     else {
-      /* 済んだ支払い（支払済・翌月へ延滞）は、すべて表示のとき上に1行でたたむ */
+      /* 済んだ支払い（支払済）は、すべて表示のとき上に1行でたたむ */
       const { done, rest } = splitDone(its);
       let h = done.length ? doneHeadHTML(done) : "",
         cur = null;
@@ -863,18 +863,17 @@
     }
     applyFold();
   }
-  /* 済んだ支払い（支払済・翌月へ延滞）をまとめる行。開いているときだけ DONE_KEY が入っている（最初はたたむ） */
+  /* 済んだ支払い（支払済）をまとめる行。開いているときだけ DONE_KEY が入っている（最初はたたむ） */
   const DONE_KEY = "pay:done-open";
   function splitDone(its) {
     if (S.filter !== "all") return { done: [], rest: its };
-    const isDone = i => i.status === "paid" || i.status === "deferred";
+    const isDone = i => i.status === "paid"; // 延滞（翌月へ）はまだ払っていないので、一覧に残す
     return { done: its.filter(isDone), rest: its.filter(i => !isDone(i)) };
   }
   function doneHeadHTML(done) {
     const open = isF(DONE_KEY),
-      paid = done.filter(i => i.status === "paid"),
-      def = done.length - paid.length;
-    return `<div class="dayhead donehead fh" data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}">${FIC(!open)}<span class="dh-d">✓ 済んだ支払い ${done.length}件</span><span class="dh-m"><span class="dh-done">${paid.length ? `支払済 ${paid.length}件` : ""}${paid.length && def ? "・" : ""}${def ? `翌月へ ${def}件` : ""}</span></span><span class="dh-t num">${yen(paid.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
+      paid = done;
+    return `<div class="dayhead donehead fh" data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}">${FIC(!open)}<span class="dh-d">✓ 済んだ支払い ${done.length}件</span><span class="dh-m"><span class="dh-done">${paid.length ? `支払済 ${paid.length}件` : ""}</span></span><span class="dh-t num">${yen(paid.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
   }
   /* 一覧の絞り込み：状態（未払・前月延滞分）。ボタンは一覧の上に常時表示（data-f で切り替え）
      前月延滞分＝前の月から回ってきた延滞分だけ。この月に払わず翌月へ回した分（deferred）は出さない */
