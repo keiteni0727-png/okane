@@ -893,7 +893,7 @@ U.pick = (() => {
     box.id = "pkPop";
     box.className = sheet ? "sheetmode" : "popmode";
     box.innerHTML = `<div class="dd-scrim" data-pkclose="1"></div><div class="dd-box" role="dialog" aria-label="${esc(tt)}">
-      ${sheet ? `<div class="dd-h"><b>${esc(tt)}</b><span>選ぶと閉じます</span><button type="button" class="dd-x" data-pkclose="1" aria-label="閉じる">${U.IC.x}</button></div>` : ""}
+      ${sheet ? `<div class="dd-h"><b>${esc(tt)}</b><button type="button" class="dd-x" data-pkclose="1" aria-label="閉じる">${U.IC.x}</button></div>` : ""}
       ${cas ? `<div class="dd-cas"><div class="dd-list" role="listbox" id="pkList">${grpRows()}</div><div class="dd-list dd-sub" role="listbox" id="pkSub">${subRows(casG)}</div></div>` : `<div class="dd-list" role="listbox" id="pkList">${T ? grpRows() : rows()}</div>`}</div>`;
     document.body.appendChild(box);
     if (sheet) document.documentElement.classList.add("pkopen");
@@ -1101,7 +1101,7 @@ const UI = {};
         const val = r.cur === "" ? "すべて" : curLab || r.cur;
         return `<div class="fsh-it${open ? " open" : ""}"><button type="button" class="fsh-row" data-fshsub="${r.k}" aria-expanded="${open}"><span class="fsh-k">${esc(r.label)}</span><span class="fsh-v${r.cur !== "" ? " on" : ""}">${esc(val)}</span>${CHEV}</button>${
           open
-            ? `<div class="fsh-sub${fst.subFirst ? " in" : ""}" role="group" aria-label="${esc(r.label)}"><div class="fsh-subh"><b>${esc(r.label)}</b><span class="fsh-hint">選ぶと閉じます</span></div><div class="fsh-subb dd-list" role="listbox">${[{ v: "", label: "すべて", n: r.all }, ...r.opts]
+            ? `<div class="fsh-sub${fst.subFirst ? " in" : ""}" role="group" aria-label="${esc(r.label)}"><div class="fsh-subh"><b>${esc(r.label)}</b></div><div class="fsh-subb dd-list" role="listbox">${[{ v: "", label: "すべて", n: r.all }, ...r.opts]
                 .map(o => {
                   const on = o.v === r.cur;
                   return `<button type="button" class="dd-row${on ? " on" : ""}" role="option" aria-selected="${on}" data-fshk="${r.k}" data-fshv="${esc(o.v)}"><span class="dd-l">${o.html || esc(o.label)}${o.n != null ? `<small>${o.n}</small>` : ""}</span>${on ? CHECK : ""}</button>`;

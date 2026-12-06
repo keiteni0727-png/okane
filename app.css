@@ -138,7 +138,6 @@ html.pkopen,html.pkopen body{overflow:hidden}
 :is(#pkPop,#ddPop).sheetmode .dd-box{left:0;right:0;bottom:0;max-height:min(78vh,620px);border-radius:18px 18px 0 0;border-width:1px 0 0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));animation:ddup .2s ease-out}
 .dd-h{display:flex;align-items:center;gap:8px;padding:14px 12px 8px 16px}
 .dd-h b{flex:1;font-size:17px}
-.dd-h span{font-size:12px;color:var(--u-sub)}
 /* 一覧は中だけスクロール（下から出るシートも、欄のすぐ下に出す形も） */
 :is(#pkPop,#ddPop) .dd-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 /* 一覧の上の検索欄（エンタメ管理のシリーズのプルダウンだけ） */
@@ -1445,7 +1444,6 @@ html.fshopen,html.fshopen body{overflow:hidden}
 .fsh-sub{margin:0 10px 10px;border:1px solid var(--u-line);border-radius:var(--r-l);overflow:hidden;background:var(--u-surface)}
 .fsh-subh{display:flex;align-items:center;gap:8px;padding:8px 12px 8px 14px;border-bottom:1px solid var(--u-soft)}
 .fsh-subh b{font-size:var(--fs-l)}
-.fsh-hint{flex:1;font-size:var(--fs-s);color:var(--u-sub)}
 .fsh-subb.dd-list{max-height:46vh;overflow:auto}
 .fsh-subb.dd-list .dd-row:first-child{border-top:0}
 .fsh-f{flex:none;padding:10px 16px 12px;border-top:1px solid var(--u-line)}

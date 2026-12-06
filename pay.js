@@ -2875,8 +2875,7 @@
     <div class="field"><label for="a-rate">年利（%）</label><input type="number" id="a-rate" step="0.1" value="${a.rate ?? ""}"></div>
     <div class="field" id="a-ppf"><label for="a-pp">毎月返す元金</label><input type="number" id="a-pp" inputmode="numeric" value="${a.principalPay ?? ""}"></div>
     <div class="field" id="a-payf"><label for="a-pay">毎月の支払額（利息込み）</label><input type="number" id="a-pay" inputmode="numeric" value="${a.payment ?? ""}"></div>
-    <div class="field full"><label for="a-extra">毎月あわせて引かれる額（家賃など）</label><input type="number" id="a-extra" inputmode="numeric" value="${a.extra ?? ""}"><span class="note">返済とは別に、毎月この支払い先から一緒に引かれる額。なければ空で大丈夫です</span></div>
-    <div class="note full">利息は、残高と年利から自動で計算します。</div>
+    <div class="field full"><label for="a-extra">毎月あわせて引かれる額（家賃など）</label><input type="number" id="a-extra" inputmode="numeric" value="${a.extra ?? ""}"></div>
   </div>
   <button type="button" class="sheetfold-btn" data-sheetfold="a-set" aria-expanded="false"><b>詳細設定</b><span class="note">極度額・振込先・メモ</span>${FOLD_IC}</button>
   <div id="a-set" hidden>
