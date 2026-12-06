@@ -176,7 +176,7 @@
   const incomeOf = p => S.cfg.incomeBy?.[p] ?? S.cfg.income ?? 0;
   const typeLabel = a =>
     a.repayType === "principal"
-      ? `元金は毎月 ${yen(a.principalPay)} ＋利息`
+      ? `元金は毎月 ${yen(a.principalPay)} ＋利息${isSlide(a) ? `（残高 ${yen(a.slideStep)} ごとに ${yen(a.slideDown)}）` : ""}`
       : a.repayType === "level"
         ? `毎月 ${yen(a.payment)}（利息込み）`
         : "定額・利息なし";
@@ -210,12 +210,15 @@
   function nextStart() {
     return payday(addMonths(periodOf(today()), 1));
   }
-  function stepVal(a, ym) {
+  /* 残高スライド（元金を同じ額ずつ返すカード）：残高が slideStep 減るたびに元金が slideDown 減る。保存したときの残高（slideBal）で元金が principalPay */
+  const isSlide = a => a.repayType === "principal" && a.slideStep > 0 && a.slideDown > 0 && a.slideBal > 0;
+  function stepVal(a, ym, bal) {
     let v = a.repayType === "principal" ? a.principalPay || 0 : a.payment || 0;
     (a.steps || [])
       .filter(x => x.from <= ym)
       .sort((x, y) => (x.from < y.from ? -1 : 1))
       .forEach(x => (v = x.value));
+    if (bal != null && isSlide(a)) v = Math.max(a.slideDown, v + a.slideDown * (Math.ceil(bal / a.slideStep) - Math.ceil(a.slideBal / a.slideStep)));
     return v;
   }
   function schedule(a, opt = {}) {
@@ -274,7 +277,7 @@
         continue;
       }
       const interest = interestFor(bal, a.rate, d);
-      const sv = stepVal(a, ym);
+      const sv = stepVal(a, ym, bal);
       let pr = a.repayType === "principal" ? sv : sv - interest;
       /* 計画（plan.js）・「もしも」の上乗せ：その月だけ・その月から毎月、元金に上乗せする */
       if (opt.extra) pr += opt.extra(ym) || 0;
@@ -665,7 +668,7 @@
       const bal = it.balanceBefore ?? a.balance ?? 0;
       const ym = bmOf(it);
       i = interestFor(bal, a.rate, it.date);
-      const reg = a.repayType === "principal" ? stepVal(a, ym) + i : stepVal(a, ym);
+      const reg = a.repayType === "principal" ? stepVal(a, ym, bal) + i : stepVal(a, ym);
       if (o == null) o = Math.max(0, amt - reg);
       const revo = Math.max(0, amt - o);
       i = Math.min(i, revo);
@@ -2203,7 +2206,7 @@
     }
     if (accChanged && isDebt(a)) {
       const int = interestFor(a.balance || 0, a.rate, it.date);
-      const sv = stepVal(a, ymOf(it.date));
+      const sv = stepVal(a, ymOf(it.date), a.balance || 0);
       const pr = Math.max(0, Math.min(a.balance || 0, a.repayType === "principal" ? sv : sv - int)); // 残高より多く返さない
       n.principal = pr;
       n.interest = int;
@@ -2635,7 +2638,7 @@
         let m;
         if (isDebt(a)) {
           const int = interestFor(a.balance || 0, a.rate, $("e-date").value || today());
-          const sv = stepVal(a, ymOf($("e-date").value || today()));
+          const sv = stepVal(a, ymOf($("e-date").value || today()), a.balance || 0);
           const pr = Math.max(0, Math.min(a.balance || 0, a.repayType === "principal" ? sv : sv - int)); // 残高より多く返さない
           m = {
             debt: true,
@@ -2829,6 +2832,7 @@
       const typeTgl = () => {
         const t = $("a-type").value;
         $("a-ppf").hidden = t !== "principal";
+        document.querySelectorAll("#sheetHost .a-slf").forEach(e => (e.hidden = t !== "principal"));
         $("a-payf").hidden = t === "principal";
         $("a-rate").closest(".field").hidden = t === "none";
       };
@@ -2870,6 +2874,8 @@
     <div class="field"><label for="a-rate">年利（%）</label><input type="number" id="a-rate" step="0.1" value="${a.rate ?? ""}"></div>
     <div class="field acl"><label for="a-cap">締め1回の上限</label><input type="number" id="a-cap" inputmode="numeric" data-nocalc="1" placeholder="なし" value="${a.cap ?? ""}"></div>
     <div class="field" id="a-ppf"><label for="a-pp">毎月返す元金</label><input type="number" id="a-pp" inputmode="numeric" value="${a.principalPay ?? ""}"></div>
+    <div class="field a-slf"><label for="a-ss">残高がいくら減るごとに</label><input type="number" id="a-ss" inputmode="numeric" placeholder="なし" value="${a.slideStep ?? ""}"></div>
+    <div class="field a-slf"><label for="a-sd">元金がいくら減る</label><input type="number" id="a-sd" inputmode="numeric" placeholder="なし" value="${a.slideDown ?? ""}"></div>
     <div class="field" id="a-payf"><label for="a-pay">毎月の支払額</label><input type="number" id="a-pay" inputmode="numeric" value="${a.payment ?? ""}"></div>
     <div class="field"><label for="a-extra">一緒に引かれる額</label><input type="number" id="a-extra" inputmode="numeric" placeholder="家賃など" value="${a.extra ?? ""}"></div>
     ${(lk => (lk.length ? `<div class="note full acl">つないだ支払い方法：${lk.map(esc).join("・")}</div>` : ""))(FIN.kb.linksOf ? FIN.kb.linksOf(id) : [])}
@@ -2913,6 +2919,8 @@
       rate: numOrNull($("a-rate").value),
       repayType: $("a-type").value,
       principalPay: numOrNull($("a-pp").value),
+      slideStep: numOrNull($("a-ss").value),
+      slideDown: numOrNull($("a-sd").value),
       payment: numOrNull($("a-pay").value),
       payDay: numOrNull($("a-day").value),
       close: $("a-cat").value === "cardx" ? 0 : Number($("a-close").value) || 0, // 返済のみのカードは締めない
@@ -2931,6 +2939,9 @@
       active: $("a-act").checked,
     };
     delete d.startBalance;
+    /* 元金・刻みを変えたときだけ、いまの残高を「毎月返す元金」の基準にする */
+    const slSame = a.slideBal > 0 && d.principalPay === a.principalPay && d.slideStep === a.slideStep && d.slideDown === a.slideDown;
+    d.slideBal = d.slideStep > 0 && d.slideDown > 0 ? (slSame ? a.slideBal : d.balance || 0) : null;
     const aid = id || "a" + Date.now().toString(36);
     if (!id) d.order = accList().length;
     S.accounts[aid] = d;
@@ -3107,7 +3118,7 @@
         // 返済予定表にその月の行があれば、その月の残高・利息・元金を使う（返済額をふやす計画・それまでの返済も入る）
         const row = debt ? schedule(a).rows.find(r => !r.fixed && r.bm === ym) : null;
         const bal = row ? row.before : a.balance;
-        const sv = stepVal(a, ym);
+        const sv = stepVal(a, ym, bal);
         let int = row ? row.interest : debt ? interestFor(bal, a.rate, date) : null;
         let pr = row
           ? row.principal
