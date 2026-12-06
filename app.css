@@ -812,7 +812,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .form .full{grid-column:1/-1}
 .pay .form.af .af2{grid-column:span 2}
 .pay .form.af textarea{height:var(--h-in);min-height:var(--h-in);box-sizing:border-box;resize:vertical}
-@media (min-width:900px){.pay .form.af{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:900px){.pay .form.af{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .pay .form .full,.pay .form .cb,.pay .form .note,.pay .form .sumline{align-self:start}
 .pay .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .pay .field label{color:var(--u-sub);letter-spacing:.06em}

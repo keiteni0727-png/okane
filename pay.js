@@ -2839,11 +2839,12 @@
       $("a-type").addEventListener("change", typeTgl);
       typeTgl();
       $("a-save").onclick = () => saveAccount(id, a);
-    }, true);
+    });
   }
   function editAccountHTML(id, a) {
     return `<h3>${id ? esc(a.name) + " の設定" : "支払い先を追加"}</h3>
   <div class="form af">
+    <div class="sec full">基本</div>
     <div class="field af2"><label for="a-name">名前</label><input id="a-name" value="${esc(a.name)}"></div>
     <div class="field"><label for="a-cat">区分</label><select id="a-cat">${opt(
       CAT_SEL.map(c => [c, CAT[c].l]),
@@ -2852,6 +2853,7 @@
     <div class="field"><label for="a-me">支払い方法</label><select id="a-me">${mopt(a.method)}</select></div>
     <div class="field"><label for="a-bal">いまの残高</label><input type="number" id="a-bal" inputmode="numeric" value="${a.balance ?? ""}"></div>
     <div class="field"><label for="a-day">支払日（31=末日）</label><input type="number" id="a-day" min="1" max="31" value="${a.payDay ?? ""}"></div>
+    <div class="sec full acl">締め日</div>
     <div class="field acl"><label for="a-close">締め日</label><select id="a-close">${opt(
       [["0", "なし"], ...Array.from({ length: 30 }, (_, k) => [String(k + 1), k + 1 + "日"]), ["31", "末日"]],
       String(a.close || 0),
@@ -2863,6 +2865,9 @@
       ],
       String(a.payOff || 1),
     )}</select></div>
+    <div class="field acl"><label for="a-cap">締め1回の上限</label><input type="number" id="a-cap" inputmode="numeric" data-nocalc="1" placeholder="なし" value="${a.cap ?? ""}"></div>
+    ${(lk => (lk.length ? `<div class="note full acl">つないだ支払い方法：${lk.map(esc).join("・")}</div>` : ""))(FIN.kb.linksOf ? FIN.kb.linksOf(id) : [])}
+    <div class="sec full">返済</div>
     <div class="field af2"><label for="a-type">返済のしかた</label><select id="a-type">${opt(
       [
         ["principal", "毎月、元金を同じ額ずつ返す"],
@@ -2872,13 +2877,11 @@
       a.repayType,
     )}</select></div>
     <div class="field"><label for="a-rate">年利（%）</label><input type="number" id="a-rate" step="0.1" value="${a.rate ?? ""}"></div>
-    <div class="field acl"><label for="a-cap">締め1回の上限</label><input type="number" id="a-cap" inputmode="numeric" data-nocalc="1" placeholder="なし" value="${a.cap ?? ""}"></div>
     <div class="field" id="a-ppf"><label for="a-pp">毎月返す元金</label><input type="number" id="a-pp" inputmode="numeric" value="${a.principalPay ?? ""}"></div>
     <div class="field a-slf"><label for="a-ss">残高がいくら減るごとに</label><input type="number" id="a-ss" inputmode="numeric" placeholder="なし" value="${a.slideStep ?? ""}"></div>
     <div class="field a-slf"><label for="a-sd">元金がいくら減る</label><input type="number" id="a-sd" inputmode="numeric" placeholder="なし" value="${a.slideDown ?? ""}"></div>
     <div class="field" id="a-payf"><label for="a-pay">毎月の支払額</label><input type="number" id="a-pay" inputmode="numeric" value="${a.payment ?? ""}"></div>
     <div class="field"><label for="a-extra">一緒に引かれる額</label><input type="number" id="a-extra" inputmode="numeric" placeholder="家賃など" value="${a.extra ?? ""}"></div>
-    ${(lk => (lk.length ? `<div class="note full acl">つないだ支払い方法：${lk.map(esc).join("・")}</div>` : ""))(FIN.kb.linksOf ? FIN.kb.linksOf(id) : [])}
   </div>
   <button type="button" class="sheetfold-btn" data-sheetfold="a-set" aria-expanded="false"><b>極度額・振込先・メモ</b>${FOLD_IC}</button>
   <div id="a-set" hidden>
