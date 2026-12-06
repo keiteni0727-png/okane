@@ -850,12 +850,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .afsum{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:var(--fs-s);color:var(--u-sub)}
 .pay .afsum b{margin-left:4px;font-size:var(--fs-base);color:var(--u-ink)}
 .pay .form.af .totf input{font-weight:700;font-size:var(--fs-l)!important}
-@media (max-width:899px){
-  .pay .actions.act3{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px}
-  .pay .actions.act3>div{display:contents}
-  .pay .actions.act3 #p-ok{grid-column:1/-1;grid-row:1}
-  .pay .actions.act3 button{padding:0 8px;min-width:0}
-}
+.pay .ptabs{width:max-content;max-width:100%}
 .pay .afbn{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px}
 @media (min-width:900px){
   .pay .form.af{grid-template-columns:repeat(4,minmax(0,1fr))}

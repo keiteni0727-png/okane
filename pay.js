@@ -2224,6 +2224,15 @@
       $("p-save").onclick = e => (accMoved() ? saveItemSettings(ctx) : moneyOk("p", e.currentTarget) && paySave(ctx));
       $("p-ok").onclick = e => (accMoved() ? saveItemSettings(ctx) : moneyOk("p", e.currentTarget) && payDone(ctx));
       $("p-defer").onclick = () => openDefer(id);
+      /* 切り替え：data-pp に入っている用事のときだけ出す */
+      document.querySelectorAll("#sheetHost [data-ptab]").forEach(
+        b =>
+          (b.onclick = () => {
+            const k = b.dataset.ptab;
+            document.querySelectorAll("#sheetHost [data-ptab]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+            document.querySelectorAll("#sheetHost [data-pp]").forEach(e => (e.hidden = !e.dataset.pp.split(" ").includes(k)));
+          }),
+      );
       $("u-del").onclick = e => armed(e.target, "もう一度押すと削除") && deleteItem(id);
       $("u-acc").addEventListener("change", e => ($("u-catf").hidden = !!S.accounts[e.target.value]));
     }, true);
@@ -2329,26 +2338,26 @@
     await saveMonth(ym);
   }
   /* 支払うシート：いちばん下の大きいボタンは「支払済にする」だけ。予定の変更・延滞・項目の設定・削除は「その他の操作」にまとめる */
+  /* 支払うシート：上の切り替えで「支払う／予定を直す／延滞にする」。金額は支払う・予定を直すで共通 */
   function payHTML({ it, a, debt }) {
     const t = today();
-    return `<div class="ad-top"><div><h3>${esc(it.name)}${it.kind === "late" ? ' <span class="chip late">⚠ 延滞分</span>' : ""}</h3><div class="note fxnote">予定 ${md(it.date)}（${wd(it.date)}）・${yen(it.amount)}${fxTag(it)}${it.status === "planned" && it.fixed ? `<button type="button" class="u-btn txt sm" data-unfix="${it.id}">仮に戻す</button>` : ""}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
-  <section class="afs"><h4>金額</h4><div class="form af">${moneyHTML("p", moneyInit(it, a), "支払額", { flat: true })}</div></section>
-  <section class="afs"><h4>支払</h4><div class="form af">
+    const tab = (k, l) => `<button type="button" data-ptab="${k}" aria-selected="${k === "pay"}">${l}</button>`;
+    return `<div class="ad-top"><div><h3>${esc(it.name)}${fxTag(it)}${it.kind === "late" ? ' <span class="chip late">延滞分</span>' : ""}</h3><div class="note fxnote">${md(it.date)}（${wd(it.date)}）予定${it.method ? "・" + esc(it.method) : ""}${it.status === "planned" && it.fixed ? `<button type="button" class="u-btn txt sm" data-unfix="${it.id}">仮に戻す</button>` : ""}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
+  <div class="u-seg ptabs" role="tablist">${tab("pay", "支払う")}${tab("plan", "予定を直す")}${tab("late", "延滞にする")}</div>
+  <div data-pp="pay plan"><div class="form af">${moneyHTML("p", moneyInit(it, a), "支払額", { flat: true })}</div>${debt ? `<div class="after" id="p-after"></div>` : ""}</div>
+  <div data-pp="pay"><div class="form af">
     <div class="field"><label for="p-date">払った日</label><input type="date" id="p-date" value="${t}" max="${t}"></div>
     <div class="field"><label for="p-me">支払方法</label><select id="p-me">${mopt(it.method)}</select></div>
     <div class="field af2"><label for="p-memo">メモ</label><input id="p-memo" value="${esc(it.memo)}"></div>
-  </div></section>
-  ${bankHTML(it, a)}
-  ${debt ? `<div class="after" id="p-after"></div>` : ""}
-  <section class="afs"><h4>項目</h4><div class="form af">
+  </div>${bankHTML(it, a)}</div>
+  <div data-pp="plan" hidden><div class="form af">
+    <div class="field"><label for="p-plan">予定日</label><input type="date" id="p-plan" value="${esc(it.date)}"></div>
     <div class="field"><label for="u-acc">支払い先</label><select id="u-acc">${opt([["", "（支払い先なし）"], ...accList().map(x => [x.id, x.name])], it.accountId || "")}</select></div>
     <div class="field"><label for="u-name">表示名</label><input id="u-name" value="${esc(it.name)}"></div>
     <div class="field" id="u-catf" ${it.accountId ? "hidden" : ""}><label for="u-cat">区分</label><select id="u-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), it.category || "post")}</select></div>
-    <div class="field"><label for="p-plan">予定日</label><input type="date" id="p-plan" value="${esc(it.date)}"></div>
     <label class="cb"><input type="checkbox" id="u-late" ${it.kind === "late" ? "checked" : ""}>延滞分</label>
-  </div></section>
-  <div class="actions act3"><div><button type="button" class="u-btn danger" id="u-del">削除</button></div><div><button type="button" class="u-btn" id="p-defer">延滞にして翌月へ</button><button type="button" class="u-btn" id="p-save">予定を保存</button><button type="button" class="u-btn pri" id="p-ok">支払済にする</button></div></div>`;
-
+  </div></div>
+  <div class="actions"><div><button type="button" class="u-btn danger" id="u-del" data-pp="pay plan">削除</button></div><div><button type="button" class="u-btn pri" id="p-ok" data-pp="pay">支払済にする</button><button type="button" class="u-btn pri" id="p-save" data-pp="plan" hidden>予定を保存</button><button type="button" class="u-btn pri" id="p-defer" data-pp="late" hidden>延滞にして翌月へ</button></div></div>`;
   }
   /* 延滞分の振込先（支払い先の設定で登録）。項目ごとにコピーできる */
   function bankHTML(it, a) {
