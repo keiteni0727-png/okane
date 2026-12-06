@@ -1923,6 +1923,16 @@
   function chainOnce() {
     if (S.chained || !S.db || !S.loaded.m || !S.loaded.a) return;
     S.chained = true;
+    /* 前の版の延滞分の名前「〇〇（10月分）」を「〇〇(10/10)」（延滞する前の期日）に直す */
+    const ren = new Set();
+    allItems().forEach(i => {
+      const m = i.kind === "late" && /[（(]\d+月分[）)]\s*$/.test(i.name || "") && dueOf(i);
+      if (!m) return;
+      const n = { ...i, name: lateName(i.name, m) };
+      delete n._m;
+      ren.add(putItem(n));
+    });
+    if (ren.size) saveMonths([...ren]);
     chainSave(debtAccs().map(a => a.id));
   }
   const hasChain = id => allItems().some(i => i.accountId === id && i.status === "paid" && !i.noBal && i.balanceBefore != null);
@@ -2518,6 +2528,8 @@
     ]);
   }
 
+  /* 延滞分の名前：「支払い先(延滞する前の期日)」。かっこは半角 */
+  const lateName = (name, due) => `${name.replace(/\s*[（(][^）)]*[）)]\s*$/, "")}(${md(due)})`;
   /* ---------- 延滞にして翌月へ ---------- */
   function openDefer(id) {
     const f = findItem(id);
@@ -2532,9 +2544,7 @@
       const [ny, nm] = nym.split("-").map(Number);
       def = bizDay(`${nym}-${pad(Math.min(accD.payDay || DEFAULT_ACC_DAY, daysIn(ny, nm)))}`);
     }
-    const base = (it.accountId && S.accounts[it.accountId]?.name) || it.name.replace(/[（(][^）)]*[）)]\s*$/, "");
-    // 何月分かは給料日サイクル（○月度）で決める。10日払いのカードも25日前後のカードと同じ月にそろう
-    const label = `${base}（${FIN.periodNum(periodOf(it.date))}月分）`;
+    const label = lateName((it.accountId && S.accounts[it.accountId]?.name) || it.name, dueOf(it) || it.date);
     openSheet(
       `<h3>延滞にして翌月に返済する</h3>
   <div class="note">「${esc(it.name)}」を今回は払わず、翌月の支払に「延滞分」として追加します。</div>
