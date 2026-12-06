@@ -810,10 +810,13 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
 .pay .form>*{min-width:0}
 .pay .form .full{grid-column:1/-1}
+.pay .form.af .af2{grid-column:span 2}
+.pay .form.af textarea{height:var(--h-in);min-height:var(--h-in);box-sizing:border-box;resize:vertical}
+@media (min-width:900px){.pay .form.af{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .pay .form .full,.pay .form .cb,.pay .form .note,.pay .form .sumline{align-self:start}
 .pay .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .pay .field label{color:var(--u-sub);letter-spacing:.06em}
-.pay .sheet input:not([type=checkbox]):not([type=range]),.pay .sheet select{height:44px;box-sizing:border-box;line-height:1.2}
+.pay .sheet input:not([type=checkbox]):not([type=range]),.pay .sheet select{box-sizing:border-box;line-height:1.2}
 .pay .cb{display:flex;align-items:center;gap:8px;font-size:var(--fs-m)}
 .pay .cb input{width:auto}
 .pay .ro{background:transparent;border-style:dashed;color:var(--u-sub)}
@@ -2688,11 +2691,11 @@ body[data-tab="home"] .pay section.v2,body[data-tab="balance"] .pay section.v2{p
 /* ---------- シートの入力欄：ラベルと中の文字のつり合い（ラベルは読める大きさ、枠は文字に余白を） ---------- */
 .pay .sheet .form{gap:12px 10px}
 .pay .sheet .field{gap:5px}
-.pay .sheet .form .field label,.pay .sheet .field label{font-size:var(--fs-m);line-height:1.3;font-weight:600;color:var(--u-sub);letter-spacing:.02em}
-.pay .sheet input:not([type=checkbox]):not([type=range]):not([type=radio]),.pay .sheet select{height:44px;padding:0 12px;font-size:16px;line-height:1.2;border-radius:var(--r-m,8px)}
+.pay .sheet .form .field label,.pay .sheet .field label{font-size:var(--fs-s);line-height:1.3;font-weight:600;color:var(--u-sub);letter-spacing:.02em}
+.pay .sheet input:not([type=checkbox]):not([type=range]):not([type=radio]),.pay .sheet select{height:var(--h-in);padding:0 12px;font-size:16px;line-height:1.2;border-radius:var(--r-m,8px)}
 .pay .sheet select{padding-right:28px}
 .pay .sheet input[type=date]{min-height:0;padding-right:8px}
-.pay .sheet .form>.cb{align-self:end;min-height:44px;display:flex;align-items:center;gap:8px;font-size:var(--fs-base)}
+.pay .sheet .form>.cb{align-self:end;min-height:var(--h-in);display:flex;align-items:center;gap:8px;font-size:var(--fs-base)}
 .pay .sheet .form>.cb.full{align-self:start;min-height:0;flex-wrap:wrap;gap:4px 8px}
 .pay .sheet .form>.cb input{width:20px;height:20px;margin:0}
 .pay .sheet #e-money{gap:12px 10px}
@@ -3478,7 +3481,7 @@ body[data-tab="home"] .pay .panel-h h2,body[data-tab="home"] .pay .pk-per{letter
 /* 支払い・編集シート：ボタン・入力・プルダウン・×の大きさと文字をそろえる */
 .pay .sheet button,.pay .sheet input,.pay .sheet select{font-family:var(--u-f)}
 .pay .sheet input.num,.pay .sheet input[type=number]{font-family:var(--u-num)}
-.pay .sheet .actions button,.pay .sheet .act-pay button,.pay .sheet .act-del button{height:44px!important;font-size:var(--fs-base)!important;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;line-height:1;border-radius:10px}
+.pay .sheet .actions button,.pay .sheet .act-pay button,.pay .sheet .act-del button{height:var(--h-m)!important;font-size:var(--fs-base)!important;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;line-height:1;border-radius:10px}
 .pay .sheet select{font-size:var(--fs-base)!important;line-height:1.2;padding-top:0;padding-bottom:0;display:flex;align-items:center}
 .pay .sheet input:not([type=checkbox]):not([type=range]){font-size:var(--fs-base)!important;line-height:1.2}
 .pay .sheet .totin input{font-size:20px!important}
