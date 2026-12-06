@@ -1621,39 +1621,40 @@
     const ints = allItems().filter(i => i.accountId === id && i.status === "paid" && i.date >= FIN.MIN_PERIOD + "-01");
     const intPaid = ints.reduce((t, i) => t + (i.interest || 0) + (i.lateFee || 0), 0);
     const payPaid = ints.reduce((t, i) => t + ((i.paidAmount ?? i.amount) || 0), 0);
-    box.innerHTML = `<div class="ad-bal">
-      <div class="ab-flow">${b0 != null ? `<span class="ab-from"><small>1月</small><b class="num">${yen(b0)}</b></span><span class="ab-arr">→</span>` : ""}<span class="ab-now"><small>いま</small><b class="num">${yen(a.balance)}</b></span></div>
-      ${dec != null ? `<div class="ab-dec"><b class="num ${dec >= 0 ? "ok" : "ng"}">${dec >= 0 ? "−" : "＋"}${yen(Math.abs(dec))}</b><span>支払った ${yen(payPaid)}・うち利息 ${yen(intPaid)}</span></div>` : ""}
-      <div class="ab-end">${end ? `完済予定 <b>${ymLabel(ymOf(end))}</b>・あと${r.length}回` : debt ? "完済の見込みなし" : ""}</div>
-    </div>
-    ${isDebt(a) ? `<div class="note ad-cond">年利${a.rate}%・${typeLabel(a)}</div>` : ""}
-    <div class="ad-hh">支払いの履歴<span>${paid.length}件</span></div>
-    <div class="ad-body">${body}</div>`;
+    const pg = isDebt(a) ? progressOf(a) : null;
+    const pct = pg && pg.total ? Math.round(pg.rate * 100) : null;
+    const st = [
+      end ? ["完済予定", ymLabel(ymOf(end))] : debt ? ["完済予定", "見込みなし"] : null,
+      end ? ["のこり", `${r.length}回`] : null,
+      b0 != null ? [`${ymLabel(ymOf(hist[0].date))}の残高`, yen(b0)] : null,
+      dec != null ? ["そこから減った", `${dec >= 0 ? "−" : "＋"}${yen(Math.abs(dec))}`] : null,
+      ["支払った", yen(payPaid)],
+      ["うち利息", yen(intPaid)],
+    ].filter(Boolean);
+    box.innerHTML = `<div class="adc">
+      <div class="adc-side">
+        <small>いまの残高</small><b class="adc-now num">${yen(a.balance)}</b>
+        ${pct != null ? `<div class="adc-ring" style="--p:${pct}%" role="img" aria-label="返した割合 ${pct}%"><span class="num">${pct}%</span></div>` : ""}
+        <dl class="adc-st">${st.map(([k, v]) => `<dt>${k}</dt><dd class="num">${v}</dd>`).join("")}</dl>
+        ${isDebt(a) ? `<p class="adc-cond">年利${a.rate}%<br>${typeLabel(a)}</p>` : ""}
+      </div>
+      <div class="adc-main">${body}</div>
+    </div>`;
   }
-  /* 履歴：支払った合計と、1件ずつ */
+  /* 履歴：年ごとに折りたためる1件1行（日付｜残高の推移・内訳｜支払額） */
   function accHistHTML(paid, acc) {
     if (!paid.length) return `<div class="empty">支払いの履歴はまだありません</div>`;
     const amt = i => (i.paidAmount ?? i.amount) || 0;
-    const sum = k => paid.reduce((t, i) => t + ((k === "amount" ? amt(i) : i[k]) || 0), 0);
-    /* 支払方法：銀行名だけ（例 SMBC）だとわからないので「引落・振込」などをそえる */
-    const how = m => {
-      if (!m) return "";
-      if (/引落|振込|振替|カード|現金|払い/.test(m)) return m;
-      return `${m}から引落`;
-    };
-    /* 1件＝1行：日付｜残高の推移｜元金｜利息｜その他 */
+    const n0 = v => Math.round(v).toLocaleString("ja-JP");
     const rowOf = i => {
       const d = i.paidDate || i.date;
       const after = i.balanceBefore != null ? Math.max(0, i.balanceBefore - (i.principal || 0)) : null;
       const int = (i.interest || 0) + (i.lateFee || 0);
-      const n0 = v => Math.round(v).toLocaleString("ja-JP");
-      return `<button class="hr1${i.kind === "late" ? " late" : ""}" data-edit="${i.id}" title="${esc(i.name)}">
-        <span class="h1d num">${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}${i.kind === "late" ? '<i class="h1late" title="延滞分">延</i>' : ""}</span>
-        <span class="h1b num">${i.balanceBefore != null ? `<s>${n0(i.balanceBefore)}</s><i class="h1arr"> → </i><b>${n0(after)}</b>` : "—"}</span>
-        <span class="h1v num pr">${i.principal ? n0(i.principal) : "—"}</span>
-        <span class="h1v num">${int ? n0(int) : "—"}${i.lateFee ? `<small>延滞 ${n0(i.lateFee)}</small>` : ""}</span>
-        <span class="h1v num">${i.other ? n0(i.other) : "—"}</span>
-        <span class="h1a num">${n0(amt(i))}</span>
+      const bd = [i.principal ? `元金 ${n0(i.principal)}` : "", int ? `利息 ${n0(int)}` : "", i.other ? `その他 ${n0(i.other)}` : ""].filter(Boolean).join("・");
+      return `<button type="button" class="adc-r${i.kind === "late" ? " late" : ""}" data-edit="${i.id}">
+        <span class="adc-d num">${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}${i.kind === "late" ? '<i class="adc-late">延</i>' : ""}</span>
+        <span class="adc-m num">${i.balanceBefore != null ? `<span>残高 ${n0(i.balanceBefore)} → <b>${n0(after)}</b></span>` : ""}<span>${bd}</span></span>
+        <span class="adc-a num">${yen(amt(i))}</span>
       </button>`;
     };
     let h = "",
@@ -1664,12 +1665,11 @@
         yr = y;
         const ys = paid.filter(x => (x.paidDate || x.date).startsWith(y));
         const fk = `hist:${acc ? acc.id : ""}:${y}`;
-        h += `<div class="hyr fh" data-f2="${fk}" role="button" tabindex="0" aria-expanded="${!isF(fk)}">${FIC(isF(fk))}<b>${y}年</b><span>${ys.length}件・<b class="num">${yen(ys.reduce((t, x) => t + amt(x), 0))}</b></span></div>`;
+        h += `<div class="adc-y" data-f2="${fk}" role="button" tabindex="0" aria-expanded="${!isF(fk)}">${FIC(isF(fk))}<b>${y}年</b><span class="num">${ys.length}件・${yen(ys.reduce((t, x) => t + amt(x), 0))}</span></div>`;
       }
       if (!isF(`hist:${acc ? acc.id : ""}:${yr}`)) h += rowOf(i);
     });
-    return `<div class="hsum" hidden><div><span class="label">支払った合計</span><b class="num">${yen(sum("amount"))}</b></div><div><span class="label">うち元金</span><b class="num ok">${yen(sum("principal"))}</b></div><div><span class="label">うち利息</span><b class="num">${yen(sum("interest") + sum("lateFee"))}</b>${sum("lateFee") ? `<small>うち延滞 ${yen(sum("lateFee"))}</small>` : ""}</div></div>
-    <div class="hlist2 h1"><div class="hr1 hh"><span>日付</span><span>残高の推移</span><span>元金</span><span>利息</span><span>その他</span><span>支払額</span></div>${h}</div>`;
+    return `<div class="adc-list">${h}</div>`;
   }
   /* 今後の予定（返済中でない支払い先）：登録済みの支払を12件まで */
   function accFutureHTML(a) {
@@ -3366,7 +3366,7 @@
       undefer(d.undefer);
     } else if (d.edit) {
       /* 支払い先の画面の履歴から開いたときは、閉じたら支払い先の画面に戻る */
-      S.backAcc = t.closest(".hlist2") && S.ad ? S.ad.id : null;
+      S.backAcc = t.closest(".adc-list") && S.ad ? S.ad.id : null;
       const f = findItem(d.edit);
       if (f && f.it.status === "planned") openPay(d.edit);
       else editItem(d.edit);
