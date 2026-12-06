@@ -1108,10 +1108,10 @@
     const rowOf = i => {
       const d = i.paidDate || i.date;
       const after = i.balanceBefore != null ? Math.max(0, i.balanceBefore - (i.principal || 0)) : null;
-      const int = (i.interest || 0) + (i.lateFee || 0);
-      const bd = [i.principal ? `元金 ${n0(i.principal)}` : "", int ? `利息 ${n0(int)}` : "", i.other ? `その他 ${n0(i.other)}` : ""].filter(Boolean).join("・");
+      const md2 = s => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "");
+      const bd = [i.principal ? `元金 ${n0(i.principal)}` : "", i.interest ? `利息 ${n0(i.interest)}` : "", i.lateFee ? `延滞利息 ${n0(i.lateFee)}` : "", i.other ? `その他 ${n0(i.other)}` : ""].filter(Boolean).map(x => `<span class="nw">${x}</span>`).join("・");
       return `<button type="button" class="adc-r${i.kind === "late" ? " late" : ""}" data-edit="${i.id}">
-        <span class="adc-d num">${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}${i.kind === "late" ? '<i class="adc-late">延</i>' : ""}</span>
+        <span class="adc-d num">${md2(d)}${i.kind === "late" ? `<span class="adc-due"><i class="adc-late">延</i>${md2(dueOf(i))}</span>` : ""}</span>
         <span class="adc-m num">${i.balanceBefore != null ? `<span>残高 ${n0(i.balanceBefore)} → <b>${n0(after)}</b></span>` : ""}<span>${bd}</span></span>
         <span class="adc-a num">${yen(amt(i))}</span>
       </button>`;
@@ -1428,6 +1428,7 @@
                   v = num(k) + d;
                 if (v < 0) return toast("その欄だけでは合わせられません（マイナスになります）");
                 $(P + k).value = v;
+                $(P + k).dataset.v = v;
                 if (k === "-in") $(P + "-in").dataset.manual = "1";
                 if (k === "-pr") prManual = true;
                 if (k === "-fee") {
@@ -1459,8 +1460,19 @@
       feePs();
     };
     if (debt) {
-      ["-tot", "-oth"].forEach(k => $(P + k).addEventListener("input", userPs));
-      $(P + "-rent") && $(P + "-rent").addEventListener("input", userPs);
+      $(P + "-tot").addEventListener("input", userPs);
+      /* 当月利用分・家賃を変えたら、元金はそのままで支払総額を同じだけ動かす */
+      ["-oth", "-rent"].forEach(k => {
+        const el = $(P + k);
+        if (!el) return;
+        el.dataset.v = num(k);
+        el.addEventListener("input", () => {
+          const d = num(k) - (Number(el.dataset.v) || 0);
+          el.dataset.v = num(k);
+          if ($(P + "-tot").value !== "") $(P + "-tot").value = Math.max(0, num("-tot") + d);
+          feePs();
+        });
+      });
       /* リボに回した：その分だけ当月利用分と支払総額を減らし、支払前残高を増やす（元金・利息はそのまま） */
       const rv = $(P + "-rv");
       rv &&
@@ -1469,6 +1481,7 @@
             bb = $(P + "-bb");
           rv.dataset.v = num("-rv");
           $(P + "-oth").value = Math.max(0, num("-oth") - d) || "";
+          $(P + "-oth").dataset.v = num("-oth");
           if ($(P + "-tot").value !== "") $(P + "-tot").value = Math.max(0, num("-tot") - d);
           if (bb) {
             if (bb.value !== "") bb.value = num("-bb") + d;
