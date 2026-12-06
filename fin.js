@@ -69,6 +69,11 @@ const FIN = {
     const [y, m] = addMonths(p, 1).split("-");
     return y + "年" + Number(m) + "月度";
   };
+  /* 支払いの月度の名前（始まる月）："2026-01"（1/25〜2/24）→ 2026年1月度 */
+  FIN.payPeriodLabel = p => {
+    const [y, m] = p.split("-");
+    return y + "年" + Number(m) + "月度";
+  };
   FIN.periodNum = p => Number(addMonths(p, 1).slice(5)); // 月度の名前の月の数字
   FIN.today = () => ds(new Date());
   FIN.currentPeriod = () => FIN.periodOf(FIN.today());

@@ -97,7 +97,7 @@
   const payday = FIN.paydayOf,
     periodOf = FIN.periodOf,
     periodRange = FIN.periodRange,
-    periodLabel = FIN.periodLabel;
+    periodLabel = FIN.payPeriodLabel; // 支払いは始まる月の名前（家計簿は終わる月）
 
   /* ---------- データの取り出し ---------- */
   const accList = () =>
