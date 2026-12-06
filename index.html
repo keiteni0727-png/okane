@@ -30,8 +30,8 @@
   <span id="saveSt" class="savest wait" role="status" aria-live="polite">接続中…</span>
   <button type="button" class="u-btn icon soft hthm" id="hTheme" aria-label="表示の切り替え"></button>
 </div></header>
-<!-- 支払い／返済の切り替え：月度の切り替えより上に置き、返済（月度なし）に切り替えても位置がずれないように -->
-<div class="pay u-btns"><div class="wrap psegw"><nav class="pseg" aria-label="支払いの画面"><button type="button" data-tab="home">支払い</button><button type="button" data-tab="balance">返済</button><button type="button" data-tab="plan">計画</button></nav><div class="kbmon pymon" id="pyMon"></div></div></div>
+<!-- 支払い／支払い先／計画の切り替え：月度の切り替えより上に置き、月度のない画面に切り替えても位置がずれないように -->
+<div class="pay u-btns"><div class="wrap psegw"><nav class="pseg" aria-label="支払いの画面"><button type="button" data-tab="home">支払い</button><button type="button" data-tab="balance">支払い先</button><button type="button" data-tab="plan">計画</button></nav><div class="kbmon pymon" id="pyMon"></div></div></div>
 <!-- 日付（月度の切り替え）は上の帯の下に -->
 <div class="wrap mbar">
   <button type="button" class="mcur" id="mcur">当月</button>
@@ -95,12 +95,11 @@
     </div>
   </section>
 
-  <!-- 計画：返済のざっくり俯瞰と補填のシミュレーション（plan.js） -->
-  <section id="v-plan" class="v2 vplan"><div id="planBox"></div></section>
+  <!-- 計画：完済までの目標（pay.js goalHTML）と、返済のざっくり俯瞰・補填のシミュレーション（plan.js） -->
+  <section id="v-plan" class="v2 vplan"><div id="plGoal"></div><div id="planBox"></div></section>
 
-  <!-- 借入・返済（残高と支払い先＋返済計画） -->
+  <!-- 支払い先：区分ごとの一覧と残高 -->
   <section id="v-balance" class="v2 vbal">
-    <div class="pk" id="bStats"></div>
     <div class="pgrid">
       <div class="pmain">
         <div class="panel bacc">

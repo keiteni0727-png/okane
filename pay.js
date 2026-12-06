@@ -676,7 +676,10 @@
     if (waiting()) return renderWait();
     computeSched();
     const view = {
-      plan: () => FIN.plan && FIN.plan.render(),
+      plan: () => {
+        $("plGoal").innerHTML = goalHTML(goalData(), outlookData());
+        FIN.plan && FIN.plan.render();
+      },
       home: renderHome,
       balance: renderBalance,
     }[S.view];
@@ -685,7 +688,7 @@
   }
   /* データが届くまで：数字の欄に「読み込み中」を出す（¥0 や「すべて済み」と見まちがえないように） */
   function renderWait() {
-    const ids = { home: ["cKpi", "cList"], balance: ["bStats", "bGroups"] }[S.view] || [];
+    const ids = { home: ["cKpi", "cList"], balance: ["bGroups"], plan: ["plGoal"] }[S.view] || [];
     ids.forEach(id => $(id) && ($(id).innerHTML = WAIT));
     if (S.view === "home") {
       renderPyMon();
@@ -978,28 +981,24 @@
         ${ring}
       </div>
       ${c ? `<div class="g-bar"><span class="g-track"><i style="width:${Math.min(100, pct)}%"></i></span><div class="g-bl"><span>返した元金 <b class="num">${yen(c.paid)}</b></span><span>${c.inc ? `借りた合計 <b class="num">${yen(c.total)}</b>（うち途中で増えた ${yen(c.inc)}）` : `はじめの残高 <b class="num">${yen(c.start)}</b>`}</span></div></div>` : ""}
-      <div class="g-msg"><span>${msg}</span>${link ? `<button type="button" class="g-link" data-tab="balance">返済を見る ›</button>` : ""}</div>
+      <div class="g-msg"><span>${msg}</span>${link ? `<button type="button" class="g-link" data-tab="plan">計画を見る ›</button>` : ""}</div>
       <ol class="g-steps">${steps}${goal}</ol>
       <div class="g-stats">
         ${st("のこり（全体）", yen(g.left), `${g.per.filter(x => x.a.balance > 0).length}支払い先・全体の${Math.round(g.rate * 100)}%を返済`)}
         ${st("繰上げで減らせた利息", yen(g.saved), g.saved ? `約${g.savedM}ヶ月早まった` : "", g.saved ? "hi" : "")}
         ${st("毎月の返済", yen(ol.curPay), ol.curInt ? `うち利息 約${yen(ol.curInt)}` : "")}
-        ${st("すべて完済まで", g.days != null ? `あと${g.days.toLocaleString("ja-JP")}日` : "—", g.days != null ? ymd(g.last.info.end) + "予定" : "")}
+        ${link ? st("すべて完済まで", g.days != null ? `あと${g.days.toLocaleString("ja-JP")}日` : "—", g.days != null ? ymd(g.last.info.end) + "予定" : "") : ""}
       </div>
       
     </div>`;
   }
 
-  /* ---------- 残高と計画：集計・支払い先 ---------- */
+  /* ---------- 支払い先：区分ごとの一覧 ---------- */
   function renderBalance() {
     const acc = accList();
     const debt = acc.filter(a => a.balance && a.active !== false);
     const sum = c =>
       debt.filter(a => (c ? a.category === c : a.category !== "personal")).reduce((s, a) => s + (a.balance || 0), 0);
-    const ol = outlookData();
-    const g = goalData();
-    S._goal = g;
-    $("bStats").innerHTML = goalHTML(g, ol);
     $("bGroups").innerHTML = [...CAT_SEL, "other"]
       .map(c => {
         /* 残高を持たない支払い先（後払い・定額など）は、残高を入れたものだけ出す */

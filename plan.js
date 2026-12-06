@@ -41,9 +41,9 @@
           o.after = r.after;
         });
         const last = s.rows[s.rows.length - 1];
-        return { a, by, end: last && last.after === 0 ? (last.bm || last.date.slice(0, 7)) : null, int: s.rows.reduce((t, r) => t + r.interest, 0), stalled: s.stalled, debt: true };
+        return { a, by, end: last && last.after === 0 ? (last.bm || last.date.slice(0, 7)) : null, int: s.rows.reduce((t, r) => t + r.interest, 0), stalled: s.stalled };
       }
-      /* 定額・利息なし（奨学金など）：残高がなくなるまで毎月同じ額 */
+      /* 定額・利息なし（奨学金など）：残高がなくなるまで毎月同じ額（完済の見通しにも入れる） */
       const by = {};
       let bal = a.balance || 0,
         ym = p.nextStart().slice(0, 7);
@@ -54,12 +54,12 @@
         bal -= pay;
         ym = FIN.addMonths(ym, 1);
       }
-      return { a, by, end: bal <= 0 ? FIN.addMonths(ym, -1) : null, int: 0, debt: false };
+      return { a, by, end: bal <= 0 ? FIN.addMonths(ym, -1) : null, int: 0 };
     });
     /* 早く完済する支払い先から左に並べる */
     cols.sort((x, y) => (x.end || "9999") < (y.end || "9999") ? -1 : (x.end || "9999") > (y.end || "9999") ? 1 : 0);
     const months = [...new Set(cols.flatMap(c => Object.keys(c.by)))].sort();
-    const last = cols.filter(c => c.debt).reduce((m, c) => (c.end && c.end > m ? c.end : m), "");
+    const last = cols.reduce((m, c) => (c.end && c.end > m ? c.end : m), "");
     return { cols, months, last: last || null, int: cols.reduce((t, c) => t + c.int, 0), stalled: cols.filter(c => c.stalled) };
   }
 
@@ -77,7 +77,7 @@
     const inc = p.S.cfg.income || 0;
     const early = base.last && now.last ? monthsBetween(now.last, base.last) : 0;
     const saved = base.int - now.int;
-    const debts = now.cols.filter(c => c.debt);
+    const debts = now.cols;
     if (!st.acc || !debts.find(c => c.a.id === st.acc)) st.acc = (debts.slice().sort((x, y) => (y.a.rate || 0) - (x.a.rate || 0))[0] || {}).a?.id || null;
     if (!st.ym) st.ym = now.months[0] || FIN.currentPeriod();
     el.innerHTML = `
@@ -196,7 +196,7 @@
   /* 返済の「完済の見通し」から移した数字：1年後の残高・毎月の利息 */
   function outlookMini(now) {
     const ms = now.months;
-    const debts = now.cols.filter(c => c.debt);
+    const debts = now.cols;
     const at = ym => debts.reduce((t, c) => {
       const ks = Object.keys(c.by).sort();
       if (c.by[ym]) return t + c.by[ym].after;
@@ -217,7 +217,7 @@
   function chartSVG(base, now, has) {
     const sum = pj => {
       const m = {};
-      pj.months.forEach(ym => (m[ym] = pj.cols.filter(c => c.debt).reduce((t, c) => {
+      pj.months.forEach(ym => (m[ym] = pj.cols.reduce((t, c) => {
         const ks = Object.keys(c.by).sort();
         if (c.by[ym]) return t + c.by[ym].after;
         return t + (ym < ks[0] ? c.a.balance : 0);
@@ -229,14 +229,14 @@
     if (months.length < 2) return `<div class="empty">返済中の支払い先はありません</div>`;
     const sb = sum(base),
       sn = sum(now);
-    const W = 640, H = 220, L = 46, R = 12, T = 12, B = 26;
+    const W = 640, H = 220, L = 56, R = 12, T = 12, B = 26;
     const max = Math.max(...Object.values(sb), ...Object.values(sn), 1);
     const x = i => L + ((W - L - R) * i) / (months.length - 1);
     const y = v => T + (H - T - B) * (1 - v / max);
     const path = m => months.map((ym, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(m[ym] ?? 0).toFixed(1)}`).join("");
     const ticks = [0, 0.5, 1].map(f => max * f);
     const yrs = months.map((ym, i) => [ym, i]).filter(([ym], i) => ym.endsWith("-01") || (i === 0 && months.findIndex(m => m.endsWith("-01")) > 4));
-    const ends = now.cols.filter(c => c.debt && c.end).map(c => [c, months.indexOf(c.end)]).filter(([, i]) => i >= 0);
+    const ends = now.cols.filter(c => c.end).map(c => [c, months.indexOf(c.end)]).filter(([, i]) => i >= 0);
     return `<svg class="pv-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="借金の残高の減り方">
       ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="g"/><text x="${L - 6}" y="${y(v) + 4}" class="ty">${man(v)}</text>`).join("")}
       ${yrs.map(([ym, i]) => `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" class="g v"/><text x="${x(i) + 3}" y="${H - 8}" class="tx">${ym.slice(0, 4)}</text>`).join("")}
@@ -248,7 +248,7 @@
   }
   /* 支払い先ごとの完済：いまから完済までの帯。補填で縮んだ分はうすく出す */
   function timelineHTML(base, now, has) {
-    const cols = now.cols.filter(c => c.debt);
+    const cols = now.cols;
     if (!cols.length) return `<div class="empty">返済中の支払い先はありません</div>`;
     const start = FIN.currentPeriod();
     const lastB = base.last || now.last;
