@@ -140,10 +140,6 @@
       return mm ? Number(mm[1].replace(/,/g, "")) : null;
     };
     let v = i.otherRent ?? fromMemo(i.memo);
-    if (v == null && i.origin) {
-      const o = findItem(i.origin);
-      if (o) v = o.it.otherRent ?? fromMemo(o.it.memo);
-    }
     if (v == null) {
       const prev = allItems()
         .filter(x => x.accountId === i.accountId && x.id !== i.id && (x.otherRent != null || fromMemo(x.memo) != null))
@@ -187,19 +183,8 @@
     const pm = new Date(d.getFullYear(), d.getMonth(), 0);
     return Math.floor((((bal * (rate || 0)) / 100) * pm.getDate()) / 365);
   }
-  /* 延滞分の元の期日（延滞手数料＝遅延損害金は、この日から払う日までの日数で計算する） */
-  function dueOf(it) {
-    if (!it) return null;
-    if (it.kind !== "late") return it.date;
-    if (it.dueDate) return it.dueDate;
-    const o = it.origin && findItem(it.origin);
-    return o ? dueOf(o.it) : null;
-  }
-  /* 延滞分の延滞利息のもと：延滞にした元の請求の額（延滞利息は除く）。見つからなければ null */
-  function lateBaseOf(it) {
-    const o = it && it.kind === "late" && it.origin && findItem(it.origin);
-    return o ? Math.max(0, (o.it.amount || 0) - (o.it.lateFee || 0)) || null : null;
-  }
+  /* 延滞の元の期日（延滞利息は、この日から払う日までの日数で計算する） */
+  const dueOf = it => (!it ? null : it.kind === "late" ? it.dueDate || null : it.date);
   const daysBetween = (a, b) => Math.max(0, Math.round((pd(b) - pd(a)) / 864e5));
   function lateFeeFor(base, rate, due, payDate) {
     if (!base || !rate || !due || !payDate) return 0;
@@ -241,6 +226,10 @@
     );
     // 次の給料日以降に手で直した（確定した）支払がある月は、その支払がその月の返済。同じ月の返済を二重に数えない
     const evBM = new Set(ev.filter(i => i.kind !== "late" && i.date >= from).map(bmOf));
+    /* 延滞した支払は、元の月（bm）の返済 */
+    allItems()
+      .filter(i => i.accountId === a.id && i.id !== opt.skip && i.kind === "late")
+      .forEach(i => evBM.add(bmOf(i)));
     /* 次の給料日以降でもう払った（延滞にした）月も、その月の返済は済み（元金はいまの残高から引いてある） */
     allItems()
       .filter(i => i.accountId === a.id && i.id !== opt.skip && i.kind !== "late" && i.status !== "planned" && i.date >= from)
@@ -354,9 +343,9 @@
       const done = new Set();
       const keptBM = new Set(
         allItems()
-          .filter(i => i.accountId === a.id && i.kind !== "late")
+          .filter(i => i.accountId === a.id)
           .map(bmOf),
-      ); // 支払済・翌月へずらした月は作らない
+      ); // 支払済・延滞した（元の月）月は作らない
       rows
         .filter(r => !r.fixed && r.date >= from && r.bm < lim)
         .forEach(r => {
@@ -435,10 +424,6 @@
       np = 0,
       n = 0;
     its.forEach(i => {
-      if (i.status === "deferred") {
-        def += i.amount || 0;
-        return;
-      }
       if (i.status === "skipped") return;
       n++;
       t += amtOf(i); // 払った支払は実際に払った額で数える（予定額と違っても、未払がずれないように）
@@ -448,7 +433,10 @@
       }
       if (i.kind === "late") late += i.amount || 0;
     });
-    return { p, s, e, its, t, paid, unpaid: t - paid, late, def, n, np };
+    /* この月度が期日で、延滞して別の月度に払う（払った）支払 */
+    const defs = allItems().filter(i => i.kind === "late" && i.dueDate >= s && i.dueDate <= e && !(i.date >= s && i.date <= e));
+    def = defs.reduce((t, i) => t + amtOf(i), 0);
+    return { p, s, e, its, defs, t, paid, unpaid: t - paid, late, def, n, np };
   }
   function outlookData() {
     const acc = debtAccs().filter(a => a.balance > 0 && a.category !== "personal"); // 個人からの借入は総残高に入れない
@@ -851,22 +839,23 @@
     $("cAlert").innerHTML = alertHTML();
     const st = periodStats(S.period);
     let its = [...st.its].sort(byDateAmt).filter(FILTER_FN[S.filter] || Boolean);
-    $("cFbar").innerHTML = `<div class="fline fchips">${[["all", "すべて"], ["unpaid", "未払"], ["late", "延滞"]].map(([v, l]) => `<button type="button" class="fchip3${S.filter === v ? " on" : ""}" data-f="${v}">${l}</button>`).join("")}<span class="fcnt">${its.length}件<b class="num">${yen(its.filter(i => i.status !== "deferred").reduce((s, i) => s + amtOf(i), 0))}</b></span></div>${its.length || S.filter !== "all" ? `<button type="button" class="u-btn sm padd" data-add="1" aria-label="支払を追加">＋<span class="lbl">支払を追加</span><span class="lbs">追加</span></button>` : ""}<div class="stlg"><span><i style="background:#3b5bdb"></i>未払</span><span><i style="background:#d0453a"></i>前月延滞分・期日超過</span><span><i style="background:#2e9a5e"></i>支払済</span><span><i style="background:#d98a1c"></i>翌月へ延滞</span><span><i style="background:var(--u-sub)"></i>スキップ</span></div>`;
-    if (!its.length)
+    $("cFbar").innerHTML = `<div class="fline fchips">${[["all", "すべて"], ["unpaid", "未払"], ["late", "延滞"]].map(([v, l]) => `<button type="button" class="fchip3${S.filter === v ? " on" : ""}" data-f="${v}">${l}</button>`).join("")}<span class="fcnt">${its.length}件<b class="num">${yen(its.reduce((s, i) => s + amtOf(i), 0))}</b></span></div>${its.length || S.filter !== "all" ? `<button type="button" class="u-btn sm padd" data-add="1" aria-label="支払を追加">＋<span class="lbl">支払を追加</span><span class="lbs">追加</span></button>` : ""}<div class="stlg"><span><i style="background:#3b5bdb"></i>未払</span><span><i style="background:#d0453a"></i>前月延滞分・期日超過</span><span><i style="background:#2e9a5e"></i>支払済</span><span><i style="background:#d98a1c"></i>翌月へ延滞</span><span><i style="background:var(--u-sub)"></i>スキップ</span></div>`;
+    if (!its.length && !(S.filter !== "unpaid" && st.defs.length))
       $("cList").innerHTML =
         S.filter !== "all"
           ? `<div class="empty">条件に合う支払はありません</div>`
           : `<div class="empty">この期間の支払はまだありません<button data-add="1" class="u-btn pri">支払を追加</button></div>`;
     else {
       /* 済んだ支払い（支払済・スキップ）は上に1行でたたむ。翌月へ延滞した請求はその下にまとめる。残り（これから払う分）は日付ごと */
-      const { done, def, rest } = splitDone(its);
+      const { done, rest } = splitDone(its),
+        def = S.filter === "unpaid" ? [] : st.defs;
       let h = done.length ? doneHeadHTML(done) : "",
         cur = null;
       if (done.length && isF(DONE_KEY)) h += done.map(i => rowHTML(i, true)).join("");
       if (def.length) {
         const fold = isF(DEF_KEY);
         h += `<div class="dayhead donehead defhead fh" data-f2="${DEF_KEY}" role="button" tabindex="0" aria-expanded="${!fold}">${FIC(fold)}<span class="dh-d">→ 翌月へ延滞 ${def.length}件</span><span class="dh-t num">${yen(def.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
-        if (!fold) h += def.map(i => rowHTML(i, true)).join("");
+        if (!fold) h += def.map(i => rowHTML(i, true, true)).join("");
       }
       const perDay = {};
       rest.forEach(i => (perDay[i.date] = (perDay[i.date] || 0) + 1));
@@ -893,8 +882,8 @@
   const DEF_KEY = "pay:def-fold"; // 翌月へ延滞のまとまり（最初は開く。たたむと入る）
   function splitDone(its) {
     if (S.filter !== "all") return { done: [], def: [], rest: its };
-    const isDone = i => i.status === "paid" || i.status === "skipped"; // 延滞（翌月へ）はまだ払っていないので、別にまとめる
-    return { done: its.filter(isDone), def: its.filter(i => i.status === "deferred"), rest: its.filter(i => !isDone(i) && i.status !== "deferred") };
+    const isDone = i => i.status === "paid" || i.status === "skipped";
+    return { done: its.filter(isDone), rest: its.filter(i => !isDone(i)) };
   }
   function doneHeadHTML(done) {
     const open = isF(DONE_KEY),
@@ -902,10 +891,8 @@
       sk = done.length - paid.length;
     return `<div class="dayhead donehead fh" data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}">${FIC(!open)}<span class="dh-d">✓ 済んだ支払い ${done.length}件</span><span class="dh-m"><span class="dh-done">${paid.length ? `支払済 ${paid.length}件` : ""}${paid.length && sk ? "・" : ""}${sk ? `スキップ ${sk}件` : ""}</span></span><span class="dh-t num">${yen(paid.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
   }
-  /* 一覧の絞り込み：状態（未払・前月延滞分）。ボタンは一覧の上に常時表示（data-f で切り替え）
-     前月延滞分＝前の月から回ってきた延滞分だけ。この月に払わず翌月へ回した分（deferred）は出さない */
-  /* 延滞＝前の月から回ってきた延滞分と、この月に払わず翌月へ回した分（deferred）の両方 */
-  const FILTER_FN = { unpaid: i => i.status === "planned", late: i => i.kind === "late" || i.status === "deferred" };
+  /* 一覧の絞り込み：未払・延滞（延滞して払う支払。この月度が期日で別の月度に払うものは「翌月へ延滞」のまとまりに出す） */
+  const FILTER_FN = { unpaid: i => i.status === "planned", late: i => i.kind === "late" };
   /* 最初に出す月度：いまの月度の支払を全部処理し終えていたら（未払が残っていなければ）翌月度 */
   function autoPeriod() {
     const cur = periodOf(today());
@@ -918,7 +905,7 @@
   }
   /* 日付の見出し：その日の合計と、まだ払っていない分の支払方法ごとの額 */
   function dayHeadHTML(its, cur) {
-    const day = its.filter(x => x.date === cur && x.status !== "deferred" && x.status !== "skipped");
+    const day = its.filter(x => x.date === cur && x.status !== "skipped");
     const sum = day.reduce((s, x) => s + amtOf(x), 0);
     const un = day.filter(x => x.status === "planned");
     const byM = {};
@@ -930,37 +917,36 @@
     const fk = "pay:" + cur;
     return `<div class="dayhead fh" data-f2="${fk}" role="button" tabindex="0" aria-expanded="${!isF(fk)}">${FIC(isF(fk))}<span class="dh-d">${md(cur)}（${wd(cur)}）</span><span class="dh-m">${need.length ? need.map(([m, v]) => `<span class="mtag">${esc(m)} <b>${yen(v)}</b></span>`).join("") : day.length ? `<span class="dh-done">✓ 支払済</span>` : ""}</span><span class="dh-t num">${yen(sum)}</span></div>`;
   }
-  /* 状態の表示名（カード表示と表表示で共用） */
-  function stLbl(i, over, late) {
+  /* 状態の表示名。def＝期日の月度に出す「延滞して別の日に払う」行 */
+  function stLbl(i, over, late, def) {
+    if (def) return `延滞 → ${md(i.date)}に${i.status === "paid" ? "支払済" : "支払"}`;
     if (i.status === "paid") return `支払済 ${i.paidDate ? md(i.paidDate) : ""}`;
-    if (i.status === "deferred") {
-      const l = i.deferredTo && findItem(i.deferredTo);
-      return `延滞 → ${l ? md(l.it.date) + "に支払" : "翌月へ"}`;
-    }
     if (i.status === "skipped") return "スキップ";
-    if (late) return over ? "延滞中・期日超過" : "延滞分・要支払";
+    const due = late && i.dueDate ? `（${md(i.dueDate)}の分）` : "";
+    if (late) return (over ? "延滞中・期日超過" : "延滞分") + due;
     return over ? "期日超過" : "未払";
   }
-  /* 支払の行：状態（支払済・延滞→翌月・延滞分・未払）で色と印を変える */
-  function rowHTML(i, showDate) {
+  /* 支払の行：状態（支払済・延滞・未払）で色と印を変える */
+  function rowHTML(i, showDate, def) {
     const c = catOf(i);
     const late = i.kind === "late";
-    const over = i.status === "planned" && i.date < today();
-    const st = i.status === "paid" ? "paid" : i.status === "deferred" ? "deferred" : i.status === "skipped" ? "skipped" : late ? "late" : "planned";
+    const over = !def && i.status === "planned" && i.date < today();
+    const st = def ? "deferred" : i.status === "paid" ? "paid" : i.status === "skipped" ? "skipped" : late ? "late" : "planned";
     const ico = { paid: "✓", deferred: "→", skipped: "−", late: "!", planned: "" }[st];
-    const lbl = stLbl(i, over, late);
-    return `<div class="row st-${st}${over ? " over" : ""}${isKari(i) ? " kari" : ""}" data-edit="${i.id}" role="button" tabindex="0">
+    const lbl = stLbl(i, over, late, def);
+    const d = def ? i.dueDate : i.date;
+    return `<div class="row st-${st}${over ? " over" : ""}${!def && isKari(i) ? " kari" : ""}" data-edit="${i.id}" role="button" tabindex="0">
       <span class="sico" aria-hidden="true">${ico}</span>
-      <div class="rmain"><div class="nm">${showDate ? `<span class="rdate num">${md(i.date)}（${wd(i.date)}）</span>` : ""}<span class="rname">${esc(i.name)}</span>${i.manual && i.status === "planned" ? '<span class="edited" title="金額を変更済み">✎</span>' : ""}${fxTag(i)}</div>
-      <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${i.status === "planned" ? `<span class="fxs">${fxTag(i)}</span>` : ""}${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div>${i.accountId && (i.principal || i.interest) ? `<div class="rbd"><span class="pr">元金 <b class="num">${yen(i.principal || 0)}</b></span><span class="in">利息 <b class="num">${yen((i.interest || 0) + (i.lateFee || 0))}</b>${i.lateFee ? `<small>（延滞 ${yen(i.lateFee)}）</small>` : ""}</span>${i.other ? `<span class="ot">${otherSplit(i, S.accounts[i.accountId], true)}</span>` : ""}${i.balanceBefore != null ? `<span class="bb">残高 ${yen(i.balanceBefore)} → <b class="num">${yen(Math.max(0, i.balanceBefore - (i.principal || 0)))}</b></span>` : ""}</div>` : ""}</div>
-      <div class="rright"><div class="amt">${yen(amtOf(i))}</div>${i.status === "planned" ? fxBtn(i) : ""}<span class="rgo" aria-hidden="true">›</span></div>
+      <div class="rmain"><div class="nm">${showDate ? `<span class="rdate num">${md(d)}（${wd(d)}）</span>` : ""}<span class="rname">${esc(i.name)}</span>${!def && i.manual && i.status === "planned" ? '<span class="edited" title="金額を変更済み">✎</span>' : ""}${def ? "" : fxTag(i)}</div>
+      <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${!def && i.status === "planned" ? `<span class="fxs">${fxTag(i)}</span>` : ""}${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div>${!def && i.accountId && (i.principal || i.interest) ? `<div class="rbd"><span class="pr">元金 <b class="num">${yen(i.principal || 0)}</b></span><span class="in">利息 <b class="num">${yen((i.interest || 0) + (i.lateFee || 0))}</b>${i.lateFee ? `<small>（延滞 ${yen(i.lateFee)}）</small>` : ""}</span>${i.other ? `<span class="ot">${otherSplit(i, S.accounts[i.accountId], true)}</span>` : ""}${i.balanceBefore != null ? `<span class="bb">残高 ${yen(i.balanceBefore)} → <b class="num">${yen(Math.max(0, i.balanceBefore - (i.principal || 0)))}</b></span>` : ""}</div>` : ""}</div>
+      <div class="rright"><div class="amt">${yen(amtOf(i))}</div>${!def && i.status === "planned" ? fxBtn(i) : ""}<span class="rgo" aria-hidden="true">›</span></div>
     </div>`;
   }
   /* この期間のお金の流れ：手取り − 前月延滞分 − 区分ごとの支払（カード・消費者金融・その他）= 残るお金
      前月延滞分は区分に関係なく1行にまとめ、区分の行には入れない（二重に数えない） */
   const FLOW_ROWS = [["late", "前月延滞分"], ...COLS.map(c => [c, COL_L[c]])];
   function flowHTML(st) {
-    const live = st.its.filter(i => i.status !== "deferred" && i.status !== "skipped");
+    const live = st.its.filter(i => i.status !== "skipped");
     const by = c => live.filter(i => (i.kind === "late" ? "late" : colOf(i)) === c).reduce((s, i) => s + amtOf(i), 0);
     const { inc, cash, rest, real } = moneyOf(st);
     return `<button class="kv kvbtn" data-inc="${st.p}"><span>手取り（${md(st.s)}）${real ? '<span class="pill done">実績</span>' : '<span class="note">標準</span>'}</span><span class="num">${yen(inc)} <span class="edit">✎</span></span></button>
@@ -1100,7 +1086,7 @@
     const body = accHistHTML(paid, a);
     /* 2026年1月時点の残高：その月以降でいちばん早い支払の支払前残高（なければ、いまの残高＋支払済の元金） */
     const hist = allItems()
-      .filter(i => i.accountId === id && i.balanceBefore != null && i.date >= FIN.MIN_PERIOD + "-01" && (i.status === "paid" || i.status === "deferred"))
+      .filter(i => i.accountId === id && i.balanceBefore != null && i.date >= FIN.MIN_PERIOD + "-01" && i.status === "paid")
       .sort((x, y) => (x.date < y.date ? -1 : 1));
     const b0 = hist.length ? hist[0].balanceBefore : null;
     const dec = b0 != null ? b0 - (a.balance || 0) : null;
@@ -1332,42 +1318,21 @@
     return out;
   }
   /* 読み込んだら1回だけ、すべての返済中の支払い先の残高のつながりを入れ直す（前の版のずれも直す） */
-  /* 延滞にした請求（deferred の deferredTo）と延滞分（late の origin）のつながりを直す。延滞分は「延滞にする」でしかできないので、必ず対になる
-     1. 片方しか指していないものは指し返す
-     2. どちらもないものは、同じ支払い先で元の期日（dueDate・名前の日付）が合うものと結ぶ（元の請求が支払済・未払のままなら、延滞にした形に直す）
-     3. 元の請求が見つからない延滞分は、元の請求を作る。延滞分がない延滞にした請求は、翌月の延滞分（未払）を作る */
-  function relink() {
-    const byId = new Map(allItems().map(i => [i.id, i]));
+  /* 前の版の延滞（元の請求 deferred と翌月の延滞分 late の2件）を、1件の延滞（kind late）にまとめる。
+     まとめた支払：日付＝払う日（延滞分の日付）、dueDate＝元の期日、bm＝元の月、名前＝元の請求の名前。返す値：保存し直す月と件数 */
+  function unpair() {
+    const all = allItems(),
+      byId = new Map(all.map(i => [i.id, i]));
     const ch = new Set(),
-      n = { link: 0, conv: 0, mkOrig: 0, mkLate: 0 };
+      used = new Set();
+    let n = 0;
     const put = x => {
       delete x._m;
-      byId.set(x.id, x);
       ch.add(putItem(x));
     };
-    const okDef = d => byId.get(d.deferredTo)?.kind === "late";
-    const okLate = l => byId.get(l.origin)?.status === "deferred";
-    const pair = (d, l) => {
-      put({ ...byId.get(d.id), status: "deferred", deferredTo: l.id });
-      put({ ...byId.get(l.id), origin: d.id, dueDate: byId.get(l.id).dueDate || d.date });
-    };
-    /* 1 */
-    [...byId.values()].forEach(l => {
-      if (l.kind !== "late" || !okLate(l)) return;
-      const o = byId.get(l.origin);
-      if (!okDef(o) || !l.dueDate) (pair(o, l), n.link++);
-    });
-    [...byId.values()].forEach(d => {
-      if (d.status !== "deferred" || !okDef(d)) return;
-      const l = byId.get(d.deferredTo);
-      if (!okLate(l)) (pair(d, l), n.link++);
-    });
-    /* 2 */
-    const base = s => (s || "").replace(/\s*[（(][^）)]*[）)]\s*$/, "");
-    const keyOf = i => i.accountId || base(i.name);
-    /* 延滞分の元の期日：dueDate、なければ名前の「(11/27)」（延滞分の日付より前でいちばん近いその日） */
+    const base = s => (s || "").replace(/\s*[（(](\d{1,2}\/\d{1,2}|\d+月分)[）)]\s*$/, ""); // 前の版の延滞分の名前の「(11/27)」「（10月分）」
+    /* 名前の「(11/27)」から元の期日（その支払の日付より前でいちばん近いその日） */
     const dueGuess = l => {
-      if (l.dueDate) return l.dueDate;
       const m = (l.name || "").match(/[（(](\d{1,2})\/(\d{1,2})[）)]\s*$/);
       if (!m) return null;
       let y = Number(l.date.slice(0, 4));
@@ -1375,114 +1340,45 @@
       if (at(y) >= l.date) y--;
       return at(y);
     };
-    const free = () => [...byId.values()].filter(l => l.kind === "late" && !okLate(l));
-    [...byId.values()]
-      .filter(d => d.status === "deferred" && !okDef(d))
-      .sort((x, y) => (x.date < y.date ? -1 : 1))
+    all
+      .filter(d => d.status === "deferred")
       .forEach(d => {
-        const hit = free()
-          .filter(l => keyOf(l) === keyOf(d) && l.date > d.date)
-          .map(l => ({ l, k: dueGuess(l) === d.date ? 0 : 1 }))
-          .filter(x => !x.k || daysBetween(d.date, x.l.date) <= 62)
-          .sort((x, y) => x.k - y.k || (x.l.date < y.l.date ? -1 : 1))[0];
-        if (hit) (pair(d, hit.l), n.link++);
+        let l = d.deferredTo && byId.get(d.deferredTo);
+        if (!l || l.kind !== "late" || used.has(l.id)) l = all.find(x => x.kind === "late" && x.origin === d.id && !used.has(x.id));
+        ch.add(dropItem(d.id));
+        n++;
+        if (l) {
+          used.add(l.id);
+          const x = { ...l, name: base(d.name) || base(l.name), dueDate: d.date, bm: d.bm || ymOf(d.date), memo: [d.memo, l.memo].filter(Boolean).join(" / ") };
+          delete x.origin;
+          put(x);
+        } else {
+          /* 延滞分がない：元の請求をそのまま延滞（未払）に */
+          const x = { ...d, kind: "late", status: "planned", dueDate: d.date, bm: bmOf(d) };
+          delete x.deferredTo;
+          put(x);
+        }
       });
-    /* 2（つづき）：元の請求が支払済・未払のまま残っているもの（延滞にするを押さずに延滞分を作った・取り込み） */
-    free().forEach(l => {
-      const due = dueGuess(l);
-      if (!due) return;
-      const o = [...byId.values()].find(i => i.kind !== "late" && keyOf(i) === keyOf(l) && i.date === due && (i.status === "paid" || i.status === "planned") && !i.deferredTo);
-      if (!o) return;
-      const x = { ...o };
-      ["paidDate", "paidAmount", "applied"].forEach(k => delete x[k]);
-      put(x);
-      pair(x, l);
-      n.conv++;
-    });
-    /* 3：元の請求を作る */
-    free().forEach(l => {
-      const a = l.accountId && S.accounts[l.accountId];
-      let due = dueGuess(l);
-      if (!due) {
-        const ym = addMonths(ymOf(l.date), -1);
-        const [y, m] = ym.split("-").map(Number);
-        due = bizDay(`${ym}-${pad(Math.min((a && a.payDay) || DEFAULT_ACC_DAY, daysIn(y, m)))}`);
-      }
-      const o = {
-        id: uid(),
-        name: base(l.name) || (a && a.name) || "支払",
-        accountId: l.accountId || null,
-        category: l.category,
-        kind: "normal",
-        amount: Math.max(0, (l.amount || 0) - (l.lateFee || 0)),
-        principal: l.principal ?? null,
-        interest: l.interest ?? null,
-        other: l.other ?? null,
-        balanceBefore: l.balanceBefore ?? null,
-        date: due,
-        method: l.method || "",
-        status: "deferred",
-        memo: "",
-        source: "fix",
-      };
-      put(o);
-      pair(o, l);
-      n.mkOrig++;
-    });
-    /* 3：延滞分を作る（翌月の支払日・未払） */
-    [...byId.values()]
-      .filter(d => d.status === "deferred" && !okDef(d))
-      .forEach(d => {
-        const a = d.accountId && S.accounts[d.accountId];
-        const nym = addMonths(ymOf(d.date), 1);
-        const [y, m] = nym.split("-").map(Number);
-        const date = a ? bizDay(`${nym}-${pad(Math.min(a.payDay || DEFAULT_ACC_DAY, daysIn(y, m)))}`) : payday(addMonths(periodOf(d.date), 1));
-        const l = {
-          id: uid(),
-          name: lateName((a && a.name) || d.name, d.date),
-          accountId: d.accountId || null,
-          category: d.category,
-          kind: "late",
-          amount: d.amount || 0,
-          principal: d.principal ?? null,
-          interest: d.interest ?? null,
-          other: d.other ?? null,
-          balanceBefore: null,
-          date,
-          method: "振込",
-          status: "planned",
-          memo: "",
-          applied: false,
-          source: "fix",
-        };
-        put(l);
-        pair(d, l);
-        n.mkLate++;
+    all
+      .filter(l => l.kind === "late" && !used.has(l.id) && (l.origin || !l.dueDate || !l.bm || base(l.name) !== l.name))
+      .forEach(l => {
+        const due = l.dueDate || dueGuess(l) || l.date;
+        const x = { ...l, name: base(l.name) || l.name, dueDate: due, bm: l.bm || ymOf(due) };
+        delete x.origin;
+        put(x);
+        n++;
       });
-    return { yms: [...ch], n };
+    return { yms: [...ch].filter(Boolean), n };
   }
-  /* 直した件数の一言 */
-  const relinkMsg = n =>
-    [n.link && `つないだ ${n.link}件`, n.conv && `元の請求を延滞に直した ${n.conv}件`, n.mkOrig && `元の請求を作った ${n.mkOrig}件`, n.mkLate && `延滞分（未払）を作った ${n.mkLate}件`].filter(Boolean).join("・");
   function chainOnce() {
     if (S.chained || !S.db || !S.loaded.m || !S.loaded.a) return;
     S.chained = true;
     const sn = snapOf(Object.keys(S.months));
-    const rl = relink();
-    if (rl.yms.length) {
-      saveMonths(rl.yms);
-      toast(`延滞のつながりを直しました：${relinkMsg(rl.n)}`, sn);
+    const up = unpair();
+    if (up.yms.length) {
+      saveMonths(up.yms);
+      toast(`延滞の記録を新しい形（1件）にまとめました：${up.n}件`, sn);
     }
-    /* 前の版の延滞分の名前「〇〇（10月分）」を「〇〇(10/10)」（延滞する前の期日）に直す */
-    const ren = new Set();
-    allItems().forEach(i => {
-      const m = i.kind === "late" && /[（(]\d+月分[）)]\s*$/.test(i.name || "") && dueOf(i);
-      if (!m) return;
-      const n = { ...i, name: lateName(i.name, m) };
-      delete n._m;
-      ren.add(putItem(n));
-    });
-    if (ren.size) saveMonths([...ren]);
     chainSave(debtAccs().map(a => a.id));
   }
   const hasChain = id => allItems().some(i => i.accountId === id && i.status === "paid" && i.balanceBefore != null);
@@ -1538,10 +1434,8 @@
     const num = k => Number($(P + k)?.value) || 0;
     /* 支払前残高の欄があればその値（利息の計算のもと） */
     const balOf = () => ($(P + "-bb") && $(P + "-bb").value !== "" ? num("-bb") : ctx.bal() || 0);
-    /* 延滞利息のもと：延滞にした元の請求の額。なければ支払総額 − 延滞利息、どちらもなければ内訳の合計 */
+    /* 延滞利息のもと：支払総額 − 延滞利息（延滞している額）。支払総額が空なら内訳の合計 */
     const base = () => {
-      const lb = ctx.lateBase ? ctx.lateBase() : null;
-      if (lb) return lb;
       if (!debt) return num("-amt");
       if ($(P + "-tot").value !== "") return Math.max(0, num("-tot") - (feeEl ? num("-fee") : 0));
       return sumBd();
@@ -1683,7 +1577,7 @@
         acc: () => a,
         date: () => it.date,
         bal: () => it.balanceBefore ?? a.balance,
-        due: () => dueOf(it), lateBase: () => lateBaseOf(it),
+        due: () => dueOf(it),
         payDate: () => $("p-date").value,
         payDateEl: $("p-date"),
         feeManual: !!it.lateFeeManual || ((it.imported || it.status === "paid") && it.lateFee != null),
@@ -1709,7 +1603,7 @@
       const accMoved = () => ($("u-acc").value || null) !== (it.accountId || null);
       $("p-save").onclick = e => (accMoved() ? saveItemSettings(ctx) : moneyOk("p", e.currentTarget) && paySave(ctx));
       $("p-ok").onclick = e => (accMoved() ? saveItemSettings(ctx) : moneyOk("p", e.currentTarget) && payDone(ctx));
-      $("p-defer").onclick = () => openDefer(id);
+      $("p-defer").onclick = () => deferItem(id, $("d-date").value, $("d-memo").value);
       if ($("p-fix")) $("p-fix").onclick = e => moneyOk("p", e.currentTarget) && fixSave(ctx);
       $("p-skip").onclick = () => skipItem(id, $("k-memo").value);
       /* 切り替え：data-pp に入っている用事のときだけ出す */
@@ -1734,11 +1628,11 @@
     const debt = isDebt(a);
     const ctx = { id, f, it, a, debt };
     openSheet(
-      `<div class="ad-top"><div><h3>${esc(it.name)}${it.kind === "late" ? ' <span class="chip late">⚠ 延滞分</span>' : ""}</h3><div class="note fxnote">予定 ${md(it.date)}（${wd(it.date)}）・${yen(it.amount)}${fxTag(it)}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
+      `<div class="ad-top"><div><h3>${esc(it.name)}${it.kind === "late" ? ` <span class="chip late">延滞${it.dueDate ? `（${md(it.dueDate)}の分）` : ""}</span>` : ""}</h3><div class="note fxnote">予定 ${md(it.date)}（${wd(it.date)}）・${yen(it.amount)}${fxTag(it)}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
   <section class="afs"><h4>金額</h4><div class="form af">${moneyFlat("p", moneyInit(it, a), "確定する金額")}</div></section>
   <div class="actions act-fix"><button type="button" class="u-btn" id="x-pay">確定して支払済にする</button><button type="button" class="u-btn pri" id="x-ok">この金額で確定</button></div>`,
       () => {
-        moneyWire("p", { acc: () => a, date: () => it.date, bal: () => it.balanceBefore ?? a?.balance, due: () => dueOf(it), lateBase: () => lateBaseOf(it), payDate: () => it.date, feeManual: !!it.lateFeeManual || it.lateFee != null });
+        moneyWire("p", { acc: () => a, date: () => it.date, bal: () => it.balanceBefore ?? a?.balance, due: () => dueOf(it), payDate: () => it.date, feeManual: !!it.lateFeeManual || it.lateFee != null });
         $("x-ok").onclick = e => moneyOk("p", e.currentTarget) && fixSave(ctx);
         $("x-pay").onclick = e => moneyOk("p", e.currentTarget) && payDone(ctx);
       },
@@ -1758,12 +1652,10 @@
     };
     delete n._m;
     const ym = putItem(n);
-    const linkYms = syncLinked(n);
     const bc = debt && bbSync(n, a);
     const rg = bc ? regenFuture([it.accountId]) : [];
     closeSheet();
     render();
-    linkYms.forEach(y => saveMonth(y));
     toast(`✓ ${esc(it.name)} を ${yen(mv.amount)} で確定しました`, sn);
     await Promise.all([saveMonth(ym), bc ? saveAcc(it.accountId) : null, rg.length ? saveMonths(rg.filter(x => x !== ym)) : null]);
   }
@@ -1829,7 +1721,7 @@
   function payHTML({ it, a, debt }) {
     const t = today();
     const tab = (k, l) => `<button type="button" data-ptab="${k}" aria-selected="${k === "pay"}">${l}</button>`;
-    return `<div class="ad-top"><div><h3>${esc(it.name)}${fxTag(it)}${it.kind === "late" ? ' <span class="chip late">延滞分</span>' : ""}</h3><div class="note fxnote">${md(it.date)}（${wd(it.date)}）予定${it.method ? "・" + esc(it.method) : ""}${it.status === "planned" && it.fixed ? `<button type="button" class="u-btn txt sm" data-unfix="${it.id}">仮に戻す</button>` : ""}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
+    return `<div class="ad-top"><div><h3>${esc(it.name)}${fxTag(it)}${it.kind === "late" ? ` <span class="chip late">延滞${it.dueDate ? `（${md(it.dueDate)}の分）` : ""}</span>` : ""}</h3><div class="note fxnote">${md(it.date)}（${wd(it.date)}）予定${it.method ? "・" + esc(it.method) : ""}${it.status === "planned" && it.fixed ? `<button type="button" class="u-btn txt sm" data-unfix="${it.id}">仮に戻す</button>` : ""}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
   <div class="u-seg ptabs" role="tablist">${tab("pay", "支払う")}${tab("plan", "予定を直す")}${tab("late", "延滞にする")}${it.kind === "late" ? "" : tab("skip", "スキップ")}</div>
   <div data-pp="pay plan"><div class="form af">${moneyFlat("p", moneyInit(it, a), "支払額")}</div>${debt ? `<div class="after" id="p-after"></div>` : ""}</div>
   <div data-pp="pay"><div class="form af">
@@ -1843,8 +1735,12 @@
     <div class="field"><label for="u-name">表示名</label><input id="u-name" value="${esc(it.name)}"></div>
     <div class="field" id="u-catf" ${it.accountId ? "hidden" : ""}><label for="u-cat">区分</label><select id="u-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), it.category || "post")}</select></div>
   </div></div>
+  <div data-pp="late" hidden><div class="form af">
+    <div class="field"><label for="d-date">払う予定の日</label><input type="date" id="d-date" value="${lateDef(it)}"></div>
+    <div class="field"><label for="d-memo">メモ</label><input id="d-memo" value="${esc(it.memo)}" placeholder="例：10/6電話 10/26支払で約束"></div>
+  </div></div>
   <div data-pp="skip" hidden><div class="form af"><div class="field af2"><label for="k-memo">メモ</label><input id="k-memo" value="${esc(it.memo)}"></div></div></div>
-  <div class="actions"><div><button type="button" class="u-btn danger" id="u-del" data-pp="pay plan">削除</button></div><div>${it.fixed ? "" : `<button type="button" class="u-btn" id="p-fix" data-pp="pay">確定</button>`}<button type="button" class="u-btn pri" id="p-ok" data-pp="pay">支払済にする</button><button type="button" class="u-btn pri" id="p-save" data-pp="plan" hidden>予定を保存</button><button type="button" class="u-btn pri" id="p-defer" data-pp="late" hidden>延滞にして翌月へ</button><button type="button" class="u-btn pri" id="p-skip" data-pp="skip" hidden>スキップする</button></div></div>`;
+  <div class="actions"><div><button type="button" class="u-btn danger" id="u-del" data-pp="pay plan">削除</button></div><div>${it.fixed ? "" : `<button type="button" class="u-btn" id="p-fix" data-pp="pay">確定</button>`}<button type="button" class="u-btn pri" id="p-ok" data-pp="pay">支払済にする</button><button type="button" class="u-btn pri" id="p-save" data-pp="plan" hidden>予定を保存</button><button type="button" class="u-btn pri" id="p-defer" data-pp="late" hidden>延滞にする</button><button type="button" class="u-btn pri" id="p-skip" data-pp="skip" hidden>スキップする</button></div></div>`;
   }
   /* 延滞分の振込先（支払い先の設定で登録）。項目ごとにコピーできる */
   function bankHTML(it, a) {
@@ -1901,16 +1797,14 @@
     };
     delete n._m;
     if (ymOf(date) !== ymOf(it.date)) {
-      delete n.bm;
+      if (n.kind !== "late") delete n.bm; // 延滞は元の月のまま
       dropItem(it.id);
     }
     const ym = putItem(n);
-    const linkYms = syncLinked(n);
     const bc = debt && bbSync(n, a);
     const rg = bc ? regenFuture([it.accountId]) : [];
     closeSheet();
     render();
-    linkYms.forEach(y => saveMonth(y));
     toast(`${esc(it.name)} を ${yen(mv.amount)}${date !== it.date ? `・${md(date)}` : ""} に変更しました`, sn);
     await Promise.all([saveMonth(ym), ym !== f.ym ? saveMonth(f.ym) : null, bc ? saveAcc(it.accountId) : null, rg.length ? saveMonths(rg.filter(x => x !== ym && x !== f.ym)) : null]);
   }
@@ -1918,7 +1812,7 @@
   async function payDone({ f, it, a, debt }) {
     const mv = moneyRead("p");
     const pr = debt ? mv.principal : it.principal;
-    const sn = snapOf([f.ym, it.kind === "late" && it.origin && findItem(it.origin)?.ym], [it.accountId]);
+    const sn = snapOf([f.ym], [it.accountId]);
     const pdIn = $("p-date")?.value || today();
     const nit = {
       ...it,
@@ -1943,11 +1837,9 @@
     if (debt) nit.applied = true; // 残高は支払の履歴から自動（rechain）
     if (!debt && isFlat(a)) flatPaid(nit, a);
     const ym = putItem(nit);
-    const linkYms = syncLinked(nit); // 延滞分の内訳を元の請求にも入れる
     const ch = chainSave([it.accountId], [ym]);
     closeSheet();
     render();
-    linkYms.forEach(y => y !== ym && saveMonth(y));
     const na = S.accounts[it.accountId];
     if (debt && na) {
       const inf = na.balance > 0 ? payoffInfo({ id: it.accountId, ...na }) : null;
@@ -1988,127 +1880,44 @@
     ]);
   }
 
-  /* 延滞分の名前：「支払い先(延滞する前の期日)」。かっこは半角 */
-  const lateName = (name, due) => `${name.replace(/\s*[（(][^）)]*[）)]\s*$/, "")}(${md(due)})`;
-  /* ---------- 延滞にして翌月へ ---------- */
-  function openDefer(id) {
-    const f = findItem(id);
-    if (!f) return;
-    const it = f.it;
-    const nextP = addMonths(periodOf(it.date), 1);
-    let def = payday(nextP);
-    const accD = it.accountId && S.accounts[it.accountId];
-    if (accD) {
-      const due0 = dueOf(it) || it.date;
-      const nym = addMonths(ymOf(due0), 1);
-      const [ny, nm] = nym.split("-").map(Number);
-      def = bizDay(`${nym}-${pad(Math.min(accD.payDay || DEFAULT_ACC_DAY, daysIn(ny, nm)))}`);
-    }
-    const label = lateName((it.accountId && S.accounts[it.accountId]?.name) || it.name, dueOf(it) || it.date);
-    openSheet(
-      `<h3>延滞にして翌月に返済する</h3>
-  <div class="note">「${esc(it.name)}」を今回は払わず、翌月の支払に「延滞分」として追加します。</div>
-  <div class="form">
-    <div class="field"><label for="d-date">翌月の返済日</label><input type="date" id="d-date" value="${def}"></div>
-    <div class="field"><label for="d-amt">延滞する金額</label><input type="number" id="d-amt" inputmode="numeric" value="${it.amount != null ? it.amount - (it.lateFee || 0) : ""}"></div>
-    <div class="feenote full" id="d-fee"></div>
-    <div class="field full"><label for="d-name">表示名</label><input id="d-name" value="${esc(label)}"></div>
-    <div class="field full"><label for="d-memo">メモ（カード会社との約束など）</label><input id="d-memo" placeholder="例：10/6電話 10/26支払で約束"></div>
-  </div>
-  <div class="warnbox">延滞は信用情報に記録されることがあります。払えないとわかった時点でカード会社に連絡し、支払日を約束しておくと安心です。</div>
-  <div class="actions"><div></div><div><button class="u-btn txt" data-close="1">キャンセル</button><button class="u-btn pri" id="d-ok">延滞にして翌月へ</button></div></div>`,
-      () => {
-        const acc = it.accountId && S.accounts[it.accountId];
-        const due = dueOf(it) || it.date;
-        const feeAt = () => lateFeeFor(numOrNull($("d-amt").value) || 0, acc?.lateRate, due, $("d-date").value);
-        const showFee = () =>
-          ($("d-fee").innerHTML = acc?.lateRate
-            ? `延滞利息の見込み <b>${yen(feeAt())}</b>（${md(due)}の期日から${daysBetween(due, $("d-date").value || due)}日・年${acc.lateRate}%）。翌月の支払額に足しておきます`
-            : "支払い先の設定で「遅延損害金（年率）」を入れると、延滞利息を自動で足します");
-        $("d-amt").addEventListener("input", showFee);
-        $("d-date").addEventListener("change", showFee);
-        showFee();
-        $("d-ok").onclick = async () => {
-          const date = $("d-date").value;
-          if (!date) {
-            $("d-date").focus();
-            return;
-          }
-          const sn = snapOf([f.ym, ymOf(date)]);
-          const lateId = uid();
-          const late = {
-            id: lateId,
-            name: $("d-name").value.trim() || label,
-            accountId: it.accountId,
-            category: it.category,
-            kind: "late",
-            ...(() => {
-              const amt = numOrNull($("d-amt").value) || 0,
-                same = amt === (it.amount || 0) - (it.lateFee || 0),
-                fee = feeAt(),
-                a = S.accounts[it.accountId];
-              const x = isDebt(a)
-                ? splitOf(
-                    {
-                      ...it,
-                      status: "planned",
-                      amount: amt,
-                      lateFee: null,
-                      principal: same ? it.principal : null,
-                      interest: same ? it.interest : null,
-                      other: same ? it.other : null,
-                    },
-                    a,
-                  )
-                : { principal: null, interest: null, other: null };
-              return {
-                amount: amt + fee,
-                lateFee: fee || null,
-                lateFeeManual: false,
-                dueDate: due,
-                principal: x.principal,
-                interest: x.interest,
-                other: x.other,
-              };
-            })(),
-            balanceBefore: null,
-            date,
-            method: "振込",
-            status: "planned",
-            memo: $("d-memo").value,
-            applied: false,
-            origin: it.id,
-            source: "app",
-          };
-          const o = { ...it, status: "deferred", deferredTo: lateId };
-          delete o._m;
-          const y1 = putItem(o),
-            y2 = putItem(late);
-          closeSheet();
-          render();
-          toast(`${esc(it.name)} を延滞にして、${md(date)} の支払に追加しました`, sn);
-          await Promise.all([saveMonth(y1), y2 !== y1 ? saveMonth(y2) : null]);
-        };
-      },
-    );
+  /* ---------- 延滞：支払を払う予定の日へ移し、延滞の印（kind late）と元の期日（dueDate）・元の月（bm）を付けるだけ ---------- */
+  /* 払う予定の日の初め：元の期日の翌月の支払日 */
+  function lateDef(it) {
+    const due = dueOf(it) || it.date,
+      a = it.accountId && S.accounts[it.accountId];
+    const nym = addMonths(ymOf(due), 1);
+    const [y, m] = nym.split("-").map(Number);
+    return a ? bizDay(`${nym}-${pad(Math.min(a.payDay || DEFAULT_ACC_DAY, daysIn(y, m)))}`) : payday(addMonths(periodOf(due), 1));
   }
+  async function deferItem(id, date, memo) {
+    const f = findItem(id);
+    if (!f || !date) return void ($("d-date") && $("d-date").focus());
+    const it = f.it;
+    const sn = snapOf([f.ym, ymOf(date)]);
+    const n = { ...it, kind: "late", dueDate: dueOf(it) || it.date, bm: bmOf(it), date, memo: memo ?? it.memo };
+    delete n._m;
+    dropItem(it.id);
+    const ym = putItem(n);
+    closeSheet();
+    render();
+    toast(`${esc(it.name)} を延滞にして、${md(date)} に払う予定にしました`, sn);
+    await saveMonths([...new Set([f.ym, ym])]);
+  }
+  /* 延滞を取り消す：元の期日に戻す（延滞利息も消す） */
   async function undefer(id) {
     const f = findItem(id);
-    if (!f) return;
+    if (!f || f.it.kind !== "late") return;
     const it = f.it;
-    const lt = it.deferredTo && findItem(it.deferredTo);
-    /* 延滞分をもう払ったときは取り消さない（払った記録が消えるため） */
-    if (lt && lt.it.status === "paid") return toast("延滞分は支払済のため、取り消せません");
-    const sn = snapOf([f.ym, lt && lt.ym]);
-    const o = { ...it, status: "planned" };
-    delete o.deferredTo;
-    delete o._m;
-    let y2 = null;
-    if (it.deferredTo) y2 = dropItem(it.deferredTo);
-    const y1 = putItem(o);
+    if (it.status === "paid") return toast("支払済のため、取り消せません");
+    const date = it.dueDate || it.date;
+    const sn = snapOf([f.ym, ymOf(date)]);
+    const n = { ...it, kind: "normal", date, amount: Math.max(0, (it.amount || 0) - (it.lateFee || 0)) };
+    ["_m", "dueDate", "lateFee", "lateFeeManual"].forEach(k => delete n[k]);
+    dropItem(it.id);
+    const ym = putItem(n);
     render();
     toast(`${esc(it.name)} の延滞を取り消しました`, sn);
-    await Promise.all([saveMonth(y1), y2 && y2 !== y1 ? saveMonth(y2) : null]);
+    await saveMonths([...new Set([f.ym, ym])]);
   }
 
   /* ---------- スキップ：今月は払わない（延滞にしない）。残高はそのまま、その月の利息は次に払う月に足す ---------- */
@@ -2147,7 +1956,7 @@
     const f = findItem(id);
     if (!f) return;
     const it = f.it;
-    const sn = snapOf([f.ym, it.deferredTo && findItem(it.deferredTo)?.ym], [it.accountId]);
+    const sn = snapOf([f.ym], [it.accountId]);
     const ym = dropItem(it.id);
     let acc = false;
     if (it.status === "paid" && it.applied && it.principal) {
@@ -2157,18 +1966,15 @@
         acc = true;
       }
     }
-    let ly = null;
-    if (it.deferredTo) ly = dropItem(it.deferredTo);
     const rg = acc ? regenFuture([it.accountId]) : [];
     closeSheet();
     render();
     toast(`${esc(it.name)} を削除しました`, sn);
     await Promise.all([
-      chainSave([it.accountId], [ym, ly]),
+      chainSave([it.accountId], [ym]),
       saveMonth(ym),
-      ly && ly !== ym ? saveMonth(ly) : null,
       acc ? saveAcc(it.accountId) : null,
-      rg.length ? saveMonths(rg.filter(x => x !== ym && x !== ly)) : null,
+      rg.length ? saveMonths(rg.filter(x => x !== ym)) : null,
     ]);
   }
 
@@ -2207,7 +2013,7 @@
                 (S.accounts[$("e-acc").value]?.balance || 0) + (it.applied ? it.principal || 0 : 0)),
           dateEl: $("e-date"),
           keepInt: it.status === "paid",
-          due: () => dueOf(it), lateBase: () => lateBaseOf(it),
+          due: () => dueOf(it),
           feeManual: !!it.lateFeeManual || ((it.imported || it.status === "paid") && it.lateFee != null),
         });
       };
@@ -2262,13 +2068,8 @@
         ? `<div class="stbar paid"><span>✓ 支払済 ${it.paidDate ? md(it.paidDate) : ""}・${yen(it.paidAmount ?? it.amount)}</span><button class="u-btn sm" data-unpay="${it.id}">未払に戻す</button></div>`
         : f && it.status === "skipped"
           ? `<div class="stbar skipped"><span>− スキップ${it.skippedAt ? ` ${md(it.skippedAt)}` : ""}</span><button class="u-btn sm" data-unskip="${it.id}">スキップを取り消す</button></div>`
-          : f && it.status === "deferred"
-          ? `<div class="stbar deferred"><span>${(() => {
-              const l = it.deferredTo && findItem(it.deferredTo);
-              if (!l) return "→ 延滞にして翌月へ回しました";
-              const x = l.it;
-              return `→ ${md(x.date)} に延滞分として${x.status === "paid" ? "支払済" : "支払予定"}：${yen(x.amount)}${x.lateFee ? `（延滞利息 ${yen(x.lateFee)}）` : ""}`;
-            })()}</span>${findItem(it.deferredTo)?.it.status === "paid" ? "" : `<button class="u-btn sm" data-undefer="${it.id}">延滞を取り消す</button>`}</div>`
+          : f && it.kind === "late"
+            ? `<div class="stbar deferred"><span>! 延滞${it.dueDate ? `（${md(it.dueDate)}の期日）` : ""}</span><button class="u-btn sm" data-undefer="${it.id}">延滞を取り消す</button></div>`
           : "";
     const sec = (t, body, cls = "") => `<section class="afs${cls ? " " + cls : ""}"><h4>${t}</h4><div class="form af">${body}</div></section>`;
     return `<div class="ad-top"><h3>${f ? "支払を編集" : "支払を追加"}</h3><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>${stBar}
@@ -2290,31 +2091,6 @@
   <div class="actions"><div>${f ? '<button class="u-btn danger" id="e-del">この支払を削除</button>' : ""}</div><div><button class="u-btn txt" data-close="1">キャンセル</button><button class="u-btn pri" id="e-save">保存</button></div></div>`;
   }
   /* 保存：支払済の元金が変わったら、残高に反映済みの分を戻してから引き直す */
-  /* 延滞の組（元の請求 ⇔ 翌月の延滞分）を連動させる。元の請求＝延滞分 − 延滞利息。返す値は保存し直す月 */
-  function syncLinked(n) {
-    const yms = [];
-    const BD = ["principal", "interest", "other", "otherRent", "otherUse"];
-    if (n.status === "deferred" && n.deferredTo) {
-      const l = findItem(n.deferredTo);
-      if (l && !l.it.applied) {
-        const m = { ...l.it };
-        BD.forEach(k => (n[k] !== undefined ? (m[k] = n[k]) : null));
-        m.amount = (n.amount || 0) + (m.lateFee || 0);
-        delete m._m;
-        yms.push(putItem(m));
-      }
-    } else if (n.kind === "late" && n.origin) {
-      const o = findItem(n.origin);
-      if (o && o.it.status === "deferred") {
-        const m = { ...o.it };
-        BD.forEach(k => (n[k] !== undefined ? (m[k] = n[k]) : null));
-        m.amount = Math.max(0, (n.amount || 0) - (n.lateFee || 0));
-        delete m._m;
-        yms.push(putItem(m));
-      }
-    }
-    return yms;
-  }
   async function saveItem(ctx) {
     const { f, it } = ctx;
     const date = $("e-date").value;
@@ -2349,7 +2125,7 @@
       delete n.lateFee;
       delete n.lateFeeManual;
     }
-    if (f && ymOf(date) !== ymOf(it.date)) delete n.bm;
+    if (f && ymOf(date) !== ymOf(it.date) && n.kind !== "late") delete n.bm; // 延滞は元の月のまま
     if (n.status === "paid" && ctx.moneyDirty) n.paidAmount = n.amount;
     const old = f?.ym;
     const sn = snapOf([old, ymOf(date)], [it.accountId, accountId]);
@@ -2357,7 +2133,6 @@
     if (n.status === "paid" && isDebt(a)) n.applied = true; // 残高は支払の履歴から自動（rechain）
     if (n.status === "paid" && isFlat(a)) flatPaid(n, a);
     const ym = putItem(n);
-    const linkYms = syncLinked(n);
     const bc = n.status === "planned" && ctx.moneyDirty && isDebt(a) && bbSync(n, a);
     const rg = bc ? regenFuture([accountId]) : [];
     S.period = periodOf(date);
@@ -2365,7 +2140,7 @@
     FIN.renderAll();
     toast(`${esc(n.name)} を${f ? "保存" : "追加"}しました`, sn);
     const ch = chainSave([it.accountId, accountId], [ym, old]);
-    await Promise.all([...linkYms.map(saveMonth), 
+    await Promise.all([
       saveMonth(ym),
       old && old !== ym ? saveMonth(old) : null,
       bc ? saveAcc(accountId) : null,
@@ -2929,7 +2704,7 @@
     },
     months: () => Object.keys(S.months), // 月度の選択肢に入れる月
     /* Notionからの取り込み（pay-import.js）で使う */
-    imp: { S, accList, allItems, putItem, saveMonths, saveAcc, chainSave, relink, snapOf, render, uid, CAT, toast },
+    imp: { S, accList, allItems, putItem, saveMonths, saveAcc, chainSave, unpair, snapOf, render, uid, CAT, toast },
     /* 計画（plan.js）で使う */
     fold: { isF, togF, FIC },
     plan: { S, accList, schedule, saveCfg, nextStart, interestFor, incomeOf, CAT, toast, putItem, saveMonth, uid, render, isDebt, bizDay },
