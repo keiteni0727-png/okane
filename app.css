@@ -2101,12 +2101,12 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
   .pay #v-home .dayhead{padding:5px 12px;font-size:var(--fs-xs)}
   .pay #v-home .dayhead .dh-d,.pay #v-home .dayhead .dh-t{font-size:var(--fs-s)}
   .pay #v-home .dayhead .dh-m{display:none}
-  /* 1件＝1行：名前と状態（小さく）｜金額｜支払う */
+  /* 1件＝1行：日付・名前と状態（小さく）｜金額｜› */
   .pay #v-home .row{grid-template-columns:18px minmax(0,1fr) auto!important;padding:8px 12px!important;gap:0 10px!important;min-height:52px}
   .pay #v-home .row .sico{width:18px;height:18px}
   .pay #v-home .row .rmain{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:1px!important}
   .pay #v-home .row .nm{font-size:var(--fs-base)!important;line-height:1.3}
-  .pay #v-home .row .rdate{display:none}
+  .pay #v-home .row .rdate{font-weight:500}
   .pay #v-home .row .sub{display:flex!important;gap:6px}
   .pay #v-home .row .smet,.pay #v-home .row .smemo,.pay #v-home .row .nm .fxt,.pay #v-home .row .paybtn{display:none!important}
   .pay #v-home .row .fxs{display:inline-flex}
@@ -2339,6 +2339,7 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 /* 一覧：済んだ支払いの行 */
 .pay .donehead{cursor:pointer}
 .pay .donehead .dh-d{color:var(--u-ok)!important}
+.pay .defhead .dh-d{color:var(--u-warn)!important}
 .pay #cFbar .padd{white-space:nowrap}
 @media (max-width:639px){.pay .v2 #cFbar .padd{width:auto!important;padding:0 10px!important;font-size:var(--fs-s)!important}}
 .pay #cFbar .padd .lbs{display:none}

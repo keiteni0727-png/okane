@@ -6,7 +6,7 @@
     other は前の版の「その他」（読み込んだときに post へ移す。選ぶ候補には出さない） */
   const CAT = {
     card: { l: "カード（利用中）", s: "カード", col: "card" },
-    cardx: { l: "カード（返済のみ）", s: "返済のみ", col: "card" },
+    cardx: { l: "カード（返済のみ）", s: "カード", col: "card" },
     post: { l: "後払い・チャージ", s: "後払い", col: "other" },
     loan: { l: "ローン", s: "ローン", col: "loan" },
     regular: { l: "奨学金・定額", s: "定額", col: "other" },
@@ -121,7 +121,11 @@
     return null;
   }
   /* 支払いの区分は、支払い先の今の区分（支払い先を変えたら支払いも合わせる）。支払い先のない支払いは自分の区分 */
-  const catOf = it => S.accounts[it.accountId]?.category || it.category || "other";
+  /* 支払の区分：支払い先の区分。支払い先がなければ支払の区分（前の版の other は後払い・チャージ） */
+  const catOf = it => {
+    const c = S.accounts[it.accountId]?.category || it.category || "post";
+    return c === "other" ? "post" : c;
+  };
   const colOf = it => {
     const k = colKey(catOf(it));
     return k === "personal" ? "other" : k;
@@ -848,11 +852,16 @@
           ? `<div class="empty">条件に合う支払はありません</div>`
           : `<div class="empty">この期間の支払はまだありません<button data-add="1" class="u-btn pri">支払を追加</button></div>`;
     else {
-      /* 済んだ支払い（支払済・スキップ）は、すべて表示のとき上に1行でたたむ */
-      const { done, rest } = splitDone(its);
+      /* 済んだ支払い（支払済・スキップ）は上に1行でたたむ。翌月へ延滞した請求はその下にまとめる。残り（これから払う分）は日付ごと */
+      const { done, def, rest } = splitDone(its);
       let h = done.length ? doneHeadHTML(done) : "",
         cur = null;
       if (done.length && isF(DONE_KEY)) h += done.map(i => rowHTML(i, true)).join("");
+      if (def.length) {
+        const fold = isF(DEF_KEY);
+        h += `<div class="dayhead donehead defhead fh" data-f2="${DEF_KEY}" role="button" tabindex="0" aria-expanded="${!fold}">${FIC(fold)}<span class="dh-d">→ 翌月へ延滞 ${def.length}件</span><span class="dh-t num">${yen(def.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
+        if (!fold) h += def.map(i => rowHTML(i, true)).join("");
+      }
       const perDay = {};
       rest.forEach(i => (perDay[i.date] = (perDay[i.date] || 0) + 1));
       rest.forEach(i => {
@@ -875,10 +884,11 @@
   }
   /* 済んだ支払い（支払済）をまとめる行。開いているときだけ DONE_KEY が入っている（最初はたたむ） */
   const DONE_KEY = "pay:done-open";
+  const DEF_KEY = "pay:def-fold"; // 翌月へ延滞のまとまり（最初は開く。たたむと入る）
   function splitDone(its) {
-    if (S.filter !== "all") return { done: [], rest: its };
-    const isDone = i => i.status === "paid" || i.status === "skipped"; // 延滞（翌月へ）はまだ払っていないので、一覧に残す
-    return { done: its.filter(isDone), rest: its.filter(i => !isDone(i)) };
+    if (S.filter !== "all") return { done: [], def: [], rest: its };
+    const isDone = i => i.status === "paid" || i.status === "skipped"; // 延滞（翌月へ）はまだ払っていないので、別にまとめる
+    return { done: its.filter(isDone), def: its.filter(i => i.status === "deferred"), rest: its.filter(i => !isDone(i) && i.status !== "deferred") };
   }
   function doneHeadHTML(done) {
     const open = isF(DONE_KEY),
