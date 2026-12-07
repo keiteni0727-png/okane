@@ -510,7 +510,7 @@ async function initSync() {
     if (!d || !id) throw 0;
     col = d.collection("data/users/" + id);
     kbDb = d; // レシート画像（rcimg/<id>）の読み書きに使う
-    col.onSnapshot(onRemote);
+    col.onSnapshot(onRemote, undefined, { meta: true }); // 古い控え（fromCache）からクラウドの内容に変わったときも呼ぶ
   } catch (e) {
     /* クラウドに接続できないときは、この端末だけで移行・自動入力する（kb2.js がまだなら読み込んだときに行う） */
     window.kbNoCloud = true;
@@ -571,6 +571,8 @@ function onRemote(snap) {
     FIN.pay.syncUse && FIN.pay.syncUse();
   }
   saveKnown();
+  /* 端末に残っていた古いデータのうちは送らない・自動で直さない（他の端末の変更を上書きしないように） */
+  if (snap.fromCache && !live) return;
   if (!live) {
     // 最初の読み込みが終わったら、端末にしかない月・ルール・マスタを送る
     live = true;
