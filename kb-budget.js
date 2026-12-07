@@ -73,23 +73,14 @@ function cardBill(acc, payDate) {
   const v = sumOf(items.filter(i => linkOf(i) === acc && i.date >= cy.start && i.date <= cy.end));
   return { n: c.name, v, start: cy.start, end: cy.end, open: cy.end >= today() };
 }
-/* 支払い管理の「入れる」：当月利用分の欄に家計簿の額を入れる（入力したのと同じ扱いで合計を計算し直してもらう） */
+/* 支払い管理の「入れる」：当月利用分の欄に家計簿の額を入れる */
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-kbuse]");
   if (!b) return;
   const el = document.getElementById(b.dataset.kbuse);
   if (!el) return;
-  const old = Math.round(Number(el.value) || 0),
-    nv = Math.round(Number(b.dataset.v) || 0),
-    tot = document.getElementById(b.dataset.kbuse.replace(/-oth$/, "-tot"));
-  const fire = x => ["input", "change"].forEach(t => x.dispatchEvent(new Event(t, { bubbles: true })));
-  el.value = nv;
-  fire(el);
-  /* 支払総額も同じだけ増減させる（元金・利息はそのまま） */
-  if (tot && tot.value !== "") {
-    tot.value = Math.round(Number(tot.value) || 0) + nv - old;
-    fire(tot);
-  }
+  el.value = Math.round(Number(b.dataset.v) || 0);
+  ["input", "change"].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true }))); // 支払総額は変えない（合わなければ差を出す）
 });
 
 /* ---------- 分類の予算 ---------- */

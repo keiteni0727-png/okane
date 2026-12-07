@@ -1513,7 +1513,7 @@
     const f = (k, lab, v, cls = "", ph = "") => `<div class="field${cls ? " " + cls : ""}"><label for="${P}${k}">${lab}</label><input type="number" id="${P}${k}" inputmode="numeric"${ph ? ` placeholder="${ph}"` : ""} value="${v ?? ""}"></div>`;
     if (!m.debt)
       return m.late
-        ? `${f("-amt", "延滞している額", m.amount, "af2 totf")}${feeHTML(P, m)}<div class="sumline full sumtot"><span>支払総額</span><b class="num" id="${P}-sum"></b></div><div class="feemsg full" id="${P}-feemsg" hidden></div>`
+        ? `${f("-amt", "延滞している額", m.amount, "af2 totf")}${feeHTML(P, m)}<div class="sumline full sumtot"><span>支払総額</span><b class="num" id="${P}-sum"></b></div>`
         : f("-amt", amtLabel || "支払額", m.amount, "af2 totf");
     return `${f("-tot", m.late ? "支払総額（延滞利息こみ）" : "支払総額", m.total, "af2 totf")}
   ${f("-pr", "元金", m.principal)}
@@ -1525,92 +1525,68 @@
   ${feeHTML(P, m)}
   <div class="afsum full"><span>リボ <b class="num" id="${P}-revo"></b></span><span>支払後の残高 <b class="num" id="${P}-aft"></b></span></div>
   ${m.kbUse ? `<div class="note full kbuse">家計簿の「${esc(m.kbUse.n)}」では ${md(m.kbUse.start)}〜${md(m.kbUse.end)}の分が <b class="num">${yen(m.kbUse.v)}</b>${m.kbUse.open ? "（まだ締め前・いまの時点）" : ""}<button type="button" class="u-btn txt sm" data-kbuse="${P}-oth" data-v="${m.kbUse.v}">入れる</button></div>` : ""}
-  <div class="diffbox full" id="${P}-diff" hidden></div>
-  <div class="feemsg full" id="${P}-feemsg" hidden></div>`;
+  <div class="diffbox full" id="${P}-diff" hidden></div>`;
   }
   /* ctx: acc / date（利息の基準日）/ bal / onChange / dateEl、延滞分は due（元の期日）/ payDate / payDateEl / feeManual */
+  /* 金額の欄は勝手に書き換えない。開いたときに空の利息・延滞利息だけ自動計算の額を入れる。
+     そのあとは「自動」の横に自動計算の額を出し（押すとその額にする）、内訳と支払総額が合わなければ差を出してボタンで合わせる */
   function moneyWire(P, ctx) {
     const debt = !!$(P + "-tot"),
       feeEl = $(P + "-fee");
     fmtWire(P);
     if (!debt && !feeEl) return;
-    let feeManual = !!(ctx.feeManual && feeEl && feeEl.value !== "");
-    let prManual = false; // 元金を手で直したら、支払総額から自動で合わせるのをやめる
-    const fee0 = feeEl && feeEl.value !== "" ? Number(feeEl.value) || 0 : null; // 開いたときの延滞利息（保存してある額）
     const num = k => Number($(P + k)?.value) || 0;
     /* 支払前残高の欄があればその値（利息の計算のもと） */
     const balOf = () => ($(P + "-bb") && $(P + "-bb").value !== "" ? num("-bb") : ctx.bal() || 0);
-    /* 延滞利息のもと：延滞にした元の請求の額。なければ支払総額 − 延滞利息（内訳の分け方では変わらない）、どちらもなければ内訳の合計 */
+    /* 延滞利息のもと：延滞にした元の請求の額。なければ支払総額 − 延滞利息、どちらもなければ内訳の合計 */
     const base = () => {
       const lb = ctx.lateBase ? ctx.lateBase() : null;
       if (lb) return lb;
       if (!debt) return num("-amt");
       if ($(P + "-tot").value !== "") return Math.max(0, num("-tot") - (feeEl ? num("-fee") : 0));
-      return num("-pr") + num("-in") + num("-oth") + num("-rent");
+      return sumBd();
     };
     const sumBd = () => num("-pr") + num("-in") + num("-oth") + num("-rent");
-    /* 延滞利息：手で直していなければ、払う日までの日数で計算し直す。変わった分は支払総額にも足して、理由を出す */
-    const fee = () => {
-      if (!feeEl) return;
+    const payDt = () => (ctx.payDate ? ctx.payDate() : ctx.date()) || today();
+    const autoIn = () => {
+      const a = ctx.acc();
+      return debt && a && isDebt(a) ? interestFor(balOf(), a.rate, ctx.date() || today()) : null;
+    };
+    const autoFee = () => {
       const a = ctx.acc(),
-        rate = a?.lateRate,
-        due = ctx.due ? ctx.due() : null,
-        pdt = (ctx.payDate ? ctx.payDate() : ctx.date()) || today();
-      if (!feeManual && rate && due) {
-        const before = Number(feeEl.value) || 0,
-          v = lateFeeFor(base(), rate, due, pdt);
-        feeEl.value = v;
-        if (debt && v !== before && $(P + "-tot").value !== "") $(P + "-tot").value = num("-tot") + v - before;
-        const msg = $(P + "-feemsg");
-        if (msg) {
-          const d = fee0 == null ? 0 : v - fee0;
-          msg.hidden = !d;
-          if (d) msg.innerHTML = `延滞利息を、払う日（${md(pdt)}）までの${daysBetween(due, pdt)}日分で計算し直しました：${yen(fee0)} → <b class="num">${yen(v)}</b>（${d > 0 ? "+" : "−"}${yen(Math.abs(d))}）。支払総額も合わせています`;
-        }
-      }
-      feeEl.dataset.manual = feeManual ? "1" : "";
+        due = ctx.due ? ctx.due() : null;
+      return feeEl && a?.lateRate && due ? lateFeeFor(base(), a.lateRate, due, payDt()) : null;
+    };
+    /* 延滞利息の根拠の一行（欄は変えない） */
+    const feeNote = () => {
+      if (!feeEl) return;
+      const rate = ctx.acc()?.lateRate,
+        due = ctx.due ? ctx.due() : null;
+      feeEl.dataset.manual = feeEl.value !== "" && Number(feeEl.value) !== autoFee() ? "1" : "";
       $(P + "-feenote").innerHTML = !due
         ? "延滞利息：元の期日がわからないため、カード会社の請求額を入れてください"
         : !rate
           ? `延滞利息：支払い先の設定で「遅延損害金（年率）」を入れると自動計算します`
-          : `延滞利息の計算：${md(due)}の期日から${daysBetween(due, pdt)}日 × ${yen(base())} × 年${rate}%${feeManual ? "（手入力中・空にすると自動）" : ""}`;
+          : `延滞利息の計算：${md(due)}の期日から${daysBetween(due, payDt())}日 × ${yen(base())} × 年${rate}%`;
     };
-    /* 支払総額を入れたら、元金を「支払総額 − 利息 − 当月利用分など − 延滞利息」で自動で合わせる */
-    const autoPr = () => {
-      if (!debt || prManual || $(P + "-tot").value === "") return;
-      const v = num("-tot") - num("-in") - num("-oth") - num("-rent") - (feeEl ? num("-fee") : 0);
-      if (v >= 0) $(P + "-pr").value = v;
-    };
-    /* 「自動」の横に自動計算の額（欄の値と違うときだけ） */
-    /* 押すと自動計算の額に戻す（手で直したのをやめる） */
+    /* 「自動」の横に自動計算の額（欄の値と違うときだけ）。押すとその額にする */
     const autoShow = (k, v) => {
       const el = $(P + k + "auto");
       if (!el) return;
       const on = v != null && v !== num(k);
       el.hidden = !on;
       el.textContent = on ? Math.round(v).toLocaleString("ja-JP") : "";
-      el.setAttribute("aria-label", on ? `自動計算の ${yen(v)} に戻す` : "");
+      el.setAttribute("aria-label", on ? `自動計算の ${yen(v)} にする` : "");
       el.onclick = () => {
         $(P + k).value = Math.round(v);
-        if (k === "-in") delete $(P + "-in").dataset.manual;
-        if (k === "-fee") {
-          feeManual = false;
-          feeEl.dataset.manual = "";
-        }
-        userPs();
+        ps();
       };
-    };
-    const autoPaint = () => {
-      const a = ctx.acc();
-      if (debt) autoShow("-in", a && isDebt(a) ? interestFor(balOf(), a.rate, ctx.date() || today()) : null);
-      if (feeEl) {
-        const due = ctx.due ? ctx.due() : null;
-        autoShow("-fee", a?.lateRate && due ? lateFeeFor(base(), a.lateRate, due, (ctx.payDate ? ctx.payDate() : ctx.date()) || today()) : null);
-      }
     };
     /* 内訳の合計と支払総額の差を出し、ボタン1回で合わせられるようにする */
     const ps = () => {
-      autoPaint();
+      autoShow("-in", autoIn());
+      autoShow("-fee", autoFee());
+      feeNote();
       if (debt) {
         $(P + "-revo").textContent = yen(num("-pr") + num("-in"));
         if ($(P + "-aft")) $(P + "-aft").textContent = yen(Math.max(0, balOf() - num("-pr")));
@@ -1621,21 +1597,14 @@
         if (d) {
           const btn = (k, l) => `<button type="button" data-fix="${k}">${l}に入れる</button>`;
           box.innerHTML = `<div class="dmsg">内訳が支払総額より <b class="num">${yen(Math.abs(d))}</b> ${d > 0 ? "足りません" : "多いです"}</div>
-            <div class="dbtns">${btn("-in", "利息")}${btn("-pr", "元金")}${btn("-oth", "当月利用分")}${$(P + "-rent") ? btn("-rent", "家賃") : ""}${feeEl ? btn("-fee", "延滞利息") : ""}</div>`;
+            <div class="dbtns">${btn("-tot", "支払総額")}${btn("-pr", "元金")}${btn("-in", "利息")}${btn("-oth", "当月利用分")}${$(P + "-rent") ? btn("-rent", "家賃") : ""}${feeEl ? btn("-fee", "延滞利息") : ""}</div>`;
           box.querySelectorAll("[data-fix]").forEach(
             b =>
               (b.onclick = () => {
                 const k = b.dataset.fix,
-                  v = num(k) + d;
+                  v = k === "-tot" ? num(k) - d : num(k) + d;
                 if (v < 0) return toast("その欄だけでは合わせられません（マイナスになります）");
                 $(P + k).value = v;
-                $(P + k).dataset.v = v;
-                if (k === "-in") $(P + "-in").dataset.manual = "1";
-                if (k === "-pr") prManual = true;
-                if (k === "-fee") {
-                  feeManual = true; // 手で合わせた延滞利息は、自動計算で上書きしない
-                  feeEl.dataset.manual = "1";
-                }
                 ps();
               }),
           );
@@ -1644,73 +1613,13 @@
       fmtPaint(P);
       ctx.onChange && ctx.onChange();
     };
-    const feePs = () => {
-      fee();
-      ps();
-    };
-    /* 金額を手で変えたとき：元金を合わせてから計算しなおす */
-    const userPs = () => {
-      autoPr();
-      feePs();
-    };
-    /* 日付が変わったとき：利息を手で直していなければ計算しなおす */
-    const calc = () => {
-      const a = ctx.acc();
-      if (debt && a && !$(P + "-in").dataset.manual) $(P + "-in").value = interestFor(balOf(), a.rate, ctx.date() || today());
-      autoPr();
-      feePs();
-    };
-    if (debt) {
-      $(P + "-tot").addEventListener("input", userPs);
-      /* 当月利用分・家賃を変えたら、元金はそのままで支払総額を同じだけ動かす */
-      ["-oth", "-rent"].forEach(k => {
-        const el = $(P + k);
-        if (!el) return;
-        el.dataset.v = num(k);
-        el.addEventListener("input", () => {
-          const d = num(k) - (Number(el.dataset.v) || 0);
-          el.dataset.v = num(k);
-          if ($(P + "-tot").value !== "") $(P + "-tot").value = Math.max(0, num("-tot") + d);
-          feePs();
-        });
-      });
-      /* リボに回した：その分だけ当月利用分と支払総額を減らし、支払前残高を増やす（元金・利息はそのまま） */
-      const rv = $(P + "-rv");
-      rv &&
-        rv.addEventListener("input", () => {
-          const d = num("-rv") - (Number(rv.dataset.v) || 0),
-            bb = $(P + "-bb");
-          rv.dataset.v = num("-rv");
-          $(P + "-oth").value = Math.max(0, num("-oth") - d) || "";
-          $(P + "-oth").dataset.v = num("-oth");
-          if ($(P + "-tot").value !== "") $(P + "-tot").value = Math.max(0, num("-tot") - d);
-          if (bb) {
-            if (bb.value !== "") bb.value = num("-bb") + d;
-            if (bb.dataset.def !== "") bb.dataset.def = (Number(bb.dataset.def) || 0) + d;
-          }
-          feePs();
-        });
-      /* 支払前残高を変えたら利息を計算し直す（支払済は請求どおりの利息のまま、残高だけ） */
-      $(P + "-bb") && $(P + "-bb").addEventListener("input", ctx.keepInt ? feePs : calc);
-      $(P + "-pr").addEventListener("input", () => {
-        prManual = true;
-        feePs();
-      });
-      $(P + "-in").addEventListener("input", () => {
-        $(P + "-in").dataset.manual = "1";
-        userPs();
-      });
-    } else $(P + "-amt").addEventListener("input", feePs);
-    if (feeEl)
-      feeEl.addEventListener("input", () => {
-        feeManual = feeEl.value !== "";
-        autoPr();
-        ps();
-      });
-    ctx.dateEl && ctx.dateEl.addEventListener("change", calc);
-    ctx.payDateEl && ctx.payDateEl.addEventListener("change", feePs);
-    if (debt && $(P + "-in").value === "") calc();
-    else feePs();
+    /* 開いたとき：空の利息・延滞利息だけ自動計算の額を入れる */
+    if (debt && $(P + "-in").value === "" && autoIn() != null) $(P + "-in").value = autoIn();
+    if (feeEl && feeEl.value === "" && !ctx.feeManual && autoFee() != null) feeEl.value = autoFee();
+    ["-tot", "-pr", "-in", "-bb", "-oth", "-rent", "-rv", "-amt", "-fee"].forEach(k => $(P + k) && $(P + k).addEventListener("input", ps));
+    ctx.dateEl && ctx.dateEl.addEventListener("change", ps);
+    ctx.payDateEl && ctx.payDateEl.addEventListener("change", ps);
+    ps();
   }
   /* 金額の欄：入力していないときは「16,000」のように3けた区切りで見せる（欄は数字のまま。電卓もそのまま使える） */
   const FMT_KEYS = ["-tot", "-bb", "-pr", "-in", "-oth", "-rv", "-rent", "-fee", "-amt"];

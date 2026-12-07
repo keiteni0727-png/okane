@@ -2326,8 +2326,6 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
   .pay .sheet .feenote{display:block!important}
 }
 /* 延滞利息を計算し直したときの説明 */
-.pay .feemsg{grid-column:1/-1;font-size:var(--fs-xs);line-height:1.5;color:var(--u-ink);background:var(--u-accent2);border-radius:var(--r-m);padding:6px 10px}
-.pay .feemsg b{font-family:var(--u-num)}
 /* 金額の欄：入力していないときは 16,000 のように見せる（中身は数字のまま） */
 .pay .yfmt{position:relative;display:block;width:100%;min-width:0}
 .pay .yfmt>input{width:100%}
