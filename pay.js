@@ -212,6 +212,15 @@
       }
       return sum + (segN ? segInt(segB, segN, rate) : 0);
     }
+    if (mode === "m12" || mode === "stmt") return Math.floor(((bal || 0) * (rate || 0)) / 100 / 12); // 月割（stmt は明細の額を入れる支払い先の見込み）
+    if (mode === "due") {
+      /* 前の期日（約定日）から今回の期日までの日割。前の支払が延滞だったときは、その元金を払った日まで足す */
+      const ym = ymOf(date),
+        pDue = closeOn(addMonths(ym, -1), a.payDay || DEFAULT_ACC_DAY),
+        tDue = closeOn(ym, a.payDay || DEFAULT_ACC_DAY);
+      const hi = prev && prev.late && prev.principal > 0 && prev.date > pDue && prev.date < tDue ? daysBetween(pDue, prev.date) : 0; // 土日で後ろにずれただけの支払は足さない
+      return Math.floor(((bal * daysBetween(pDue, tDue) + (hi ? prev.principal * hi : 0)) * (rate || 0)) / 100 / 365);
+    }
     let s, e;
     if (a && a.close > 0) {
       const c = cycleOf(a, closeOn(addMonths(ymOf(date), -1), a.close));
@@ -230,7 +239,7 @@
     const p = allItems()
       .filter(i => i.accountId === accId && i.id !== exceptId && i.date < date && i.status !== "skipped" && (days ? (i.amount || i.paidAmount) > 0 : i.principal > 0))
       .reduce((m, i) => (!m || i.date > m.date ? i : m), null);
-    return p ? { date: p.date, principal: p.principal || 0, interest: p.interest || 0 } : null;
+    return p ? { date: p.date, principal: p.principal || 0, interest: p.interest || 0, late: p.kind === "late" } : null;
   }
   /* 延滞の元の期日（延滞利息は、この日から払う日までの日数で計算する） */
   const dueOf = it => (!it ? null : it.kind === "late" ? it.dueDate || null : it.date);
@@ -1463,7 +1472,7 @@
     const autoIn = () => {
       const a = ctx.acc();
       const d = ctx.date() || today();
-      return debt && a && isDebt(a) ? interestFor(balOf(), a.rate, d, a, prevPayOf(a.id, d, ctx.id && ctx.id())) : null;
+      return debt && a && isDebt(a) && intAuto(a) ? interestFor(balOf(), a.rate, d, a, prevPayOf(a.id, d, ctx.id && ctx.id())) : null;
     };
     const autoFee = () => {
       const a = ctx.acc(),
@@ -2047,9 +2056,13 @@
   ];
   const INT_MODES = [
     ["cycle", "前月の締め期間で日割り"],
+    ["due", "前回の期日から日割り"],
     ["days", "前回の支払日から日割り"],
     ["month", "前月の1日〜末日で日割り（元加）"],
+    ["m12", "月割（年利÷12）"],
+    ["stmt", "明細の額を入れる"],
   ];
+  const intAuto = a => intModeOf(a) !== "stmt"; // 明細と1円まで合う式だけ自動の額を出す
   const repayOf = a => (a.repayType === "principal" && a.slideStep > 0 && a.slideDown > 0 ? "slide" : a.repayType || "principal");
   const DAY_OPTS = [...Array.from({ length: 30 }, (_, k) => [String(k + 1), k + 1 + "日"]), ["31", "末日"]];
   /* 契約（締め日・支払日・返済方式・年利・利息の計算・遅延損害金）：決まったものなので見るだけ。変えるときは取り込みファイルで */
@@ -2268,19 +2281,20 @@
   function importAcc(d) {
     const from = [d.from || "", minDate()].sort().pop(); // 9/25より前は取り込まない
     const ids = Object.keys(d.accounts || {}).filter(id => S.accounts[id]);
-    const its = (Array.isArray(d.items) ? d.items : []).filter(i => ids.includes(i.accountId) && i.date >= from);
+    const only = !Array.isArray(d.items); // items のないファイルは支払い先の設定（契約）だけを上書きする
+    const its = (only ? [] : d.items).filter(i => ids.includes(i.accountId) && i.date >= from);
     if (!ids.length) return toast("このファイルの支払い先が見つかりません");
     const rows = ids
       .map(id => {
         const n = its.filter(i => i.accountId === id).length,
           old = allItems().filter(i => i.accountId === id && i.date >= from).length,
           nd = drawsOf(d.accounts[id]).length;
-        return `<li><b>${esc(S.accounts[id].name)}</b><span class="num">支払 ${old}件 → ${n}件${nd ? `・借入 ${nd}件` : ""}</span></li>`;
+        return `<li><b>${esc(S.accounts[id].name)}</b><span class="num">${only ? "設定だけ" : `支払 ${old}件 → ${n}件`}${nd ? `・借入 ${nd}件` : ""}</span></li>`;
       })
       .join("");
     openSheet(
       `<div class="ad-top"><h3>支払い先ごとに取り込む</h3><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
-  <p class="imp-p">${md(from)}（${from.slice(0, 4)}年）より後の支払を、ファイルの内容に置き換えます</p>
+  <p class="imp-p">${only ? "支払い先の設定を、ファイルの内容に置き換えます" : `${md(from)}（${from.slice(0, 4)}年）より後の支払を、ファイルの内容に置き換えます`}</p>
   <ul class="imp-l">${rows}</ul>
   <div class="actions"><div></div><div><button class="u-btn txt" data-close="1">やめる</button><button class="u-btn pri" id="impGo">取り込む</button></div></div>`,
       () => {
@@ -2290,9 +2304,10 @@
             .map(i => i._m);
           const sn = snapOf([...touched, ...its.map(i => ymOf(i.date))], ids);
           ids.forEach(id => {
-            allItems()
-              .filter(i => i.accountId === id && i.date >= from)
-              .forEach(i => dropItem(i.id));
+            if (!only)
+              allItems()
+                .filter(i => i.accountId === id && i.date >= from)
+                .forEach(i => dropItem(i.id));
             const a = (S.accounts[id] = { ...S.accounts[id], ...d.accounts[id] });
             its
               .filter(i => i.accountId === id)
