@@ -163,14 +163,6 @@
   const amtOf = i => (i.status === "paid" ? (i.paidAmount ?? i.amount) : i.amount) || 0;
   const byDateAmt = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : amtOf(b) - amtOf(a));
   const incomeOf = p => S.cfg.incomeBy?.[p] ?? S.cfg.income ?? 0;
-  const typeLabel = a =>
-    a.repayType === "principal"
-      ? isSlide(a)
-        ? `残高スライド 元金 ${yen(a.principalPay)}（残高 ${yen(a.slideStep)} ごとに ${yen(a.slideDown)} 減る）`
-        : `元金定額 ${yen(a.principalPay)}＋利息`
-      : a.repayType === "level"
-        ? `元利定額 ${yen(a.payment)}`
-        : "定額（利息なし）";
 
   /* ---------- 利息と返済予定表 ---------- */
   /* 利息（手数料）：払う日の前の月の締めの期間（締め日がなければ前の月の1日〜末日）の毎日の残高 × 年利 ÷ 365。
@@ -1019,7 +1011,7 @@
       debt.filter(a => (c ? a.category === c : a.category !== "personal")).reduce((s, a) => s + (a.balance || 0), 0);
     $("bGroups").innerHTML = CAT_SEL
       .map(c => {
-        /* 残高を持たない支払い先（後払い・定額など）も出す（残高の代わりに毎月の支払額。押すと設定） */
+        /* 残高を持たない支払い先（後払い・定額など）も出す（残高の代わりに毎月の支払額。押すと支払い先の画面） */
         const g = acc
           .filter(a => (CAT[a.category] ? a.category : "post") === c)
           .sort((x, y) => (y.active !== false) - (x.active !== false) || (y.balance || 0) - (x.balance || 0));
@@ -1044,7 +1036,7 @@
         const pct = Math.round(pg.rate * 100);
         const left = info ? `あと${info.months}ヶ月` : a.balance === 0 ? "完済！" : "";
         if (!hasBal(a)) {
-          /* 後払い・チャージは押すとチャージの記録（次の請求の額を出す）。ほかは押すと設定 */
+          /* 後払い・チャージは押すとチャージの記録（次の請求の額を出す）。ほかは押すと支払い先の画面 */
           if (a.category === "post") {
             const nx = chargesOf(a).map(c => chargeBill(a, c.date)).filter(d => d >= today()).sort()[0];
             const v = nx ? chargeSum(a, ymOf(nx)) : 0;
@@ -1053,7 +1045,7 @@
         <div class="ac-b num">${nx ? yen(v) : "—"}</div>
         <div class="ac-m">${nx ? `<span>${md(nx)}に請求</span>` : "<span>チャージなし</span>"}<i aria-hidden="true">・</i><span>チャージを記録</span></div></button>`;
           }
-          return `<button class="acc ac2" data-editacc="${a.id}">
+          return `<button class="acc ac2" data-acc="${a.id}">
         <div class="ac-n"><b>${esc(a.name)}</b>${a.active === false ? '<span class="pill def">停止中</span>' : ""}</div>
         <div class="ac-b num">${a.payment ? yen(a.payment) : "—"}</div>
         <div class="ac-m">${meta}${a.payment ? '<i aria-hidden="true">・</i><span>毎月</span>' : ""}</div></button>`;
@@ -1085,7 +1077,7 @@
     if (!a) return;
     if (!S.ad || S.ad.id !== id) S.ad = { id };
     openSheet(
-      `<div class="ad-top"><h3>${esc(a.name)}</h3><div class="ad-btns"><button class="u-btn sm editbtn" data-editacc="${id}" aria-label="支払い先の情報を編集">情報を編集</button><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div></div><div id="adBody"></div>`,
+      `<div class="ad-top"><div><small class="ad-cat">${CAT[a.category]?.l || ""}</small><h3>${esc(a.name)}</h3></div><div class="ad-btns"><button class="u-btn sm" data-editacc="${id}" data-fromad="1">編集</button><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div></div><div id="adBody"></div>`,
       () => renderAcc(),
       true,
     );
@@ -1106,35 +1098,28 @@
     /* 予定：返済予定表の行（保存した未払と見込み）を2027年の末まで */
     const plans = r.filter(x => x.date <= PLAN_END).map(x => ({ ...x, plan: true, id: x.id || `v-${id}-${x.bm}` }));
     const body = accHistHTML(paid, a, plans);
-    /* はじめの残高：minDate 以降でいちばん早い支払の支払前残高 */
-    const hist = allItems()
-      .filter(i => i.accountId === id && i.balanceBefore != null && i.date >= minDate() && i.status === "paid")
-      .sort((x, y) => (x.date < y.date ? -1 : 1));
-    const b0 = hist.length ? hist[0].balanceBefore : null;
-    const dec = b0 != null ? b0 - (a.balance || 0) : null;
     const ints = allItems().filter(i => i.accountId === id && i.status === "paid" && i.date >= minDate());
     const intPaid = ints.reduce((t, i) => t + (i.interest || 0) + (i.lateFee || 0), 0);
-    const payPaid = ints.reduce((t, i) => t + ((i.paidAmount ?? i.amount) || 0), 0);
-    /* 極度額があれば、いまの残高が極度額からどれだけ空いているか（％） */
-    const lim = a.limit || 0;
-    const pct = lim && hasBal(a) ? Math.max(0, Math.min(100, Math.round(((lim - (a.balance || 0)) / lim) * 100))) : null;
+    /* 券面：いまの残高と、極度額があれば使っている割合の横棒・あと使える額。残高を持たない支払い先は毎月の支払額 */
+    const lim = a.limit || 0,
+      bal = a.balance || 0;
+    const face = hasBal(a)
+      ? `<small>いまの残高</small><b class="adf-v num">${yen(bal)}</b>${lim ? `<span class="adf-bar" role="img" aria-label="極度額の${Math.round((Math.min(bal, lim) / lim) * 100)}%を使用"><i style="width:${Math.min(100, (bal / lim) * 100)}%"></i></span><span class="adf-lm"><span>あと <b class="num">${yen(Math.max(0, lim - bal))}</b> 使える</span><span class="num">極度額 ${yen(lim)}</span></span>` : ""}`
+      : `<small>毎月の支払額</small><b class="adf-v num">${a.payment ? yen(a.payment) : "—"}</b>`;
     const st = [
       end ? ["完済予定", ymLabel(ymOf(end))] : debt ? ["完済予定", "見込みなし"] : null,
       end ? ["のこり", `${r.length}回`] : null,
-      lim ? ["極度額", yen(lim)] : b0 != null ? [`${ymLabel(ymOf(hist[0].date))}の残高`, yen(b0)] : null,
-      lim ? ["極度額との差", yen(lim - (a.balance || 0))] : dec != null ? ["そこから減った", `${dec >= 0 ? "−" : "＋"}${yen(Math.abs(dec))}`] : null,
-      ["支払った", yen(payPaid)],
       drawsOf(a).length ? ["借りた", yen(drawsOf(a).filter(x => x.date >= minDate()).reduce((t, x) => t + (x.amount || 0), 0))] : null,
-      ["うち利息", yen(intPaid)],
+      intPaid ? ["支払済の利息", yen(intPaid)] : null,
     ].filter(Boolean);
     box.innerHTML = `<div class="adc">
       <div class="adc-side">
-        <small>いまの残高</small><b class="adc-now num">${yen(a.balance)}</b>
-        ${pct != null ? `<div class="adc-ring" style="--p:${pct}%" role="img" aria-label="極度額までの空き ${pct}%"><span class="num">${pct}%<small>空き</small></span></div>` : ""}
-        <dl class="adc-st">${st.map(([k, v]) => `<dt>${k}</dt><dd class="num">${v}</dd>`).join("")}</dl>
-        ${isDebt(a) ? `<p class="adc-cond">年利${a.rate}%<br>${typeLabel(a)}</p>` : ""}
+        <div class="adf">${face}</div>
+        ${st.length ? `<dl class="adn">${st.map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("")}</dl>` : ""}
+        <h4 class="adh">契約</h4>
+        <dl class="adk">${contractRows(a).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
       </div>
-      <div class="adc-main">${body}</div>
+      <div class="adc-main"><h4 class="adh">取引履歴</h4>${body}</div>
     </div>`;
   }
   /* 取引履歴：年ごとに折りたためる1件1行（日付｜残高の推移・内訳｜金額）。ローンは借入（a.draws）も並べ、返済・借入のラベルと絞り込み（S.ad.f）を出す */
@@ -1148,9 +1133,9 @@
     const dOf = i => (i.draw ? i.date : i.paidDate || i.date);
     const dr = loan ? drawsOf(acc).map(x => ({ ...x, draw: true })) : [];
     const list = [...(f === "draw" ? [] : [...plans, ...paid]), ...(f === "pay" ? [] : dr)].sort((x, y) => (dOf(y) < dOf(x) ? -1 : dOf(y) > dOf(x) ? 1 : x.draw ? 1 : -1));
-    const tl = k => (k === "plan" ? `<i class="tx-l pln">予定</i>` : loan ? `<i class="tx-l ${k === "draw" ? "drw" : "rep"}">${k === "draw" ? "借入" : "返済"}</i>` : "");
+    const tl = k => (k === "plan" ? `<i class="tx-l pln">予定</i>` : `<i class="tx-l ${k === "draw" ? "drw" : "rep"}">${k === "draw" ? "借入" : "返済"}</i>`);
     const planRow = x => `<button type="button" class="adc-r plan" data-edit="${esc(x.id)}">
-        <span class="adc-d num">${tl("plan")}${x.late ? `<i class="adc-late">延</i>` : ""}${md2(x.date)}</span>
+        ${tl("plan")}<span class="adc-d num">${x.late ? `<i class="adc-late">延</i>` : ""}${md2(x.date)}</span>
         <span class="adc-m num"><span>残高 ${n0(x.before)} → <b>${n0(x.after)}</b></span><span>${[x.principal ? `元金 ${n0(x.principal)}` : "", x.interest ? `利息 ${n0(x.interest)}` : ""].filter(Boolean).map(v => `<span class="nw">${v}</span>`).join("・")}</span></span>
         <span class="adc-a num">${yen(amt(x))}</span>
       </button>`;
@@ -1162,7 +1147,7 @@
       if (S.ad && S.ad.form === x.id) return drawForm(x);
       const b = drawBal(acc, x);
       return `<button type="button" class="adc-r draw" data-dedit="${esc(x.id)}">
-        <span class="adc-d num">${tl("draw")}${md2(x.date)}</span>
+        ${tl("draw")}<span class="adc-d num">${md2(x.date)}</span>
         <span class="adc-m num">${b != null ? `<span>残高 ${n0(b)} → <b>${n0(b + (x.amount || 0))}</b></span>` : ""}${x.memo ? `<span>${esc(x.memo)}</span>` : ""}</span>
         <span class="adc-a num">＋${yen(x.amount)}</span>
       </button>`;
@@ -1175,7 +1160,7 @@
       const after = i.balanceBefore != null ? Math.max(0, i.balanceBefore - (sk ? 0 : i.principal || 0)) : null;
       const bd = sk ? `<span class="nw">スキップ</span>` : [i.principal ? `元金 ${n0(i.principal)}` : "", i.interest ? `利息 ${n0(i.interest)}` : "", i.lateFee ? `延滞利息 ${n0(i.lateFee)}` : "", i.other ? `その他 ${n0(i.other)}` : ""].filter(Boolean).map(x => `<span class="nw">${x}</span>`).join("・");
       return `<button type="button" class="adc-r${i.kind === "late" ? " late" : ""}${sk ? " skip" : ""}" data-edit="${i.id}">
-        <span class="adc-d num">${tl("pay")}${i.kind === "late" ? `<i class="adc-late">延</i>${dueOf(i) ? `<small class="adc-due">${md2(dueOf(i))}→</small>` : ""}` : ""}${md2(d)}</span>
+        ${tl("pay")}<span class="adc-d num">${i.kind === "late" ? `<i class="adc-late">延</i>${dueOf(i) ? `<small class="adc-due">${md2(dueOf(i))}→</small>` : ""}` : ""}${md2(d)}</span>
         <span class="adc-m num">${i.balanceBefore != null ? `<span>残高 ${n0(i.balanceBefore)} → <b>${n0(after)}</b></span>` : ""}<span>${bd}</span></span>
         <span class="adc-a num">${yen(amt(i))}</span>
       </button>`;
@@ -1191,7 +1176,7 @@
           nd = ys.filter(x => x.draw),
           nl = ys.filter(x => x.plan);
         const fk = `hist:${acc ? acc.id : ""}:${y}`;
-        const sum = [nl.length ? `予定 ${nl.length}件・${yen(nl.reduce((t, x) => t + amt(x), 0))}` : "", np.length ? `${loan ? "返済 " : ""}${np.length}件・${yen(np.reduce((t, x) => t + amt(x), 0))}` : "", nd.length ? `借入 ${nd.length}件・${yen(nd.reduce((t, x) => t + (x.amount || 0), 0))}` : ""].filter(Boolean).join("／");
+        const sum = [nl.length ? `予定 ${nl.length}件・${yen(nl.reduce((t, x) => t + amt(x), 0))}` : "", np.length ? `返済 ${np.length}件・${yen(np.reduce((t, x) => t + amt(x), 0))}` : "", nd.length ? `借入 ${nd.length}件・${yen(nd.reduce((t, x) => t + (x.amount || 0), 0))}` : ""].filter(Boolean).join("／");
         h += `<div class="adc-y" data-f2="${fk}" role="button" tabindex="0" aria-expanded="${!isF(fk)}">${FIC(isF(fk))}<b>${y}年</b><span class="num">${sum}</span></div>`;
       }
       if (!isF(`hist:${acc ? acc.id : ""}:${yr}`)) h += rowOf(i);
@@ -1235,7 +1220,7 @@
   }
 
   /* ---------- 設定 ---------- */
-  /* 設定の「支払い先」：区分ごとの一覧。押すとその支払い先の設定、⠿で並び替え */
+  /* 設定の「支払い先」：区分ごとの一覧。押すとその支払い先の画面（そこから編集）、⠿で並び替え */
   function accInfo(a) {
     if (a.active === false) return "終了";
     const day = d => (d >= 31 ? "末日" : d + "日");
@@ -1252,7 +1237,7 @@
         const g = L.filter(a => (a.category || "other") === c);
         if (!g.length) return "";
         return `<div class="setsec">${CAT[c].l}</div><div class="setgrp pacl">${g
-          .map(a => `<div class="setrow static pacr${a.active === false ? " off" : ""}" data-sortrow data-ai="${esc(a.id)}">${GRIP("pacc")}<button type="button" class="pacb" data-editacc="${esc(a.id)}"><span class="setl">${esc(a.name)}</span><span class="setv">${esc(accInfo(a))}</span></button></div>`)
+          .map(a => `<div class="setrow static pacr${a.active === false ? " off" : ""}" data-sortrow data-ai="${esc(a.id)}">${GRIP("pacc")}<button type="button" class="pacb" data-acc="${esc(a.id)}"><span class="setl">${esc(a.name)}</span><span class="setv">${esc(accInfo(a))}</span></button></div>`)
           .join("")}</div>`;
       })
       .join("") || `<div class="setgrp"><div class="setrow static"><span class="setl mu">支払い先はありません</span></div></div>`;
@@ -2061,68 +2046,81 @@
     ["none", "定額（利息なし）"],
   ];
   const INT_MODES = [
-    ["cycle", "前の月の期間"],
-    ["days", "前回の支払日から"],
-    ["month", "前の月の1日〜末日（元加）"],
+    ["cycle", "前月の締め期間で日割り"],
+    ["days", "前回の支払日から日割り"],
+    ["month", "前月の1日〜末日で日割り（元加）"],
   ];
   const repayOf = a => (a.repayType === "principal" && a.slideStep > 0 && a.slideDown > 0 ? "slide" : a.repayType || "principal");
   const DAY_OPTS = [...Array.from({ length: 30 }, (_, k) => [String(k + 1), k + 1 + "日"]), ["31", "末日"]];
-  /* 契約（区分・締め・支払日・返済方式・年利・利息の数え方・遅延損害金）：決まったものなので設定では見るだけ。変えるときは取り込みファイルで */
-  function contractHTML(id, a, lk) {
+  /* 契約（締め日・支払日・返済方式・年利・利息の計算・遅延損害金）：決まったものなので見るだけ。変えるときは取り込みファイルで */
+  const pctOf = v => `${v % 1 ? v : Number(v).toFixed(1)}%`;
+  const closeOf = a => (a.category !== "cardx" && a.close ? (a.close >= 31 ? "末日" : a.close + "日") : "");
+  const payDayOf = a => `${closeOf(a) ? (a.payOff === 2 ? "翌々月" : "翌月") : "毎月"}${a.payDay || DEFAULT_ACC_DAY}日`;
+  function contractRows(a) {
     const t = repayOf(a);
-    const pay = a.category === "cardx" || !a.close ? `毎月${a.payDay || DEFAULT_ACC_DAY}日払い` : `${a.close >= 31 ? "末日" : a.close + "日"}締め・${a.payOff === 2 ? "翌々月" : "翌月"}${a.payDay || DEFAULT_ACC_DAY}日払い`;
-    const rows = [
-      ["区分", CAT[a.category]?.l || ""],
-      ["締め・支払日", pay],
-      ["返済方式", (REPAY.find(r => r[0] === t) || [])[1] + (t === "slide" ? `（残高 ${yen(a.slideStep)} 減るごとに元金 ${yen(a.slideDown)} 減る）` : "")],
-      t !== "none" ? ["利息", `年${a.rate ?? "—"}%・${(INT_MODES.find(m => m[0] === intModeOf(a)) || [])[1]}`] : null,
-      a.lateRate ? ["遅延損害金", `年${a.lateRate}%`] : null,
-      lk.length ? ["家計簿", `<span class="aflk">${lk.map(l => `<span>${esc(l.split(" › ").pop())}</span>`).join("")}</span>`] : null,
-      hasChain(id) ? ["いまの残高", `<span class="num">${yen(a.balance)}</span>`] : null,
+    const amt = t === "principal" || t === "slide" ? a.principalPay : a.payment;
+    return [
+      closeOf(a) ? ["締め日", closeOf(a)] : null,
+      ["支払日", payDayOf(a) + (a.method ? `（${esc(a.method)}）` : "")],
+      ["返済方式", (REPAY.find(r => r[0] === t) || [])[1] + (amt && t !== "none" ? `（毎月 ${yen(amt)}）` : "")],
+      t === "slide" ? ["残高スライド", `残高 ${yen(a.slideStep)} 減るごとに元金 ${yen(a.slideDown)} 減る`] : null,
+      t !== "none" && a.rate != null ? ["年利", pctOf(a.rate)] : null,
+      t !== "none" ? ["利息の計算", (INT_MODES.find(m => m[0] === intModeOf(a)) || [])[1]] : null,
+      a.lateRate ? ["遅延損害金", "年" + pctOf(a.lateRate)] : null,
     ].filter(Boolean);
-    return `<section class="afs"><h4>契約</h4><dl class="actr">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></section>`;
   }
+  /* 編集の画面の上に契約を札で1行 */
+  function contractChips(a) {
+    const t = repayOf(a);
+    return [closeOf(a) ? closeOf(a) + "締め" : "", payDayOf(a) + "払い", (REPAY.find(r => r[0] === t) || [])[1], t !== "none" && a.rate != null ? "年利" + pctOf(a.rate) : "", a.lateRate ? "遅延損害金" + pctOf(a.lateRate) : ""].filter(Boolean);
+  }
+  /* 支払い先の編集：ラベル左・値右の一覧。契約の欄は追加のときだけ */
   function editAccountHTML(id, a) {
-    const fld = (k, lab, inner, cls = "") => `<div class="field${cls ? " " + cls : ""}"${k ? ` id="${k}f"` : ""}><label${k ? ` for="${k}"` : ""}>${lab}</label>${inner}</div>`;
+    const row = (k, lab, inner, cls = "") => `<label class="alr${cls ? " " + cls : ""}"${k ? ` id="${k}f"` : ""}><span>${lab}</span>${inner}</label>`;
     const num = (k, v, ph = "", step = "") => `<input type="number" id="${k}" inputmode="${step ? "decimal" : "numeric"}"${step ? ` step="${step}"` : ""}${ph ? ` placeholder="${ph}"` : ""} value="${v ?? ""}">`;
-    const sec = (t, body, cls = "") => `<section class="afs${cls ? " " + cls : ""}"><h4>${t}</h4><div class="form af">${body}</div></section>`;
-    const lk = FIN.kb.linksOf ? FIN.kb.linksOf(id) : [];
-    return `<h3>${id ? esc(a.name) + " の設定" : "支払い先を追加"}</h3>
-  ${id ? contractHTML(id, a, lk) : sec(
+    const grp = (t, body) => `${t ? `<h4 class="alh">${t}</h4>` : ""}<div class="alg">${body}</div>`;
+    const head = id
+      ? `<div class="ad-top"><div><small class="ad-cat">${esc(a.name)}</small><h3>編集</h3></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
+  <div class="actp">${contractChips(a).map(c => `<span>${c}</span>`).join("")}</div>`
+      : `<div class="ad-top"><h3>支払い先を追加</h3><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
+  ${grp(
     "契約",
-    `${fld("a-cat", "区分", `<select id="a-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), a.category)}</select>`, "af2")}
-    ${fld("a-close", "締め日", `<select id="a-close">${opt([["0", "なし"], ...DAY_OPTS], String(a.close || 0))}</select>`, "acl")}
-    ${fld("a-off", "支払う月", `<select id="a-off">${opt([["1", "翌月"], ["2", "翌々月"]], String(a.payOff || 1))}</select>`, "acl")}
-    ${fld("a-day", "支払日", `<select id="a-day">${opt(DAY_OPTS, String(Math.min(31, a.payDay || DEFAULT_ACC_DAY)))}</select>`)}
-    ${fld("a-type", "返済方式", `<select id="a-type">${opt(REPAY, repayOf(a))}</select>`)}
-    ${fld("a-rate", "年利（%）", num("a-rate", a.rate, "", "0.1"))}
-    ${fld("a-im", "利息の数え方", `<select id="a-im">${opt(INT_MODES, intModeOf(a))}</select>`)}
-    ${fld("a-lrate", "遅延損害金（%）", num("a-lrate", a.lateRate, "14.6", "0.1"))}
-    ${fld("a-ss", "残高が減るごと", num("a-ss", a.slideStep, "50000"))}
-    ${fld("a-sd", "元金の減る額", num("a-sd", a.slideDown, "1000"))}`,
+    `${row("a-cat", "区分", `<select id="a-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), a.category)}</select>`)}
+    ${row("a-close", "締め日", `<select id="a-close">${opt([["0", "なし"], ...DAY_OPTS], String(a.close || 0))}</select>`, "acl")}
+    ${row("a-off", "支払う月", `<select id="a-off">${opt([["1", "翌月"], ["2", "翌々月"]], String(a.payOff || 1))}</select>`, "acl")}
+    ${row("a-day", "支払日", `<select id="a-day">${opt(DAY_OPTS, String(Math.min(31, a.payDay || DEFAULT_ACC_DAY)))}</select>`)}
+    ${row("a-type", "返済方式", `<select id="a-type">${opt(REPAY, repayOf(a))}</select>`)}
+    ${row("a-ss", "残高が減るごと", num("a-ss", a.slideStep, "50000"))}
+    ${row("a-sd", "元金の減る額", num("a-sd", a.slideDown, "1000"))}
+    ${row("a-rate", "年利（%）", num("a-rate", a.rate, "", "0.1"))}
+    ${row("a-im", "利息の計算", `<select id="a-im">${opt(INT_MODES, intModeOf(a))}</select>`)}
+    ${row("a-lrate", "遅延損害金（%）", num("a-lrate", a.lateRate, "14.6", "0.1"))}`,
+  )}`;
+    return `${head}
+  ${grp(
+    "",
+    `${row("a-name", "名前", `<input id="a-name" value="${esc(a.name)}">`)}
+    ${row("a-me", "振込・引落", `<select id="a-me">${mopt(a.method)}</select>`)}`,
   )}
-  ${sec(
-    "基本",
-    `${fld("a-name", "名前", `<input id="a-name" value="${esc(a.name)}">`, "af2")}
-    ${fld("a-me", "振込・引落", `<select id="a-me">${mopt(a.method)}</select>`)}
-    ${id && hasChain(id) ? "" : fld("a-bal", "いまの残高", num("a-bal", a.balance))}
-    ${fld("a-pp", "毎月の元金", num("a-pp", a.principalPay))}
-    ${fld("a-pay", "毎月の支払額", num("a-pay", a.payment))}
-    ${fld("a-lim", "極度額", num("a-lim", a.limit, "なし"))}
-    ${fld("a-extra", "一緒に引かれる額", num("a-extra", a.extra, "家賃など"))}
-    ${fld("a-cfee", "チャージの手数料", num("a-cfee", a.chargeFee, "1回あたり"), "apost")}`,
+  ${grp(
+    "金額",
+    `${id && hasChain(id) ? "" : row("a-bal", "いまの残高", num("a-bal", a.balance))}
+    ${row("a-pp", "毎月の元金", num("a-pp", a.principalPay))}
+    ${row("a-pay", "毎月の支払額", num("a-pay", a.payment))}
+    ${row("a-lim", "極度額", num("a-lim", a.limit, "なし"))}
+    ${a.extra ? row("a-extra", "一緒に引かれる額", num("a-extra", a.extra)) : ""}
+    ${row("a-cfee", "チャージの手数料", num("a-cfee", a.chargeFee, "1回あたり"), "apost")}`,
   )}
-  ${sec(
+  ${grp(
     "延滞時の振込先",
-    `${fld("a-bk", "金融機関", `<input id="a-bk" value="${esc(a.bankName || "")}">`)}
-    ${fld("a-br", "支店", `<input id="a-br" value="${esc(a.bankBranch || "")}">`)}
-    ${fld("a-bn", "口座番号", `<div class="afbn"><select id="a-bt" aria-label="種別">${opt([["普通", "普通"], ["当座", "当座"]], a.bankType || "普通")}</select><input id="a-bn" inputmode="numeric" value="${esc(a.bankNo || "")}"></div>`, "af2")}`,
+    `${row("a-bk", "金融機関", `<input id="a-bk" value="${esc(a.bankName || "")}">`)}
+    ${row("a-br", "支店", `<input id="a-br" value="${esc(a.bankBranch || "")}">`)}
+    <div class="alr"><span>口座</span><select id="a-bt" aria-label="種別">${opt([["普通", "普通"], ["当座", "当座"]], a.bankType || "普通")}</select><input id="a-bn" inputmode="numeric" aria-label="口座番号" placeholder="口座番号" value="${esc(a.bankNo || "")}"></div>`,
   )}
-  ${sec(
-    "メモ",
-    `<div class="field af3"><textarea id="a-memo" rows="1" aria-label="メモ">${esc(a.memo)}</textarea></div>
-    <label class="cb"><input type="checkbox" id="a-act" ${a.active !== false ? "checked" : ""}>有効</label>`,
-    "nl",
+  ${grp(
+    "",
+    `${row("a-memo", "メモ", `<textarea id="a-memo" rows="1">${esc(a.memo)}</textarea>`)}
+    ${row("a-act", "有効", `<input type="checkbox" id="a-act" role="switch" ${a.active !== false ? "checked" : ""}>`)}`,
   )}
   <div class="actions"><div>${id ? '<button class="u-btn danger" id="a-del">削除</button>' : ""}</div><div><button class="u-btn txt" data-close="1">やめる</button><button class="u-btn pri" id="a-save">保存</button></div></div>`;
   }
@@ -2141,7 +2139,7 @@
       name,
       category: cat,
       balance: v("a-bal", numOrNull, a.balance),
-      extra: numOrNull($("a-extra").value),
+      extra: v("a-extra", numOrNull, a.extra ?? null),
       rate: v("a-rate", numOrNull, a.rate),
       intMode: v("a-im", x => x, a.intMode),
       repayType: type === "slide" ? "principal" : type,
@@ -2467,7 +2465,10 @@
       S.ad.form = false;
       saveDraws(id, drawsOf(S.accounts[id]).filter(x => x.id !== d.ddel), "借入を削除しました");
     }
-    /* 残高と計画・支払い先の画面 */ else if (d.editacc) editAccount(d.editacc);
+    /* 残高と計画・支払い先の画面 */ else if (d.editacc) {
+      if (d.fromad) S.backAcc = d.editacc; // 支払い先の画面から開いた編集は、閉じるとその画面に戻る
+      editAccount(d.editacc);
+    }
     else if (d.charge) openCharges(d.charge);
     else if (d.acc) openSchedule(d.acc);
     else if (t.id === "mAdd" || t.id === "mAccAdd") editAccount(null);
