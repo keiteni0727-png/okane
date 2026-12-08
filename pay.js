@@ -245,7 +245,10 @@
     const skips = allItems().filter(i => i.accountId === a.id && i.status === "skipped" && i.date > lastPaid);
     let carry = skips.filter(i => i.date < from).reduce((t, i) => t + interestFor(bal, rate, i.date), 0);
     const skipBM = new Set(skips.filter(i => i.date >= from).map(bmOf));
+    /* 保存してある未払：リボに回した額を足す。支払前残高を手で直した（bbSet）ものは、その額から */
     const applyEv = i => {
+      const def = bal + (i.toRevo || 0);
+      bal = i.bbSet && i.balanceBefore != null ? i.balanceBefore : def;
       if (bal <= 0) return;
       const interest = i.interest ?? interestFor(bal, rate, i.date);
       let pr = i.principal;
@@ -255,8 +258,10 @@
       }
       pr = Math.max(0, Math.min(bal, pr));
       rows.push({
+        id: i.id,
         date: i.date,
         before: bal,
+        def,
         interest,
         principal: pr,
         payment: pr + interest,
@@ -500,7 +505,7 @@
       }
     } else {
       // 内訳が入っていない支払（Notionから取り込んだ延滞分など）：支払い先の毎月のリボ支払額までをリボ、残りをそれ以外として扱う
-      const bal = it.balanceBefore ?? a.balance ?? 0;
+      const bal = bbOf(it) ?? a.balance ?? 0;
       const ym = bmOf(it);
       i = interestFor(bal, a.rate, it.date);
       const reg = a.repayType === "principal" ? stepVal(a, ym, bal) + i : stepVal(a, ym);
@@ -877,7 +882,7 @@
     return `<div class="row st-${st}${over ? " over" : ""}${!def && isKari(i) ? " kari" : ""}" data-edit="${i.id}" role="button" tabindex="0">
       <span class="sico" aria-hidden="true">${ico}</span>
       <div class="rmain"><div class="nm">${showDate ? `<span class="rdate num">${md(d)}（${wd(d)}）</span>` : ""}<span class="rname">${esc(i.name)}</span>${def ? "" : fxTag(i)}</div>
-      <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${!def && i.status === "planned" ? `<span class="fxs">${fxTag(i)}</span>` : ""}${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div>${!def && i.accountId && (i.principal || i.interest) ? `<div class="rbd"><span class="pr">元金 <b class="num">${yen(i.principal || 0)}</b></span><span class="in">利息 <b class="num">${yen((i.interest || 0) + (i.lateFee || 0))}</b>${i.lateFee ? `<small>（延滞 ${yen(i.lateFee)}）</small>` : ""}</span>${i.other ? `<span class="ot">${otherSplit(i, S.accounts[i.accountId], true)}</span>` : ""}${i.balanceBefore != null ? `<span class="bb">残高 ${yen(i.balanceBefore)} → <b class="num">${yen(Math.max(0, i.balanceBefore - (i.principal || 0)))}</b></span>` : ""}</div>` : ""}</div>
+      <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${!def && i.status === "planned" ? `<span class="fxs">${fxTag(i)}</span>` : ""}${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div>${!def && i.accountId && (i.principal || i.interest) ? `<div class="rbd"><span class="pr">元金 <b class="num">${yen(i.principal || 0)}</b></span><span class="in">利息 <b class="num">${yen((i.interest || 0) + (i.lateFee || 0))}</b>${i.lateFee ? `<small>（延滞 ${yen(i.lateFee)}）</small>` : ""}</span>${i.other ? `<span class="ot">${otherSplit(i, S.accounts[i.accountId], true)}</span>` : ""}${bbOf(i) != null ? `<span class="bb">残高 ${yen(bbOf(i))} → <b class="num">${yen(Math.max(0, bbOf(i) - (i.principal || 0)))}</b></span>` : ""}</div>` : ""}</div>
       <div class="rright"><div class="amt">${yen(amtOf(i))}</div>${!def && i.status === "planned" ? fxBtn(i) : ""}<span class="rgo" aria-hidden="true">›</span></div>
     </div>`;
   }
@@ -1196,35 +1201,38 @@
     }
     /* 家計簿の支払い方法をこの支払い先につないでいれば、その支払日に払う分（締めまでに使った額） */
     const kbUse = FIN.kb.cardBill ? FIN.kb.cardBill(a.id, it.date) : null;
-    const bbDef = prevBal(it, a);
-    return { debt: true, bbDef, toRevo: it.toRevo || 0, revoOk: a.category === "card", balanceBefore: it.bbSet ? (it.balanceBefore ?? bbDef) : bbDef, total, other: x.other, otherKind: kind, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, kbUse, ...late };
+    const bbDef = bbDefault(it, a);
+    return { debt: true, bbDef, toRevo: it.toRevo || 0, revoOk: a.category === "card", balanceBefore: bbOf(it), total, other: x.other, otherKind: kind, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, kbUse, ...late };
   }
-  /* 支払前残高の初めの値（同じ日なら支払済が先・支払済どうしは払った日の順）：前の支払の「支払前残高 − 元金」＋この支払でリボに回した額。なければいまの残高 */
-  function prevBal(it, a) {
+  /* 支払前残高の決め方（ここだけ）
+     支払済：前の支払済の「支払前残高 − 元金」＋リボに回した額（rechain が入れ直す）。なければ、いまの残高（＋この支払の元金）
+     未払・見込み：返済予定表（schedule）のその支払の行の支払前残高（前の未払の元金も引いてある）
+     どちらも、手で直した（bbSet）ときはその額 */
+  function chainBB(it, a) {
     const p = allItems()
       .filter(i => i.accountId === it.accountId && i.id !== it.id && i.balanceBefore != null && i.status === "paid" && (i.date < it.date || (i.date === it.date && (it.status !== "paid" || (i.paidDate || "") < (it.paidDate || "")))))
       .sort((x, y) => (x.date !== y.date ? (x.date < y.date ? 1 : -1) : (x.paidDate || "") < (y.paidDate || "") ? 1 : -1))[0];
     if (p) return Math.max(0, p.balanceBefore - prOf(p, a)) + (it.toRevo || 0);
-    return it.balanceBefore ?? (a.balance || 0) + (it.status === "paid" ? it.principal || 0 : 0) + (it.toRevo || 0);
+    return (a.balance || 0) + (it.status === "paid" ? it.principal || 0 : 0) + (it.toRevo || 0);
+  }
+  /* 手で直さなかったときの支払前残高 */
+  function bbDefault(it, a) {
+    if (it.status === "paid") return chainBB(it, a);
+    if (it.virt) return it.balanceBefore;
+    const r = (S.sched[it.accountId]?.rows || []).find(x => x.id === it.id);
+    return r ? r.def : chainBB(it, a);
+  }
+  function bbOf(it) {
+    const a = S.accounts[it.accountId];
+    if (!hasBal(a)) return it.balanceBefore ?? null;
+    if (it.bbSet || (it.status === "paid" && it.balanceBefore != null)) return it.balanceBefore;
+    return bbDefault(it, a);
   }
   /* 定額（利息なし）の支払を支払済にしたとき：元金＝払った額（延滞利息を除く）、支払前残高は前の支払からつなぐ */
   function flatPaid(n, a) {
     n.principal = Math.max(0, ((n.paidAmount ?? n.amount) || 0) - (n.lateFee || 0));
     n.interest = 0;
-    if (n.balanceBefore == null) n.balanceBefore = prevBal(n, a);
-  }
-  /* 支払前残高を直したら、それがいちばん新しい支払なら支払い先の残高も合わせる（リボを増やして残高が変わったときなど）。合わせたら true */
-  function bbSync(n, a) {
-    if (!isDebt(a) || n.balanceBefore == null) return false;
-    const id = n.accountId,
-      its = allItems().filter(i => i.accountId === id && i.id !== n.id);
-    if (its.some(i => i.status === "paid" && i.date > n.date)) return false;
-    if (n.status === "planned" && its.some(i => i.status === "planned" && i.kind !== "late" && i.date < n.date)) return false;
-    const cur = S.accounts[id],
-      v = Math.max(0, n.balanceBefore - (n.status === "paid" ? n.principal || 0 : 0));
-    if (!cur || cur.balance === v) return false;
-    S.accounts[id] = { ...cur, balance: v };
-    return true;
+    if (n.balanceBefore == null) n.balanceBefore = chainBB(n, a);
   }
   /* 残高のつながり：支払済の支払を日付の順に、支払前残高＝前の支払の「支払前残高 − 元金」で自動で入れ直す。
      リボに回した額（toRevo）はその支払の支払前残高に足す。手で直した支払前残高（bbSet）と、いちばん初めの支払の支払前残高はそのまま。いまの残高＝最後の支払の「支払前残高 − 元金」。
@@ -1827,6 +1835,7 @@
       kind: it.kind === "late" ? "late" : "normal",
     };
     if (ctx.plan) n.fixed = ctx.fixed;
+    if (!all && n.status !== "paid" && !n.bbSet) n.balanceBefore = null; // 未払の支払前残高は返済予定表から（手で直したときだけ持つ）
     const pd = $("e-pdate")?.value;
     if (n.status === "paid" && pd) n.paidDate = pd > today() ? today() : pd;
     delete n._m;
@@ -1845,12 +1854,11 @@
     if (old && old !== ymOf(n.date)) dropItem(it.id);
     if (n.status === "paid" && isFlat(a)) flatPaid(n, a);
     const ym = putItem(n);
-    const bc = n.status === "planned" && (ctx.moneyDirty || n.fixed !== !!it.fixed) && isDebt(a) && bbSync(n, a);
     S.period = periodOf(n.date);
     closeSheet();
     FIN.renderAll();
     toast(`${esc(n.name)} を${f ? "保存" : "追加"}しました`, sn);
-    await Promise.all([saveMonth(ym), old && old !== ym ? saveMonth(old) : null, bc ? saveAcc(accountId) : null, chainSave([it.accountId, accountId], [ym, old])]);
+    await Promise.all([saveMonth(ym), old && old !== ym ? saveMonth(old) : null, chainSave([it.accountId, accountId], [ym, old])]);
   }
   /* 支払済にする：残高は支払の履歴から自動（rechain） */
   async function payItem(ctx) {
