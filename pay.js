@@ -1446,7 +1446,7 @@
       `<div class="diffbox" id="${P}-diff" hidden></div>`,
     );
     const bal = eq(m.revoK ? "残高の動き（リボ）" : "残高の動き", [
-      row("", "支払前", inp("-bb", m.balanceBefore, "", ` data-def="${m.bbDef ?? ""}"`), { k: "-bb" }),
+      row("", "支払前", inp("-bb", m.balanceBefore == null ? m.balanceBefore : m.balanceBefore - (m.toRevo || 0), "", ` data-def="${m.bbDef == null ? "" : m.bbDef - (m.toRevo || 0)}"`), { k: "-bb" }), // 欄はリボに回す前の額（保存する支払前残高はリボに回した額を足したもの）
       m.revoOk || m.toRevo ? row("＋", "リボに回した", inp("-rv", m.toRevo || "", "0", ` data-v="${m.toRevo || 0}"`), { k: "-rv" }) : "",
       row("−", "元金", res("-prv")),
       row("＝", "支払後", res("-aft", "ok")),
@@ -1462,8 +1462,8 @@
     fmtWire(P);
     if (!debt && !feeEl) return;
     const num = k => Number($(P + k)?.value) || 0;
-    /* 支払前残高の欄があればその値（利息の計算のもと） */
-    const balOf = () => ($(P + "-bb") && $(P + "-bb").value !== "" ? num("-bb") : ctx.bal() || 0);
+    /* 支払前残高の欄（リボに回す前）＋リボに回した額。欄が空なら支払前残高の初めの値（利息の計算のもと） */
+    const balOf = () => ($(P + "-bb") && $(P + "-bb").value !== "" ? num("-bb") + num("-rv") : ctx.bal() || 0);
     /* 延滞利息のもと：支払総額 − 延滞利息（延滞している額）。支払総額が空なら内訳の合計 */
     const base = () => {
       if (!debt) return num("-amt");
@@ -1594,7 +1594,7 @@
         principal = Number($(P + "-pr").value) || 0,
         tot = numOrNull($(P + "-tot").value);
       
-      return { amount: tot ?? principal + interest + other + fee, balanceBefore: $(P + "-bb") ? numOrNull($(P + "-bb").value) : undefined, bbSet: $(P + "-bb") ? $(P + "-bb").value !== "" && Number($(P + "-bb").value) !== Number($(P + "-bb").dataset.def) : undefined, other, ...($(P + "-rent") ? { otherRent: rent, otherUse: use } : {}), ...($(P + "-rv") ? { toRevo: Number($(P + "-rv").value) || 0 } : {}), interest, principal, ...fx };
+      return { amount: tot ?? principal + interest + other + fee, balanceBefore: $(P + "-bb") ? ($(P + "-bb").value === "" ? null : Number($(P + "-bb").value) + (Number($(P + "-rv")?.value) || 0)) : undefined, bbSet: $(P + "-bb") ? $(P + "-bb").value !== "" && Number($(P + "-bb").value) !== Number($(P + "-bb").dataset.def) : undefined, other, ...($(P + "-rent") ? { otherRent: rent, otherUse: use } : {}), ...($(P + "-rv") ? { toRevo: Number($(P + "-rv").value) || 0 } : {}), interest, principal, ...fx };
     }
     return { amount: (numOrNull($(P + "-amt").value) || 0) + fee, ...fx };
   }
@@ -1614,7 +1614,7 @@
     el.hidden = !isDebt(a) || it.status === "paid";
     if (el.hidden || !$("e-pr")) return;
     const pr = Number($("e-pr").value) || 0;
-    const before = $("e-bb") && $("e-bb").value !== "" ? Number($("e-bb").value) || 0 : a.balance || 0;
+    const before = $("e-bb") && $("e-bb").value !== "" ? (Number($("e-bb").value) || 0) + (Number($("e-rv")?.value) || 0) : a.balance || 0;
     const left = monthsLeftAfter({ id: a.id || $("e-acc").value, ...a }, pr, it.id);
     el.innerHTML = before - pr <= 0 ? `<span class="big2">🎉 この支払で完済です！</span>` : `<span>完済まで <b class="ok">あと${left.months}ヶ月</b>${left.end ? `（${ymLabel(ymOf(left.end))}）` : ""}</span>`;
   }
