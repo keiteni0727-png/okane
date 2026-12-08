@@ -172,10 +172,28 @@
         : "定額（利息なし）";
 
   /* ---------- 利息と返済予定表 ---------- */
-  function interestFor(bal, rate, date) {
-    const d = pd(date);
-    const pm = new Date(d.getFullYear(), d.getMonth(), 0);
-    return Math.floor((((bal * (rate || 0)) / 100) * pm.getDate()) / 365);
+  /* 利息（手数料）：払う日の前の月の締めの期間（締め日がなければ前の月の1日〜末日）の毎日の残高 × 年利 ÷ 365。
+     前の支払（prev {date, principal}）がその期間の中なら、その日までは払う前の残高（bal ＋ その元金）で数える
+     例：SMBC 11/26 払い＝10/1〜10/31。10/26 に1万円払うまでは 114万円、そのあと 113万円 → 14,502円 */
+  function interestFor(bal, rate, date, a, prev) {
+    let s, e;
+    if (a && a.close > 0) {
+      const c = cycleOf(a, closeOn(addMonths(ymOf(date), -1), a.close));
+      [s, e] = [c.start, c.end];
+    } else {
+      const d = pd(date);
+      [s, e] = [ds(new Date(d.getFullYear(), d.getMonth() - 1, 1)), ds(new Date(d.getFullYear(), d.getMonth(), 0))];
+    }
+    const days = daysBetween(s, e) + 1;
+    const hi = prev && prev.principal > 0 && prev.date >= s && prev.date <= e ? daysBetween(s, prev.date) + 1 : 0;
+    return Math.floor(((bal * days + (hi ? prev.principal * hi : 0)) * (rate || 0)) / 100 / 365);
+  }
+  /* その支払の前の支払（同じ支払い先・日付が前・スキップ以外・元金あり）。利息の計算に使う */
+  function prevPayOf(accId, date, exceptId) {
+    const p = allItems()
+      .filter(i => i.accountId === accId && i.id !== exceptId && i.date < date && i.status !== "skipped" && i.principal > 0)
+      .reduce((m, i) => (!m || i.date > m.date ? i : m), null);
+    return p ? { date: p.date, principal: p.principal } : null;
   }
   /* 延滞の元の期日（延滞利息は、この日から払う日までの日数で計算する） */
   const dueOf = it => (!it ? null : it.kind === "late" ? it.dueDate || null : it.date);
@@ -230,14 +248,15 @@
       .filter(i => i.accountId === a.id && i.status === "paid")
       .reduce((m, i) => (i.date > m ? i.date : m), "");
     const skips = allItems().filter(i => i.accountId === a.id && i.status === "skipped" && i.date > lastPaid);
-    let carry = skips.filter(i => i.date < from).reduce((t, i) => t + interestFor(bal, rate, i.date), 0);
+    let carry = skips.filter(i => i.date < from).reduce((t, i) => t + interestFor(bal, rate, i.date, a), 0);
+    let last = prevPayOf(a.id, from, opt.skip); // 前の支払（利息の計算で、その日までは払う前の残高で数える）
     const skipBM = new Set(skips.filter(i => i.date >= from).map(bmOf));
     /* 保存してある未払：リボに回した額を足す。支払前残高を手で直した（bbSet）ものは、その額から */
     const applyEv = i => {
       const def = bal + (i.toRevo || 0);
       bal = i.bbSet && i.balanceBefore != null ? i.balanceBefore : def;
       if (bal <= 0) return;
-      const interest = i.interest ?? interestFor(bal, rate, i.date);
+      const interest = i.interest ?? interestFor(bal, rate, i.date, a, last);
       let pr = i.principal;
       if (pr == null) {
         if (i.kind === "late") return;
@@ -257,17 +276,18 @@
         late: i.kind === "late",
       });
       bal -= pr;
+      last = { date: i.date, principal: pr };
     };
     for (let n = 0; n < SCHEDULE_MAX && bal > 0; n++) {
       const d = slot(ym);
       while (e < ev.length && ev[e].date <= d) applyEv(ev[e++]);
       if (bal <= 0) break;
       if (evBM.has(ym)) {
-        if (skipBM.has(ym)) carry += interestFor(bal, rate, d);
+        if (skipBM.has(ym)) carry += interestFor(bal, rate, d, a, last);
         ym = addMonths(ym, 1);
         continue;
       }
-      const interest = interestFor(bal, rate, d) + carry;
+      const interest = interestFor(bal, rate, d, a, last) + carry;
       carry = 0;
       const sv = stepVal(a, ym, bal);
       let pr = a.repayType === "principal" ? sv : sv - interest;
@@ -280,6 +300,7 @@
       pr = Math.min(pr, bal);
       rows.push({ date: d, bm: ym, before: bal, interest, principal: pr, payment: pr + interest, after: bal - pr });
       bal -= pr;
+      last = { date: d, principal: pr };
       ym = addMonths(ym, 1);
     }
     while (e < ev.length && bal > 0) applyEv(ev[e++]);
@@ -488,7 +509,7 @@
       // 内訳が入っていない支払（取り込んだ履歴など）：支払い先の毎月のリボ支払額までをリボ、残りをそれ以外として扱う
       const bal = bbOf(it) ?? a.balance ?? 0;
       const ym = bmOf(it);
-      i = interestFor(bal, a.rate, it.date);
+      i = interestFor(bal, a.rate, it.date, a, prevPayOf(a.id, it.date, it.id));
       const reg = a.repayType === "principal" ? stepVal(a, ym, bal) + i : stepVal(a, ym);
       if (o == null) o = Math.max(0, amt - reg);
       const revo = Math.max(0, amt - o);
@@ -1416,7 +1437,8 @@
     const payDt = () => (ctx.payDate ? ctx.payDate() : ctx.date()) || today();
     const autoIn = () => {
       const a = ctx.acc();
-      return debt && a && isDebt(a) ? interestFor(balOf(), a.rate, ctx.date() || today()) : null;
+      const d = ctx.date() || today();
+      return debt && a && isDebt(a) ? interestFor(balOf(), a.rate, d, a, prevPayOf(a.id, d, ctx.id && ctx.id())) : null;
     };
     const autoFee = () => {
       const a = ctx.acc(),
@@ -1714,6 +1736,7 @@
       const mountMoney = m => {
         $("e-money").innerHTML = moneyFlat("e", { rentK: hasRent(S.accounts[$("e-acc")?.value] || S.accounts[it.accountId]), ...m }, "") + `<div class="after full" id="e-after" hidden></div>`;
         moneyWire("e", {
+          id: () => it.id,
           acc: () => S.accounts[$("e-acc").value],
           date: () => $("e-date").value,
           bal: () =>
