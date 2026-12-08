@@ -484,27 +484,14 @@
 
   /* ---------- 金額の内訳（リボ支払額／それ以外） ---------- */
   function splitOf(it, a) {
-    // 支払額（支払済なら実際に払った額）を リボ支払額＝元金＋利息 と それ以外 に分ける。合計は必ず支払額に一致させる
-    // 延滞手数料は元金にも利息にも入れない（支払額から先に除いて分ける）
+    // 支払額（支払済なら実際に払った額）の内訳 元金・利息・それ以外。延滞手数料は除く
+    // 内訳が入っていればそのまま（合わないときは編集の画面で差を出す。ここでは合わせない）
     const amt = Math.max(0, ((it.status === "paid" ? (it.paidAmount ?? it.amount) : it.amount) || 0) - (it.lateFee || 0));
     let p = it.principal,
       i = it.interest,
       o = it.other;
     if (p != null && i != null) {
       if (o == null) o = Math.max(0, amt - p - i);
-      let d = amt - (p + i + o);
-      if (d > 0) o += d;
-      else if (d < 0) {
-        const cut = Math.min(o, -d);
-        o -= cut;
-        d += cut;
-        if (d < 0) {
-          const ci = Math.min(i, -d);
-          i -= ci;
-          d += ci;
-        }
-        if (d < 0) p = Math.max(0, p + d);
-      }
     } else {
       // 内訳が入っていない支払（取り込んだ履歴など）：支払い先の毎月のリボ支払額までをリボ、残りをそれ以外として扱う
       const bal = bbOf(it) ?? a.balance ?? 0;
@@ -1740,10 +1727,10 @@
         cur.amount -= cur.lateFee || 0;
         let m;
         if (isDebt(a)) {
-          const int = interestFor(a.balance || 0, a.rate, $("e-date").value || today());
-          const sv = stepVal(a, ymOf($("e-date").value || today()), a.balance || 0);
-          const pr = Math.max(0, Math.min(a.balance || 0, a.repayType === "principal" ? sv : sv - int)); // 残高より多く返さない
-          m = { debt: true, balanceBefore: a.balance || 0, total: cur.amount && !$("e-tot") ? cur.amount : pr + int + (a.extra || 0), other: a.extra || 0, interest: int, principal: pr, ...lt };
+          /* 元金・利息・支払前残高は、その支払い先の返済予定表のその月（なければ次）の行 */
+          const ym = ymOf($("e-date").value || today());
+          const r = (S.sched[a.id] || schedule(a)).rows.find(x => !x.fixed && x.bm >= ym) || { principal: 0, interest: 0, before: a.balance || 0 };
+          m = { debt: true, balanceBefore: r.before, total: cur.amount && !$("e-tot") ? cur.amount : r.principal + r.interest + (a.extra || 0), other: a.extra || 0, interest: r.interest, principal: r.principal, ...lt };
         } else m = { debt: false, amount: cur.amount || a?.payment || null, ...lt };
         mountMoney(m);
         payAfter(it);
