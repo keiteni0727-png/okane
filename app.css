@@ -1141,11 +1141,57 @@ body{background:var(--u-bg);--u-toast-b:24px}
 .kb .irow .track{height:4px}
 
 /* ======================================================================
-   支払い先（.vbal）：区分ごとに紺の券面のカード（いまの残高・横棒・次の支払）
+   支払い先（.vbal）：紺の券面のカード（いまの残高・横棒・次の支払）。
+   PC は区分ごとに4列、スマホはカードを重ねて選んだ1枚（.sel）だけを全部出す
    ====================================================================== */
-.pay .vbal .panel-h{flex-wrap:nowrap}
-.pay .vbal .panel-h h2{white-space:nowrap}
-@media (max-width:639px){.pay .vbal .panel-h h2{display:none}}
+.pay .wstack{display:flex;flex-direction:column;gap:20px}
+.pay .wgrp h3{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:var(--fs-m);font-weight:700;color:var(--u-sub)}
+.pay .wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.pay .wc{--wc-bg:color-mix(in srgb,var(--u-band),#8193bd calc(var(--k,0) * 13%));display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:var(--u-rl);background:var(--wc-bg);color:var(--u-band-ink);cursor:pointer;box-shadow:0 6px 18px rgba(20,33,61,.14)}
+.pay .wc.off{opacity:.6}
+.pay .wc-h{display:flex;align-items:center;gap:6px;min-width:0}
+.pay .wc-c,.pay .wc-mini,.pay .wc-f,.pay .wc-nl,.pay .wc-lim{display:none}
+.pay .wc-n{flex:1;min-width:0;font-size:var(--fs-base);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pay .wc-d{flex:none;font-size:var(--fs-xs);color:var(--u-band-sub)}
+.pay .wc-tag{flex:none;padding:1px 8px;border-radius:var(--r-s);background:var(--u-danger2);color:var(--u-danger);font-size:var(--fs-xs);font-weight:700}
+.pay .wc-tag.ok{background:var(--u-ok2);color:var(--u-ok)}
+.pay .wc-b{display:flex;flex-direction:column;gap:8px;flex:1}
+.pay .wc-v{display:flex;flex-direction:column;margin-top:4px}
+.pay .wc-v small,.pay .wc-m,.pay .wc-nx small{font-size:var(--fs-xs);color:var(--u-band-sub)}
+.pay .wc-v b{font:700 var(--fs-xl)/1.25 var(--u-num)}
+.pay .wc-bar{display:block;height:5px;border-radius:var(--r-full);background:color-mix(in srgb,var(--u-band-ink) 22%,transparent);overflow:hidden}
+.pay .wc-bar i{display:block;height:100%;border-radius:inherit;background:var(--u-accent)}
+.pay .wc-m{display:flex;justify-content:space-between;gap:8px}
+.pay .wc-m b{color:var(--u-band-ink);font-weight:600}
+.pay .wc .ng{color:#ffb4a9}
+.pay .wc-nx{display:flex;align-items:center;gap:8px;margin-top:auto;padding:10px 10px 10px 12px;border-radius:var(--r-m);background:color-mix(in srgb,var(--u-band-ink) 10%,transparent)}
+.pay .wc-nx>span{flex:1;display:flex;flex-direction:column;min-width:0}
+.pay .wc-nx b{font:700 var(--fs-base)/1.3 var(--u-num)}
+@media (max-width:899px){
+  /* 重ねたカード：前に出した1枚（.sel）をいちばん下に */
+  .pay .wstack{gap:0}
+  .pay .wgrp,.pay .wgrid{display:contents}
+  .pay .wgrp h3{display:none}
+  .pay .wc{margin-top:-14px;padding:14px 18px 22px;border-radius:18px;box-shadow:0 -6px 16px rgba(20,33,61,.18)}
+  .pay .wc:first-child,.pay .wgrp:first-child .wc:first-child{margin-top:0}
+  .pay .wc:not(.sel) .wc-h{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"c m" "n m";column-gap:10px}
+  .pay .wc:not(.sel) .wc-c{display:block;grid-area:c;font-size:var(--fs-xs);color:var(--u-band-sub)}
+  .pay .wc:not(.sel) .wc-n{grid-area:n}
+  .pay .wc:not(.sel) .wc-mini{display:block;grid-area:m;font-size:var(--fs-m)}
+  .pay .wc:not(.sel) :is(.wc-d,.wc-tag){display:none}
+  .pay .wc:not(.sel) .wc-b{display:none}
+  .pay .wc:not(.sel){--wc-bg:color-mix(in srgb,var(--u-band),#8193bd calc(36% - var(--k,0) * 8%))}
+  .pay .wc.sel{order:99;--wc-bg:var(--u-band);margin-top:-14px;padding:18px;border-radius:20px;box-shadow:0 -8px 24px rgba(20,33,61,.3)}
+  .pay .wc.sel .wc-h{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"c d" "n d";column-gap:10px}
+  .pay .wc.sel .wc-c{display:block;grid-area:c;font-size:var(--fs-xs);color:var(--u-band-sub)}
+  .pay .wc.sel .wc-n{grid-area:n;font-size:var(--fs-l)}
+  .pay .wc.sel :is(.wc-d,.wc-tag){grid-area:d;align-self:start}
+  .pay .wc.sel .wc-v b{font-size:var(--fs-2xl)}
+  .pay .wc.sel :is(.wc-lim,.wc-nl){display:inline}
+  .pay .wc.sel .wc-nx{margin-top:4px;padding:12px}
+  .pay .wc.sel .wc-nx b{font-size:var(--fs-l)}
+  .pay .wc.sel .wc-f{display:flex;justify-content:space-between;margin-top:4px;font-size:var(--fs-xs);color:var(--u-band-sub)}
+}
 
 /* ======================================================================
    シート・入力欄・設定：PCは入力欄を少し低く、ラベルは小さく。押したときの枠は藍
@@ -1214,7 +1260,7 @@ body{background:var(--u-bg);--u-toast-b:24px}
    ====================================================================== */
 
 /* 横幅（ここだけ）：どの画面も同じ幅（画面を切り替えても上の帯・切り替えの位置が動かないように） */
-.kb .wrap,.pay .wrap{max-width:820px}
+.kb .wrap,.pay .wrap{max-width:1040px}
 
 /* 家計簿の中の切り替え（明細／グラフ）：PCでも出す */
 

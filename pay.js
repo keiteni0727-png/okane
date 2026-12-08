@@ -948,57 +948,73 @@
   }
 
   /* ---------- 支払い先：区分ごとの一覧 ---------- */
-  /* 支払い先：区分ごとに、紺の券面のカードで並べる（いまの残高・極度額の横棒か返した割合・次の支払）。押すと見る画面 */
+  /* 支払い先：紺の券面のカード（いまの残高・横棒・次の支払）。押すと見る画面。
+     PC は区分ごとに4列。スマホはカードを重ね、選んだ1枚（S.wsel）だけを全部出す（ほかは区分・名前・額だけ。押すとその1枚を選ぶ） */
   function renderBalance() {
     const acc = accList();
     const t = today();
-    const total = acc.filter(a => a.active !== false && a.category !== "personal").reduce((s, a) => s + (a.balance || 0), 0);
     /* 次の支払：まだ払っていない支払（見込みも）のうち、いちばん早いもの */
     const [, ne] = periodRange(addMonths(periodOf(t), 1));
     const nexts = {};
     itemsIn(minDate(), ne)
       .filter(i => i.status === "planned" && i.accountId)
       .forEach(i => (nexts[i.accountId] ||= i));
+    if (!S.wsel || !S.accounts[S.wsel]) S.wsel = (Object.values(nexts).sort(byDateAmt)[0] || {}).accountId || acc[0]?.id;
+    const tagOf = i => (i.date < t ? (i.kind === "late" ? "延滞" : "期日超過") : i.kind === "late" ? "延滞" : "");
     const nextHTML = a => {
       const i = nexts[a.id];
       if (!i) return "";
-      const btn = isKari(i) ? `<button type="button" class="u-btn sm" data-fix="${i.id}">確定</button>` : `<button type="button" class="u-btn sm pri" data-pay="${i.id}">支払った</button>`;
-      return `<div class="wc-nx"><span class="${i.date < t ? "ng" : ""}">次の支払 <b class="num">${md(i.date)}</b>${isKari(i) ? '<span class="wc-k">仮</span>' : ""}</span><b class="num">${yen(amtOf(i))}</b>${btn}</div>`;
+      const tag = tagOf(i),
+        st = tag || (isKari(i) ? (/^v-/.test(i.id) ? "見込み" : "仮") : "確定");
+      const btn = tag ? `<button type="button" class="u-btn sm pri" data-pay="${i.id}">支払った</button>` : isKari(i) ? `<button type="button" class="u-btn sm pri" data-fix="${i.id}">確定</button>` : "";
+      return `<div class="wc-nx"><span><small><span class="wc-nl">次の支払い・</span>${md(i.date)} ${st}</small><b class="num">${(amtOf(i) || 0).toLocaleString("ja-JP")}</b></span>${btn}</div>`;
     };
+    let k = 0;
     const card = a => {
       const off = a.active === false,
-        done = hasBal(a) && a.balance === 0,
-        pd = a.payDay ? (a.payDay >= 31 ? "末日" : a.payDay + "日") : "";
-      const pill = off ? '<span class="pill def">停止中</span>' : done ? '<span class="pill done">完済</span>' : "";
-      const head = `<div class="wc-h"><b class="wc-n">${esc(a.name)}</b>${pill}<span class="wc-d">${pd}${a.method ? `${pd ? "・" : ""}${esc(a.method)}` : ""}</span></div>`;
-      /* 後払い・チャージ（残高なし）は押すとチャージの記録 */
-      if (!hasBal(a) && a.category === "post") {
-        const nx = chargesOf(a).map(c => chargeBill(a, c.date)).filter(d => d >= t).sort()[0];
-        return `<div class="wc${off ? " off" : ""}" data-charge="${a.id}" role="button" tabindex="0">${head}<div class="wc-v"><small>${nx ? `${md(nx)}に請求` : "チャージなし"}</small><b class="num">${nx ? yen(chargeSum(a, ymOf(nx))) : "—"}</b></div></div>`;
-      }
-      if (!hasBal(a))
-        return `<div class="wc${off ? " off" : ""}" data-acc="${a.id}" role="button" tabindex="0">${head}<div class="wc-v"><small>毎月の支払額</small><b class="num">${a.payment ? yen(a.payment) : "—"}</b></div>${off ? "" : nextHTML(a)}</div>`;
-      const info = payoffInfo(a),
-        lim = a.limit || 0,
-        bal = a.balance || 0;
-      let bar = "";
-      if (lim) bar = `<span class="wc-bar" role="img" aria-label="極度額の${Math.round((Math.min(bal, lim) / lim) * 100)}%を使用"><i style="width:${Math.min(100, (bal / lim) * 100)}%"></i></span><div class="wc-m"><span>あと <b class="num">${yen(Math.max(0, lim - bal))}</b> 使える</span><span class="num">極度額 ${yen(lim)}</span></div>`;
-      else if (a.category !== "personal") {
+        bal = a.balance || 0,
+        done = hasBal(a) && bal === 0,
+        nx = nexts[a.id],
+        tag = off ? "停止中" : done ? "完済" : nx ? tagOf(nx) : "",
+        c = CAT[a.category] ? a.category : "post",
+        cardLike = c === "card" || c === "post";
+      const day = a.payDay ? (a.payDay >= 31 ? "末日" : a.payDay + "日") : "";
+      const side = tag ? `<span class="wc-tag${tag === "完済" ? " ok" : ""}">${tag}</span>` : `<span class="wc-d">${cardLike ? day : CAT[c].s}</span>`;
+      const post = !hasBal(a) && c === "post";
+      const pnx = post ? chargesOf(a).map(x => chargeBill(a, x.date)).filter(d => d >= t).sort()[0] : null;
+      let lab, val;
+      if (post) [lab, val] = [pnx ? `${md(pnx)}に請求` : "チャージなし", pnx ? chargeSum(a, ymOf(pnx)) : null];
+      else if (!hasBal(a)) [lab, val] = [a.extra ? "毎月の家賃" : "毎月の支払額", a.extra || a.payment || null];
+      else [lab, val] = ["いまの残高", bal];
+      const mini = val == null ? "—" : (!hasBal(a) && !post ? "毎月 " : "") + val.toLocaleString("ja-JP");
+      const info = hasBal(a) ? payoffInfo(a) : null,
+        lim = a.limit || 0;
+      let bar = "",
+        line = "";
+      if (lim) {
+        bar = `<span class="wc-bar" role="img" aria-label="極度額の${Math.round((Math.min(bal, lim) / lim) * 100)}%を使用"><i style="width:${Math.min(100, (bal / lim) * 100)}%"></i></span>`;
+        line = `<span>あと <b class="num">${Math.max(0, lim - bal).toLocaleString("ja-JP")}</b> 使える</span><span class="wc-lim num">極度額 ${lim.toLocaleString("ja-JP")}</span>`;
+      } else if (hasBal(a) && c !== "personal") {
         const pct = done ? 100 : Math.round(progressOf(a).rate * 100);
-        bar = `<span class="wc-bar" role="img" aria-label="返した割合 ${pct}%"><i style="width:${pct}%"></i></span><div class="wc-m"><span>返した <b class="num">${pct}%</b></span><span>${info ? `完済 ${ymLabel(ymOf(info.end))}・あと${info.months}ヶ月` : S.sched[a.id]?.stalled ? '<span class="ng">返済額が利息以下</span>' : ""}</span></div>`;
-      }
-      return `<div class="wc${off ? " off" : ""}${done ? " done" : ""}" data-acc="${a.id}" role="button" tabindex="0">${head}<div class="wc-v"><small>いまの残高</small><b class="num">${yen(bal)}</b></div>${bar}${off || done ? "" : nextHTML(a)}</div>`;
+        bar = `<span class="wc-bar" role="img" aria-label="返した割合 ${pct}%"><i style="width:${pct}%"></i></span>`;
+        line = info ? `<span>完済予定 ${ymLabel(ymOf(info.end))}</span>` : S.sched[a.id]?.stalled ? '<span class="ng">返済額が利息以下</span>' : "";
+      } else if (a.extra) line = `<span>家賃＋当月利用分</span>`;
+      else if (!hasBal(a) && (day || a.method)) line = `<span>${[day, a.method && esc(a.method)].filter(Boolean).join("・")}</span>`;
+      const foot = `<div class="wc-f"><span>${info ? `完済予定 ${ymLabel(ymOf(info.end))}` : ""}</span><span>${post ? "チャージを記録 ›" : "取引履歴 ›"}</span></div>`;
+      return `<div class="wc${a.id === S.wsel ? " sel" : ""}${off ? " off" : ""}" ${post ? "data-charge" : "data-acc"}="${a.id}" data-wsel="${a.id}" style="--k:${k++ % 4}" role="button" tabindex="0">
+        <div class="wc-h"><span class="wc-c">${CAT[c].l}</span><b class="wc-n">${esc(a.name)}</b>${side}<span class="wc-mini num">${mini}</span></div>
+        <div class="wc-b"><div class="wc-v"><small>${lab}</small><b class="num">${val == null ? "—" : yen(val)}</b></div>${bar}${line ? `<div class="wc-m">${line}</div>` : ""}${off || done ? "" : nextHTML(a)}${foot}</div></div>`;
     };
-    $("bGroups").innerHTML = CAT_SEL.map(c => {
-      /* 残高を持たない支払い先（後払い・定額など）も出す（残高の代わりに毎月の支払額） */
+    const GRPS = [["カード・後払い", ["card", "cardx", "post"]], ["ローン・ほか", ["loan", "regular", "personal"]]];
+    const ord = a => CAT_SEL.indexOf(CAT[a.category] ? a.category : "post");
+    $("bGroups").innerHTML = `<div class="wstack">${GRPS.map(([l, cs]) => {
       const g = acc
-        .filter(a => (CAT[a.category] ? a.category : "post") === c)
-        .sort((x, y) => (y.active !== false) - (x.active !== false) || (y.balance || 0) - (x.balance || 0));
+        .filter(a => cs.includes(CAT[a.category] ? a.category : "post"))
+        .sort((x, y) => (y.active !== false) - (x.active !== false) || ord(x) - ord(y) || (y.balance || 0) - (x.balance || 0));
       if (!g.length) return "";
-      const sum = g.some(hasBal) ? yen(g.reduce((s, a) => s + (a.balance || 0), 0)) : (m => (m ? `月 ${yen(m)}` : ""))(g.reduce((s, a) => s + (a.active !== false ? a.payment || 0 : 0), 0));
-      return `<div class="grp" data-foldbox="g-${c}"><div class="grp-h fold-h" data-fold="g-${c}" role="button" tabindex="0">${FOLD_IC}<h2>${CAT[c].l}${c === "personal" ? '<span class="memo-tag">備忘録・総残高外</span>' : ""}</h2><span class="num">${sum}</span></div><div class="wc-grid">${g.map(card).join("")}</div></div>`;
-    }).join("");
-    applyFold();
+      k = 0;
+      return `<div class="wgrp"><h3>${l}</h3><div class="wgrid">${g.map(card).join("")}</div></div>`;
+    }).join("")}</div>`;
   }
   function applyFold() {
     document.querySelectorAll("[data-foldbox]").forEach(b => {
@@ -2455,6 +2471,13 @@
       togF(fh.dataset.f2);
       render();
       if (S.ad && $("adBody")) renderAcc();
+      return;
+    }
+    /* スマホの支払い先：重なったカードを押すと、そのカードを前に出す */
+    const wsel = e.target.closest(".wc:not(.sel)");
+    if (wsel && !WIDE.matches && !e.target.closest("button")) {
+      S.wsel = wsel.dataset.wsel;
+      renderBalance();
       return;
     }
     const t = e.target.closest("button,[data-editacc],[data-acc],[data-charge],.pr[data-edit],.trow[data-edit],.td [data-edit]");
