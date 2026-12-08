@@ -1520,178 +1520,6 @@
   }
 
   /* ---------- 支払う ---------- */
-  function openPay(id) {
-    const f = findItem(id);
-    if (!f) return;
-    const it = f.it;
-    const a = it.accountId && S.accounts[it.accountId];
-    const debt = a && a.repayType && a.repayType !== "none";
-    const ctx = { id, f, it, a, debt };
-    openSheet(payHTML(ctx), () => {
-      moneyWire("p", {
-        acc: () => a,
-        date: () => it.date,
-        bal: () => it.balanceBefore ?? a.balance,
-        due: () => dueOf(it),
-        payDate: () => $("p-date").value,
-        payDateEl: $("p-date"),
-        onChange: () => payAfter(ctx),
-      });
-      document.querySelectorAll("[data-copy]").forEach(
-        b =>
-          (b.onclick = () => {
-            const v = b.dataset.copy;
-            const done = () => {
-              b.textContent = "✓";
-              setTimeout(() => (b.textContent = "コピー"), 1200);
-            };
-            try {
-              navigator.clipboard.writeText(v).then(done, () => toast(esc(v)));
-            } catch (e) {
-              toast(esc(v));
-            }
-          }),
-      );
-      if (debt) payAfter(ctx);
-      /* 支払い先を変えたときは、その支払い先の返済条件で金額を計算し直して保存する */
-      const accMoved = () => ($("u-acc").value || null) !== (it.accountId || null);
-      $("p-save").onclick = e => (accMoved() ? saveItemSettings(ctx) : moneyOk("p", e.currentTarget) && paySave(ctx));
-      $("p-ok").onclick = e => (accMoved() ? saveItemSettings(ctx) : moneyOk("p", e.currentTarget) && payDone(ctx));
-      $("p-defer").onclick = () => deferItem(id, $("d-date").value, $("d-memo").value);
-      if ($("p-fix")) $("p-fix").onclick = e => moneyOk("p", e.currentTarget) && fixSave(ctx);
-      $("p-skip").onclick = () => skipItem(id, $("k-memo").value);
-      /* 切り替え：data-pp に入っている用事のときだけ出す */
-      document.querySelectorAll("#sheetHost [data-ptab]").forEach(
-        b =>
-          (b.onclick = () => {
-            const k = b.dataset.ptab;
-            document.querySelectorAll("#sheetHost [data-ptab]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
-            document.querySelectorAll("#sheetHost [data-pp]").forEach(e => (e.hidden = !e.dataset.pp.split(" ").includes(k)));
-          }),
-      );
-      if ($("u-del")) $("u-del").onclick = e => armed(e.target, "もう一度押すと削除") && deleteItem(id);
-      $("u-acc").addEventListener("change", e => ($("u-catf").hidden = !!S.accounts[e.target.value]));
-    }, true);
-  }
-  /* 「確定」：金額の確認を開き、明細どおりの金額に直して確定する（直した金額は「変更を保存」と同じ扱い） */
-  function openFix(id) {
-    const f = findItem(id);
-    if (!f || f.it.status !== "planned") return;
-    const it = f.it;
-    const a = it.accountId && S.accounts[it.accountId];
-    const debt = isDebt(a);
-    const ctx = { id, f, it, a, debt };
-    openSheet(
-      `<div class="ad-top"><div><h3>${esc(it.name)}${it.kind === "late" ? ` <span class="chip late">延滞${it.dueDate ? `（${md(it.dueDate)}の分）` : ""}</span>` : ""}</h3><div class="note fxnote">予定 ${md(it.date)}（${wd(it.date)}）・${yen(it.amount)}${fxTag(it)}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
-  <section class="afs"><h4>金額</h4><div class="form af">${moneyFlat("p", moneyInit(it, a), "確定する金額")}</div></section>
-  <div class="actions act-fix"><button type="button" class="u-btn" id="x-pay">確定して支払済にする</button><button type="button" class="u-btn pri" id="x-ok">この金額で確定</button></div>`,
-      () => {
-        moneyWire("p", { acc: () => a, date: () => it.date, bal: () => it.balanceBefore ?? a?.balance, due: () => dueOf(it), payDate: () => it.date });
-        $("x-ok").onclick = e => moneyOk("p", e.currentTarget) && fixSave(ctx);
-        $("x-pay").onclick = e => moneyOk("p", e.currentTarget) && payDone(ctx);
-      },
-      true,
-    );
-  }
-  async function fixSave({ f, it, a, debt }) {
-    const mv = moneyRead("p");
-    const sn = snapOf([f.ym]);
-    const n = {
-      ...it,
-      amount: mv.amount,
-      ...(debt ? { principal: mv.principal, interest: mv.interest, other: mv.other, otherRent: mv.otherRent, otherUse: mv.otherUse, toRevo: mv.toRevo || 0, balanceBefore: mv.balanceBefore ?? it.balanceBefore ?? null, bbSet: !!mv.bbSet } : {}),
-      ...lateOf(mv),
-      fixed: true,
-    };
-    delete n._m;
-    const ym = putItem(n);
-    const bc = debt && bbSync(n, a);
-    closeSheet();
-    render();
-    toast(`✓ ${esc(it.name)} を ${yen(mv.amount)} で確定しました`, sn);
-    await Promise.all([saveMonth(ym), bc ? saveAcc(it.accountId) : null]);
-  }
-  /* 確定を「仮」に戻す（金額はそのまま） */
-  async function unfix(id) {
-    const f = findItem(id);
-    if (!f) return;
-    const sn = snapOf([f.ym]);
-    const n = { ...f.it, fixed: false };
-    delete n._m;
-    const ym = putItem(n);
-    closeSheet();
-    render();
-    toast(`${esc(n.name)} を仮に戻しました`, sn);
-    await saveMonth(ym);
-  }
-  /* 「項目の設定」だけを保存する：金額・日付・支払方法・メモは上の欄のまま。支払い先を変えたときだけ、新しい支払い先の返済条件で金額を計算し直す */
-  async function saveItemSettings({ f, it }) {
-    const accountId = $("u-acc").value || null;
-    const a = accountId && S.accounts[accountId];
-    const accChanged = accountId !== (it.accountId || null);
-    const n = {
-      ...it,
-      name: $("u-name").value.trim() || (a ? a.name : it.name),
-      accountId,
-      category: a ? a.category : $("u-cat").value,
-    };
-    delete n._m;
-    if (n.kind !== "late") {
-      delete n.lateFee;
-    }
-    if (accChanged && isDebt(a)) {
-      const int = interestFor(a.balance || 0, a.rate, it.date);
-      const sv = stepVal(a, ymOf(it.date), a.balance || 0);
-      const pr = Math.max(0, Math.min(a.balance || 0, a.repayType === "principal" ? sv : sv - int)); // 残高より多く返さない
-      n.principal = pr;
-      n.interest = int;
-      n.other = a.extra || 0;
-      n.amount = pr + int + (a.extra || 0);
-      n.balanceBefore = a.balance;
-    } else if (accChanged) {
-      n.principal = null;
-      n.interest = null;
-      n.other = null;
-      if (a && a.payment) n.amount = a.payment;
-    }
-    const sn = snapOf([f.ym], [it.accountId, accountId]);
-    const ym = putItem(n);
-    closeSheet();
-    render();
-    toast(
-      accChanged && isDebt(a)
-        ? `${esc(n.name)} の支払い先を変更し、金額を「${esc(a.name)}」の返済条件で計算し直しました`
-        : `${esc(n.name)} の設定を保存しました`,
-      sn,
-    );
-    await saveMonth(ym);
-  }
-  /* 支払うシート：いちばん下の大きいボタンは「支払済にする」だけ。予定の変更・延滞・項目の設定・削除は「その他の操作」にまとめる */
-  /* 支払うシート：上の切り替えで「支払う／予定を直す／延滞にする」。金額は支払う・予定を直すで共通 */
-  function payHTML({ it, a, debt }) {
-    const t = today();
-    const tab = (k, l) => `<button type="button" data-ptab="${k}" aria-selected="${k === "pay"}">${l}</button>`;
-    return `<div class="ad-top"><div><h3>${esc(it.name)}${fxTag(it)}${it.kind === "late" ? ` <span class="chip late">延滞${it.dueDate ? `（${md(it.dueDate)}の分）` : ""}</span>` : ""}</h3><div class="note fxnote">${md(it.date)}（${wd(it.date)}）予定${it.method ? "・" + esc(it.method) : ""}${it.status === "planned" && it.fixed ? `<button type="button" class="u-btn txt sm" data-unfix="${it.id}">仮に戻す</button>` : ""}</div></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
-  <div class="u-seg ptabs" role="tablist">${tab("pay", "支払う")}${tab("plan", "予定を直す")}${tab("late", "延滞にする")}${it.kind === "late" ? "" : tab("skip", "スキップ")}</div>
-  <div data-pp="pay plan"><div class="form af">${moneyFlat("p", moneyInit(it, a), "支払額")}</div>${debt ? `<div class="after" id="p-after"></div>` : ""}</div>
-  <div data-pp="pay"><div class="form af">
-    <div class="field"><label for="p-date">払った日</label><input type="date" id="p-date" value="${t}" max="${t}"></div>
-    <div class="field"><label for="p-me">支払方法</label><select id="p-me">${mopt(it.method)}</select></div>
-    <div class="field af2"><label for="p-memo">メモ</label><input id="p-memo" value="${esc(it.memo)}"></div>
-  </div>${bankHTML(it, a)}</div>
-  <div data-pp="plan" hidden><div class="form af">
-    <div class="field"><label for="p-plan">予定日</label><input type="date" id="p-plan" value="${esc(it.date)}"></div>
-    <div class="field"><label for="u-acc">支払い先</label><select id="u-acc">${opt([["", "（支払い先なし）"], ...accList().map(x => [x.id, x.name])], it.accountId || "")}</select></div>
-    <div class="field"><label for="u-name">表示名</label><input id="u-name" value="${esc(it.name)}"></div>
-    <div class="field" id="u-catf" ${it.accountId ? "hidden" : ""}><label for="u-cat">区分</label><select id="u-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), it.category || "post")}</select></div>
-  </div></div>
-  <div data-pp="late" hidden><div class="form af">
-    <div class="field"><label for="d-date">払う予定の日</label><input type="date" id="d-date" value="${lateDef(it)}"></div>
-    <div class="field"><label for="d-memo">メモ</label><input id="d-memo" value="${esc(it.memo)}" placeholder="例：10/6電話 10/26支払で約束"></div>
-  </div></div>
-  <div data-pp="skip" hidden><div class="form af"><div class="field af2"><label for="k-memo">メモ</label><input id="k-memo" value="${esc(it.memo)}"></div></div></div>
-  <div class="actions"><div>${it.virt ? "" : `<button type="button" class="u-btn danger" id="u-del" data-pp="pay plan">削除</button>`}</div><div>${it.fixed ? "" : `<button type="button" class="u-btn" id="p-fix" data-pp="pay">確定</button>`}<button type="button" class="u-btn pri" id="p-ok" data-pp="pay">支払済にする</button><button type="button" class="u-btn pri" id="p-save" data-pp="plan" hidden>予定を保存</button><button type="button" class="u-btn pri" id="p-defer" data-pp="late" hidden>延滞にする</button><button type="button" class="u-btn pri" id="p-skip" data-pp="skip" hidden>スキップする</button></div></div>`;
-  }
   /* 延滞分の振込先（支払い先の設定で登録）。項目ごとにコピーできる */
   function bankHTML(it, a) {
     if (it.kind !== "late" || !a) return "";
@@ -1710,94 +1538,17 @@
       )
       .join("")}${a.bankMemo ? `<div class="note">${esc(a.bankMemo)}</div>` : ""}</div>`;
   }
-  /* 支払前・支払後の残高と、完済までの回数の見込み */
-  function payAfter({ it, a, debt }) {
-    if (!debt) return;
-    const pr = Number($("p-pr").value) || 0;
-    const before = $("p-bb") && $("p-bb").value !== "" ? Number($("p-bb").value) || 0 : a.balance || 0;
-    const after = Math.max(0, before - pr);
-    const left = monthsLeftAfter({ id: it.accountId, ...a }, pr, it.id);
-    const bal = "";
-    $("p-after").innerHTML =
-      after <= 0
-        ? `${bal}<span class="big2">🎉 この支払で完済です！</span>`
-        : `${bal}<span>完済まで <b class="ok">あと${left.months}ヶ月</b>${left.end ? `（${ymLabel(ymOf(left.end))}）` : ""}</span>`;
-  }
-  /* 支払うシートの「項目」（表示名・区分）。延滞分かどうかは「延滞にする」でだけ決まる。支払い先はそのまま（変えたときは saveItemSettings） */
-  function itemSet(it) {
-    if (!$("u-name")) return {};
-    const a = it.accountId && S.accounts[it.accountId];
-    return { name: $("u-name").value.trim() || it.name, category: a ? a.category : $("u-cat").value };
-  }
-  /* 「変更を保存」：未払のまま、日付・金額・支払方法・メモを変える */
-  async function paySave({ f, it, a, debt }) {
-    const mv = moneyRead("p");
-    const date = $("p-plan").value || it.date;
-    const sn = snapOf([f.ym, ymOf(date)]);
-    const n = {
-      ...it,
-      date,
-      amount: mv.amount,
-      ...(debt ? { principal: mv.principal, interest: mv.interest, other: mv.other, otherRent: mv.otherRent, otherUse: mv.otherUse, toRevo: mv.toRevo || 0, balanceBefore: mv.balanceBefore ?? it.balanceBefore ?? null, bbSet: !!mv.bbSet } : {}),
-      ...lateOf(mv),
-      method: $("p-me").value,
-      memo: $("p-memo").value,
-      ...itemSet(it),
-    };
-    delete n._m;
-    if (ymOf(date) !== ymOf(it.date)) {
-      if (n.kind !== "late") delete n.bm; // 延滞は元の月のまま
-      dropItem(it.id);
-    }
-    const ym = putItem(n);
-    const bc = debt && bbSync(n, a);
-    closeSheet();
-    render();
-    toast(`${esc(it.name)} を ${yen(mv.amount)}${date !== it.date ? `・${md(date)}` : ""} に変更しました`, sn);
-    await Promise.all([saveMonth(ym), ym !== f.ym ? saveMonth(f.ym) : null, bc ? saveAcc(it.accountId) : null]);
-  }
-  /* 「支払済にする」：返済中の支払い先なら元金の分だけ残高を減らし、今後の予定を作り直す */
-  async function payDone({ f, it, a, debt }) {
-    const mv = moneyRead("p");
-    const pr = debt ? mv.principal : it.principal;
-    const sn = snapOf([f.ym], [it.accountId]);
-    const pdIn = $("p-date")?.value || today();
-    const nit = {
-      ...it,
-      status: "paid",
-      fixed: true,
-      paidDate: pdIn > today() ? today() : pdIn,
-      paidAmount: mv.amount,
-      balanceBefore: debt ? (mv.balanceBefore ?? it.balanceBefore ?? a.balance) : (it.balanceBefore ?? null),
-      bbSet: debt ? !!mv.bbSet : it.bbSet,
-      principal: pr,
-      interest: debt ? mv.interest : it.interest,
-      other: debt ? mv.other : it.other,
-      otherRent: debt ? mv.otherRent : it.otherRent,
-      otherUse: debt ? mv.otherUse : it.otherUse,
-      toRevo: debt ? mv.toRevo || 0 : it.toRevo || 0,
-      ...lateOf(mv),
-      method: $("p-me") ? $("p-me").value : it.method,
-      memo: $("p-memo") ? $("p-memo").value : it.memo,
-      ...itemSet(it),
-    };
-    delete nit._m;
-    if (!debt && isFlat(a)) flatPaid(nit, a);
-    const ym = putItem(nit);
-    const ch = chainSave([it.accountId], [ym]);
-    closeSheet();
-    render();
-    const na = S.accounts[it.accountId];
-    if (debt && na) {
-      const inf = na.balance > 0 ? payoffInfo({ id: it.accountId, ...na }) : null;
-      toast(
-        na.balance <= 0
-          ? `🎉 <b>${esc(na.name)}</b> 完済おめでとうございます！`
-          : `✓ ${esc(na.name)} 支払済。残り <b>${yen(na.balance)}</b>、完済まであと <b>${inf?.months ?? "—"}ヶ月</b>`,
-        sn,
-      );
-    } else toast(`✓ ${esc(it.name)} を支払済にしました`, sn);
-    await Promise.all([saveMonth(ym), ch]);
+  /* 支払後の残高と、完済までの回数の見込み（返済中の支払い先） */
+  function payAfter(it) {
+    const el = $("e-after"),
+      a = S.accounts[$("e-acc").value];
+    if (!el) return;
+    el.hidden = !isDebt(a);
+    if (!isDebt(a) || !$("e-pr")) return;
+    const pr = Number($("e-pr").value) || 0;
+    const before = $("e-bb") && $("e-bb").value !== "" ? Number($("e-bb").value) || 0 : a.balance || 0;
+    const left = monthsLeftAfter({ id: a.id || $("e-acc").value, ...a }, pr, it.id);
+    el.innerHTML = before - pr <= 0 ? `<span class="big2">🎉 この支払で完済です！</span>` : `<span>完済まで <b class="ok">あと${left.months}ヶ月</b>${left.end ? `（${ymLabel(ymOf(left.end))}）` : ""}</span>`;
   }
   async function unpay(id) {
     const f = findItem(id);
@@ -1919,7 +1670,9 @@
   }
 
   /* ---------- 支払の追加・編集 ---------- */
-  function editItem(id) {
+  /* 支払のシート（1つだけ）：予定日・支払方法・支払い先・表示名・金額・メモをまとめて直す。
+     未払なら上で仮／確定を切り替え、下で「支払済にする」。払えないときは「延滞にする」「スキップ」。opt.fix：確定を選んだ状態で開く */
+  function editItem(id, opt = {}) {
     const f = id ? findItem(id) : null;
     const [ps] = periodRange(S.period);
     const it = f
@@ -1937,26 +1690,37 @@
           status: "planned",
           memo: "",
         };
-    const ctx = { f, it, accChangedTo: null, moneyDirty: false };
+    const plan = !!f && it.status === "planned";
+    const ctx = { f, it, plan, fixed: plan ? !!it.fixed || !!opt.fix : !!it.fixed, accChangedTo: null, moneyDirty: false };
     openSheet(editItemHTML(ctx), () => {
       const mountMoney = m => {
-        $("e-money").innerHTML = moneyFlat("e", { otherKind: otherKind(S.accounts[$("e-acc")?.value] || S.accounts[it.accountId]), ...m }, "");
+        $("e-money").innerHTML = moneyFlat("e", { otherKind: otherKind(S.accounts[$("e-acc")?.value] || S.accounts[it.accountId]), ...m }, "") + `<div class="after full" id="e-after" hidden></div>`;
         moneyWire("e", {
           acc: () => S.accounts[$("e-acc").value],
           date: () => $("e-date").value,
           bal: () =>
             ctx.accChangedTo
               ? S.accounts[$("e-acc").value]?.balance
-              : (it.balanceBefore ??
-                (S.accounts[$("e-acc").value]?.balance || 0) + (it.status === "paid" ? it.principal || 0 : 0)),
+              : (it.balanceBefore ?? (S.accounts[$("e-acc").value]?.balance || 0) + (it.status === "paid" ? it.principal || 0 : 0)),
           dateEl: $("e-date"),
-          keepInt: it.status === "paid",
           due: () => dueOf(it),
+          payDate: () => ($("e-pdate") && $("e-pdate").value) || it.date,
+          payDateEl: $("e-pdate"),
+          onChange: () => payAfter(it),
         });
       };
       mountMoney(moneyInit(it, S.accounts[it.accountId]));
+      payAfter(it);
       $("e-money").addEventListener("input", () => (ctx.moneyDirty = true));
       $("e-date").addEventListener("change", () => (ctx.moneyDirty = true));
+      /* 仮／確定 */
+      document.querySelectorAll("#sheetHost [data-efx]").forEach(
+        b =>
+          (b.onclick = () => {
+            ctx.fixed = b.dataset.efx === "1";
+            document.querySelectorAll("#sheetHost [data-efx]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+          }),
+      );
       /* 支払い先を変えたら、その支払い先の名前・支払方法・金額の入れ方に切り替える */
       $("e-acc").addEventListener("change", e => {
         const a = S.accounts[e.target.value];
@@ -1974,45 +1738,57 @@
           const int = interestFor(a.balance || 0, a.rate, $("e-date").value || today());
           const sv = stepVal(a, ymOf($("e-date").value || today()), a.balance || 0);
           const pr = Math.max(0, Math.min(a.balance || 0, a.repayType === "principal" ? sv : sv - int)); // 残高より多く返さない
-          m = {
-            debt: true,
-            balanceBefore: a.balance || 0,
-            total: cur.amount && !$("e-tot") ? cur.amount : pr + int + (a.extra || 0),
-            other: a.extra || 0,
-            interest: int,
-            principal: pr,
-            ...lt,
-          };
+          m = { debt: true, balanceBefore: a.balance || 0, total: cur.amount && !$("e-tot") ? cur.amount : pr + int + (a.extra || 0), other: a.extra || 0, interest: int, principal: pr, ...lt };
         } else m = { debt: false, amount: cur.amount || a?.payment || null, ...lt };
         mountMoney(m);
-        /* 支払い先を変えたら、金額を計算し直したことを黙らずに伝える */
+        payAfter(it);
         const an = $("e-accnote");
-        if (an) {
-          an.hidden = false;
-          an.textContent = isDebt(a)
-            ? `支払い先を変更しました。金額は「${a.name}」の返済条件で計算し直しています（保存すると反映されます）`
-            : "支払い先を変更しました。金額はそのままです（保存すると反映されます）";
-        }
+        an.hidden = false;
+        an.textContent = isDebt(a) ? `金額を「${a.name}」の返済条件で計算し直しました（保存すると反映）` : "支払い先を変えました（金額はそのまま）";
       });
+      /* 振込先のコピー */
+      document.querySelectorAll("#sheetHost [data-copy]").forEach(
+        b =>
+          (b.onclick = () => {
+            const v = b.dataset.copy;
+            const done = () => {
+              b.textContent = "✓";
+              setTimeout(() => (b.textContent = "コピー"), 1200);
+            };
+            try {
+              navigator.clipboard.writeText(v).then(done, () => toast(esc(v)));
+            } catch (e) {
+              toast(esc(v));
+            }
+          }),
+      );
       if ($("e-del")) $("e-del").onclick = e => armed(e.target, "もう一度押すと削除") && deleteItem(it.id);
       $("e-save").onclick = e => moneyOk("e", e.currentTarget) && saveItem(ctx);
+      if ($("e-pay")) $("e-pay").onclick = e => moneyOk("e", e.currentTarget) && payItem(ctx);
+      if ($("e-defer")) $("e-defer").onclick = () => deferItem(it.id, $("e-ddate").value, $("e-memo").value);
+      if ($("e-skip")) $("e-skip").onclick = e => armed(e.target, "もう一度押すとスキップ") && skipItem(it.id, $("e-memo").value);
     }, true);
   }
-  function editItemHTML({ f, it }) {
+  function editItemHTML({ f, it, plan, fixed }) {
     const accs = [["", "（支払い先なし）"], ...accList().map(a => [a.id, a.name])];
+    const a = it.accountId && S.accounts[it.accountId];
     const stBar =
       f && it.status === "paid"
         ? `<div class="stbar paid"><span>✓ 支払済 ${it.paidDate ? md(it.paidDate) : ""}・${yen(it.paidAmount ?? it.amount)}</span><button class="u-btn sm" data-unpay="${it.id}">未払に戻す</button></div>`
         : f && it.status === "skipped"
           ? `<div class="stbar skipped"><span>− スキップ${it.skippedAt ? ` ${md(it.skippedAt)}` : ""}</span><button class="u-btn sm" data-unskip="${it.id}">スキップを取り消す</button></div>`
-          : f && it.kind === "late"
+          : f && it.kind === "late" && !it.virt
             ? `<div class="stbar deferred"><span>! 延滞${it.dueDate ? `（${md(it.dueDate)}の期日）` : ""}</span><button class="u-btn sm" data-undefer="${it.id}">延滞を取り消す</button></div>`
-          : "";
+            : "";
+    const fx = plan ? `<div class="u-seg efx" role="group" aria-label="金額">${[["0", "仮"], ["1", "確定"]].map(([v, l]) => `<button type="button" data-efx="${v}" aria-pressed="${(v === "1") === fixed}">${l}</button>`).join("")}</div>` : "";
     const sec = (t, body, cls = "") => `<section class="afs${cls ? " " + cls : ""}"><h4>${t}</h4><div class="form af">${body}</div></section>`;
-    return `<div class="ad-top"><h3>${f ? "支払を編集" : "支払を追加"}</h3><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>${stBar}
+    const t = today();
+    const pdate = plan || it.status === "paid" ? `<div class="field"><label for="e-pdate">払った日</label><input type="date" id="e-pdate" value="${esc(it.paidDate || t)}" max="${t}"></div>` : "";
+    return `<div class="ad-top"><h3>${f ? esc(it.name) || "支払" : "支払を追加"}</h3>${fx}<button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>${stBar}
   ${sec(
     "支払",
-    `<div class="field"><label for="e-date">支払日</label><input type="date" id="e-date" value="${esc(it.date)}"></div>
+    `<div class="field"><label for="e-date">予定日</label><input type="date" id="e-date" value="${esc(it.date)}"></div>
+    ${pdate}
     <div class="field"><label for="e-me">支払方法</label><select id="e-me">${mopt(it.method)}</select></div>
     <div class="field"><label for="e-acc">支払い先</label><select id="e-acc">${opt(accs, it.accountId || "")}</select></div>
     <div class="field"><label for="e-name">表示名</label><input id="e-name" value="${esc(it.name)}"></div>
@@ -2020,26 +1796,20 @@
     <div class="full recalc-note" id="e-accnote" hidden></div>`,
   )}
   <section class="afs"><h4>金額</h4><div class="form af" id="e-money"></div></section>
-  ${sec(
-    "メモ",
-    `<div class="field af2"><input id="e-memo" value="${esc(it.memo)}" aria-label="メモ"></div>`,
-    "nl",
-  )}
-  <div class="actions"><div>${f && !it.virt ? '<button class="u-btn danger" id="e-del">この支払を削除</button>' : ""}</div><div><button class="u-btn txt" data-close="1">キャンセル</button><button class="u-btn pri" id="e-save">保存</button></div></div>`;
+  ${sec("メモ", `<div class="field af2"><input id="e-memo" value="${esc(it.memo)}" aria-label="メモ"></div>`, "nl")}
+  ${plan ? bankHTML(it, a) : ""}
+  ${plan ? sec("払えないとき", `<div class="field"><label for="e-ddate">払う予定の日</label><input type="date" id="e-ddate" value="${lateDef(it)}"></div><div class="field af2 ebtns"><button type="button" class="u-btn sm" id="e-defer">延滞にする</button>${it.kind === "late" ? "" : `<button type="button" class="u-btn sm" id="e-skip">スキップ</button>`}</div>`, "nl") : ""}
+  <div class="actions"><div>${f && !it.virt ? `<button class="u-btn danger" id="e-del">${plan ? "削除" : "この支払を削除"}</button>` : ""}</div><div>${plan ? "" : '<button class="u-btn txt" data-close="1">キャンセル</button>'}<button class="u-btn${plan ? "" : " pri"}" id="e-save">保存</button>${plan ? '<button class="u-btn pri" id="e-pay">支払済にする</button>' : ""}</div></div>`;
   }
-  /* 保存：支払済の元金が変わったら、残高に反映済みの分を戻してから引き直す */
-  async function saveItem(ctx) {
+  /* シートの中身から支払を作る（保存・支払済にするで共通） */
+  function collect(ctx, all) {
     const { f, it } = ctx;
     const date = $("e-date").value;
-    if (!date) {
-      $("e-date").focus();
-      return;
-    }
     const accountId = $("e-acc").value || null;
     const a = accountId && S.accounts[accountId];
     if (ctx.accChangedTo) ctx.moneyDirty = true;
     const money = () => {
-      if (f && !ctx.moneyDirty) return {};
+      if (f && !ctx.moneyDirty && !all) return {};
       const mv = moneyRead("e");
       return isDebt(a)
         ? { amount: mv.amount, principal: mv.principal, interest: mv.interest, other: mv.other, otherRent: mv.otherRent, otherUse: mv.otherUse, toRevo: mv.toRevo || 0, balanceBefore: mv.balanceBefore ?? it.balanceBefore ?? null, bbSet: !!mv.bbSet, ...lateOf(mv) }
@@ -2056,29 +1826,54 @@
       memo: $("e-memo").value,
       kind: it.kind === "late" ? "late" : "normal",
     };
+    if (ctx.plan) n.fixed = ctx.fixed;
+    const pd = $("e-pdate")?.value;
+    if (n.status === "paid" && pd) n.paidDate = pd > today() ? today() : pd;
     delete n._m;
-    if (n.kind !== "late") {
-      delete n.lateFee;
-    }
+    if (n.kind !== "late") delete n.lateFee;
     if (f && ymOf(date) !== ymOf(it.date) && n.kind !== "late") delete n.bm; // 延滞は元の月のまま
+    return { n, a, accountId };
+  }
+  /* 保存 */
+  async function saveItem(ctx) {
+    const { f, it } = ctx;
+    if (!$("e-date").value) return void $("e-date").focus();
+    const { n, a, accountId } = collect(ctx);
     if (n.status === "paid" && ctx.moneyDirty) n.paidAmount = n.amount;
-    const old = f?.ym;
-    const sn = snapOf([old, ymOf(date)], [it.accountId, accountId]);
-    if (old && old !== ymOf(date)) dropItem(it.id);
+    const old = f && f.i >= 0 ? f.ym : null;
+    const sn = snapOf([old, ymOf(n.date)], [it.accountId, accountId]);
+    if (old && old !== ymOf(n.date)) dropItem(it.id);
     if (n.status === "paid" && isFlat(a)) flatPaid(n, a);
     const ym = putItem(n);
-    const bc = n.status === "planned" && ctx.moneyDirty && isDebt(a) && bbSync(n, a);
-    S.period = periodOf(date);
+    const bc = n.status === "planned" && (ctx.moneyDirty || n.fixed !== !!it.fixed) && isDebt(a) && bbSync(n, a);
+    S.period = periodOf(n.date);
     closeSheet();
     FIN.renderAll();
     toast(`${esc(n.name)} を${f ? "保存" : "追加"}しました`, sn);
+    await Promise.all([saveMonth(ym), old && old !== ym ? saveMonth(old) : null, bc ? saveAcc(accountId) : null, chainSave([it.accountId, accountId], [ym, old])]);
+  }
+  /* 支払済にする：残高は支払の履歴から自動（rechain） */
+  async function payItem(ctx) {
+    const { f, it } = ctx;
+    if (!$("e-date").value) return void $("e-date").focus();
+    const { n, a, accountId } = collect(ctx, true);
+    const pd = $("e-pdate")?.value || today();
+    Object.assign(n, { status: "paid", fixed: true, paidDate: pd > today() ? today() : pd, paidAmount: n.amount });
+    if (isDebt(a) && n.balanceBefore == null) n.balanceBefore = it.balanceBefore ?? a.balance;
+    if (isFlat(a)) flatPaid(n, a);
+    const old = f && f.i >= 0 ? f.ym : null;
+    const sn = snapOf([old, ymOf(n.date)], [it.accountId, accountId]);
+    if (old && old !== ymOf(n.date)) dropItem(it.id);
+    const ym = putItem(n);
     const ch = chainSave([it.accountId, accountId], [ym, old]);
-    await Promise.all([
-      saveMonth(ym),
-      old && old !== ym ? saveMonth(old) : null,
-      bc ? saveAcc(accountId) : null,
-      ch,
-    ]);
+    closeSheet();
+    render();
+    const na = S.accounts[accountId];
+    if (isDebt(a) && na) {
+      const inf = na.balance > 0 ? payoffInfo({ id: accountId, ...na }) : null;
+      toast(na.balance <= 0 ? `🎉 <b>${esc(na.name)}</b> 完済おめでとうございます！` : `✓ ${esc(na.name)} 支払済。残り <b>${yen(na.balance)}</b>、完済まであと <b>${inf?.months ?? "—"}ヶ月</b>`, sn);
+    } else toast(`✓ ${esc(n.name)} を支払済にしました`, sn);
+    await Promise.all([saveMonth(ym), old && old !== ym ? saveMonth(old) : null, ch]);
   }
 
   /* ---------- 支払い先の追加・編集 ---------- */
@@ -2490,9 +2285,8 @@
       S.filter = d.f;
       render();
     } else if (t.id === "cAdd" || d.add) editItem(null);
-    else if (d.pay) openPay(d.pay);
-    else if (d.fix) openFix(d.fix);
-    else if (d.unfix) unfix(d.unfix);
+    else if (d.pay) editItem(d.pay);
+    else if (d.fix) editItem(d.fix, { fix: true });
     else if (d.unpay) {
       closeSheet();
       unpay(d.unpay);
@@ -2504,9 +2298,7 @@
     } else if (d.edit) {
       /* 支払い先の画面の履歴から開いたときは、閉じたら支払い先の画面に戻る */
       S.backAcc = t.closest(".adc-list") && S.ad ? S.ad.id : null;
-      const f = findItem(d.edit);
-      if (f && f.it.status === "planned") openPay(d.edit);
-      else editItem(d.edit);
+      editItem(d.edit);
     } else if (d.edetail) editItem(d.edetail);
     /* 残高と計画・支払い先の画面 */ else if (d.editacc) editAccount(d.editacc);
     else if (d.acc) openSchedule(d.acc);
@@ -2655,7 +2447,7 @@
   const waiting = () => !S.loaded.m && !S.cached;
   const WAIT = `<div class="pwait" role="status"><span class="pw-dot" aria-hidden="true"></span>読み込み中…</div>`;
   /* つながるまで押せない操作（支払う・確定・追加・編集など） */
-  const ACT_SEL = "[data-pay],[data-fix],[data-unfix],[data-edit],[data-add],#mAdd,#mAccAdd,[data-editacc],[data-acc],[data-inc],[data-edetail],[data-adplan]";
+  const ACT_SEL = "[data-pay],[data-fix],[data-edit],[data-add],#mAdd,#mAccAdd,[data-editacc],[data-acc],[data-inc],[data-edetail],[data-adplan]";
   FIN.payCacheClear = () => {
     try {
       localStorage.removeItem(KCACHE);
