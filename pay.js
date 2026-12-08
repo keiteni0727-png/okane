@@ -21,6 +21,7 @@
   const DEFAULT_ACC_DAY = 27; // 支払い先の支払日の既定値
   const SCHEDULE_MAX = 600; // 返済予定表を計算する最大の回数
   const KFOLD = "shiharai.fold"; // 折りたたみの開閉（この端末だけに保存）
+  const KMODE = "okane.pmode"; // スマホの支払い：やること／一覧
   const FOLD_DEF = { "g-personal": true, "g-other": true, "g-regular": true }; // 支払い先の区分ごとの折りたたみ。true＝最初は閉じておく
 
   /* ===================== 状態 ===================== */
@@ -31,6 +32,13 @@
     sched: {}, // 支払い先ごとの返済予定表（描画のたびに計算し直す）
     view: "none", // home / balance（家計簿の画面を開いているときは none）
     filter: "all", // 一覧の絞り込み all / unpaid / late
+    pmode: (() => {
+      try {
+        return localStorage.getItem(KMODE) === "list" ? "list" : "todo";
+      } catch (_) {
+        return "todo";
+      }
+    })(), // スマホの支払い：やること／一覧（この端末だけに保存）
     ad: null, // 開いている支払い先の画面 {id}
     fold: {}, // 折りたたみの開閉
     db: null,
@@ -750,21 +758,7 @@
   function payHeroHTML(st) {
     const rate = st.t ? st.paid / st.t : 0;
     const pct = Math.round(rate * 100);
-    const t = today();
-    const nx = st.its.filter(i => i.status === "planned").sort(byDateAmt)[0];
-    const over = st.its.filter(i => i.status === "planned" && i.date < t);
     const m = moneyOf(st);
-    const R = 34,
-      C = 2 * Math.PI * R;
-    const days = nx ? Math.round((pd(nx.date) - pd(t)) / 864e5) : null;
-    const when = days == null ? "" : days < 0 ? `${-days}日過ぎ` : days === 0 ? "今日" : days === 1 ? "明日" : `あと${days}日`;
-    const msg = !st.n
-      ? "この月度の支払いはまだありません"
-      : !st.unpaid
-        ? "🎉 この月度の支払いはすべて済みました"
-        : over.length
-          ? `期日を過ぎた支払いが <b>${over.length}件</b> あります。先に済ませましょう`
-          : `あと <b>${st.n - st.np}件</b>・<b class="num">${yen(st.unpaid)}</b> で、この月度の支払いは完了です`;
     const fo = !isF("pay:flow-closed") && isF("pay:flow");
     return `<div class="pc2">
       <div class="pc2-top">
@@ -778,7 +772,6 @@
       </div>
       ${fxSumHTML(st)}
       <span class="pc2-bar"><i style="width:${pct}%"></i></span>
-      ${over.length ? `<div class="pc2-warn">期日を過ぎた支払いが ${over.length}件 あります</div>` : !st.unpaid && st.n ? `<div class="pc2-done">🎉 この月度の支払いはすべて済みました</div>` : ""}
       <button type="button" class="pc2-fold" data-f2="pay:flow" aria-expanded="${fo}">${FIC(!fo)}<span>お金の流れ（手取りから手元に残るまで）</span></button>
       ${fo ? `<div class="cf pc2-flow">${flowHTML(st)}</div>` : ""}
     </div>`;
@@ -811,21 +804,45 @@
     $("cKpi").innerHTML = payHeroHTML(periodStats(S.period));
     renderCycle();
   }
-  function alertHTML() {
+  /* やること：まだ払っていない支払（この月度のもの＋ほかの月度の期日超過・この月度に払う延滞）。期日超過・延滞が先、あとは日付順。
+     ボタンはどれも支払の編集を開く（支払った＝支払済にする、払えない＝払えないときの欄、確定＝確定を選んだ状態） */
+  const SOON = 7; // この日数のうちに払う支払は大きく出す
+  function todoList(st) {
     const t = today();
-    const [vs, ve] = periodRange(S.period);
-    const all = allItems().filter(i => i.status === "planned" && i.date >= minDate() && (i.date < vs || i.date > ve)).map(liveOf);
     const [, pe] = periodRange(periodOf(t));
-    const over = all.filter(i => i.date < t),
-      late = all.filter(i => i.kind === "late" && i.date >= t && i.date <= pe);
-    if (!over.length && !late.length) return "";
-    const sum = a => a.reduce((s, i) => s + (i.amount || 0), 0);
-    const row = (i, tag, cls) =>
-      `<div class="arow${isKari(i) ? " kari" : ""}"><span class="atag ${cls}">${tag}</span><span class="ad num">${md(i.date)}</span><button class="linkbtn an" data-edit="${i.id}">${fxTag(i)}${esc(nameOf(i))}</button><span class="aa num">${yen(i.amount)}</span>${fxBtn(i)}</div>`;
-    return `<div class="alert" role="alert">
-    <div class="alert-h"><span class="ico" aria-hidden="true">!</span><div><b>今月対応が必要な支払が ${over.length + late.length}件 あります</b><div class="note">${over.length ? `期日超過 ${yen(sum(over))}` : ""}${over.length && late.length ? " ・ " : ""}${late.length ? `延滞分の返済予定 ${yen(sum(late))}` : ""}</div></div></div>
-    <div class="alert-list">${over.map(i => row(i, i.kind === "late" ? "延滞分・期日超過" : "期日超過", "over")).join("")}${late.map(i => row(i, "延滞分", "late")).join("")}</div>
-  </div>`;
+    const other = allItems()
+      .filter(i => i.status === "planned" && i.date >= minDate() && (i.date < st.s || i.date > st.e))
+      .map(liveOf)
+      .filter(i => i.date < t || (i.kind === "late" && i.date <= pe));
+    const urg = i => i.date < t || i.kind === "late";
+    return [...other, ...st.its.filter(i => i.status === "planned")].sort((x, y) => urg(y) - urg(x) || byDateAmt(x, y));
+  }
+  function todoItemHTML(i) {
+    const t = today(),
+      over = i.date < t,
+      late = i.kind === "late",
+      kari = isKari(i),
+      big = over || late || daysBetween(t, i.date) <= SOON;
+    const when = i.date === t ? "今日" : md(i.date);
+    const tag = late ? (over ? `延滞・期日超過 ${daysBetween(i.date, t)}日` : `延滞・${when}に払う`) : over ? `期日超過 ${daysBetween(i.date, t)}日` : kari ? `金額を確定する・${when}` : `支払う・${when}`;
+    const tone = over || late ? "ng" : kari ? "kari" : "fix";
+    const sub = `${md(i.date)}（${wd(i.date)}）${i.method ? "・" + esc(i.method) : ""}`;
+    const head = `<div class="td-h"><span class="td-tag ${tone}">${tag}</span><b class="td-n">${esc(nameOf(i))}</b>${big ? `<span class="td-s">${sub}</span>` : ""}</div><span class="td-a num${kari ? " kari" : ""}">${yen(amtOf(i))}</span>`;
+    if (!big) return `<div class="td sm ${tone}" data-edit="${i.id}" role="button" tabindex="0">${head}</div>`;
+    const btn =
+      kari && !over && !late
+        ? `<button type="button" class="u-btn" data-fix="${i.id}">この額で確定</button>`
+        : `<button type="button" class="u-btn${over || late ? " pri" : ""}" data-pay="${i.id}">支払った</button><button type="button" class="u-btn txt" data-edit="${i.id}" data-cant="1">払えない</button>`;
+    return `<div class="td ${tone}"><div class="td-top" data-edit="${i.id}" role="button" tabindex="0">${head}</div><div class="td-b">${btn}</div></div>`;
+  }
+  function todoHTML(st) {
+    const list = todoList(st);
+    const { done } = splitDone(st.its, true);
+    const mode = `<div class="u-seg pmode" role="group" aria-label="表示">${[["todo", `やること <b class="num">${list.length}</b>`], ["list", "一覧"]].map(([v, l]) => `<button type="button" data-pmode="${v}" aria-pressed="${S.pmode === v}">${l}</button>`).join("")}</div>`;
+    const h = `<div class="td-hd">${mode}<h2>やること <b class="num">${list.length}</b></h2><button type="button" class="u-btn sm" data-add="1">＋ 支払</button></div>`;
+    const body = list.length ? list.map(todoItemHTML).join("") : `<div class="empty">この月度のやることは終わりました</div>`;
+    const fin = done.length ? doneHeadHTML(done) + (isF(DONE_KEY) ? done.map(i => rowHTML(i, true)).join("") : "") : "";
+    return `${h}<div class="td-list">${body}${fin ? `<div class="td-done">${fin}</div>` : ""}</div>`;
   }
   /* 家計簿の明細のうち、その月度に現金で払った額 */
   const cashOf = p => (FIN.kb.cashIn ? FIN.kb.cashIn(p) : 0);
@@ -838,10 +855,11 @@
 
   /* ---------- 支払い：一覧とお金の流れ ---------- */
   function renderCycle() {
-    $("cAlert").innerHTML = alertHTML();
     const st = periodStats(S.period);
+    $("cTodo").innerHTML = todoHTML(st);
+    $("v-home").dataset.pmode = S.pmode;
     let its = [...st.its].sort(byDateAmt).filter(FILTER_FN[S.filter] || Boolean);
-    $("cFbar").innerHTML = `<div class="fline fchips">${[["all", "すべて"], ["unpaid", "未払"], ["late", "延滞"]].map(([v, l]) => `<button type="button" class="u-chip${S.filter === v ? " on" : ""}" aria-pressed="${S.filter === v}" data-f="${v}">${l}</button>`).join("")}<span class="fcnt">${its.length}件<b class="num">${yen(its.reduce((s, i) => s + amtOf(i), 0))}</b></span></div>${its.length || S.filter !== "all" ? `<button type="button" class="u-btn sm padd" data-add="1" aria-label="支払を追加">＋<span class="lbl">支払を追加</span><span class="lbs">追加</span></button>` : ""}<div class="stlg"><span><i style="background:#3b5bdb"></i>未払</span><span><i style="background:#d0453a"></i>前月延滞分・期日超過</span><span><i style="background:#2e9a5e"></i>支払済</span><span><i style="background:#d98a1c"></i>翌月へ延滞</span><span><i style="background:var(--u-sub)"></i>スキップ</span></div>`;
+    $("cFbar").innerHTML = `<div class="fline fchips">${[["all", "すべて"], ["unpaid", "未払"], ["late", "延滞"]].map(([v, l]) => `<button type="button" class="u-chip${S.filter === v ? " on" : ""}" aria-pressed="${S.filter === v}" data-f="${v}">${l}</button>`).join("")}<span class="fcnt">${its.length}件<b class="num">${yen(its.reduce((s, i) => s + amtOf(i), 0))}</b></span></div>`;
     if (!its.length && !(S.filter !== "unpaid" && st.defs.length))
       $("cList").innerHTML =
         S.filter !== "all"
@@ -882,8 +900,8 @@
   /* 済んだ支払い（支払済）をまとめる行。開いているときだけ DONE_KEY が入っている（最初はたたむ） */
   const DONE_KEY = "pay:done-open";
   const DEF_KEY = "pay:def-fold"; // 翌月へ延滞のまとまり（最初は開く。たたむと入る）
-  function splitDone(its) {
-    if (S.filter !== "all") return { done: [], def: [], rest: its };
+  function splitDone(its, all) {
+    if (S.filter !== "all" && !all) return { done: [], def: [], rest: its };
     const isDone = i => i.status === "paid" || i.status === "skipped";
     return { done: its.filter(isDone), rest: its.filter(i => !isDone(i)) };
   }
@@ -1946,6 +1964,7 @@
       if ($("e-pay")) $("e-pay").onclick = e => moneyOk("e", e.currentTarget) && payItem(ctx);
       if ($("e-defer")) $("e-defer").onclick = () => deferItem(it.id, $("e-ddate").value, $("e-memo").value);
       if ($("e-skip")) $("e-skip").onclick = e => armed(e.target, "もう一度押すとスキップ") && skipItem(it.id, $("e-memo").value);
+      if (opt.cant && $("e-ddate")) $("e-ddate").closest(".ebox").scrollIntoView({ block: "center" }); // 「払えない」から開いたとき
     }, true);
   }
   function editItemHTML({ f, it, plan, fixed }) {
@@ -2529,7 +2548,7 @@
       if (S.ad && $("adBody")) renderAcc();
       return;
     }
-    const t = e.target.closest("button,[data-editacc],[data-acc],.row[data-edit],.trow[data-edit]");
+    const t = e.target.closest("button,[data-editacc],[data-acc],.row[data-edit],.trow[data-edit],.td [data-edit],.td[data-edit]");
     if (!t) return;
     const d = t.dataset;
     /* ヘッダー・通知・シート */
@@ -2579,7 +2598,13 @@
     } else if (d.edit) {
       /* 支払い先の画面の履歴から開いたときは、閉じたら支払い先の画面に戻る */
       S.backAcc = t.closest(".adc-list") && S.ad ? S.ad.id : null;
-      editItem(d.edit);
+      editItem(d.edit, { cant: !!d.cant });
+    } else if (d.pmode) {
+      S.pmode = d.pmode;
+      try {
+        localStorage.setItem(KMODE, S.pmode);
+      } catch (_) {}
+      render();
     } else if (d.edetail) editItem(d.edetail);
     /* 支払い先の画面の取引履歴：絞り込み・借入の記録 */ else if (d.txf && S.ad) {
       S.ad.f = d.txf;
@@ -2651,7 +2676,7 @@
       toggleFold(h.dataset.fold);
     }
     if (e.key === "Enter" && e.target.dataset?.editacc) editAccount(e.target.dataset.editacc);
-    if ((e.key === "Enter" || e.key === " ") && e.target.classList?.contains("row") && e.target.dataset.edit) {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".row,.td,.td-top") && e.target.dataset.edit) {
       e.preventDefault();
       e.target.click();
     }

@@ -466,18 +466,6 @@ body.sel .kb .layout{padding-bottom:190px}
 @media (prefers-reduced-motion:no-preference){@keyframes svp{50%{opacity:.25}}}
 
 /* ===== 支払い：アラート・次の引き落とし・集計期間 ===== */
-.pay .alert{border:2px solid var(--u-danger);background:var(--u-danger2);border-radius:var(--r-l);display:flex;flex-direction:column}
-.pay .alert-h{display:flex;gap:12px;align-items:center;padding:12px 16px}
-.pay .alert-h .ico{width:28px;height:28px;border-radius:50%;background:var(--u-danger);color:var(--u-surface);display:grid;place-items:center;font-weight:700;flex:none}
-.pay .alert-h b{color:var(--u-danger)}
-.pay .alert-list{border-top:1px solid color-mix(in srgb,var(--u-danger) 30%,transparent)}
-.pay .arow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 16px;border-top:1px solid color-mix(in srgb,var(--u-danger) 15%,transparent);font-size:var(--fs-m)}
-.pay .arow:first-child{border-top:0}
-.pay .arow .an{font-weight:700;min-width:0;overflow-wrap:anywhere}
-.pay .arow .aa{font-weight:600}
-.pay .atag{font-size:var(--fs-xs);font-weight:700;padding:2px 8px;border-radius:var(--r-m);white-space:nowrap}
-.pay .atag.over{background:var(--u-danger);color:var(--u-surface)}
-.pay .atag.late{background:var(--u-surface);color:var(--u-danger);border:1px solid var(--u-danger)}
 
 /* ===== 支払い：一覧（支払済・未払・延滞をひと目で） ===== */
 .pay .dayhead{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;justify-content:space-between;padding:6px 16px;font-size:var(--fs-s);color:var(--u-sub);background:var(--u-bg);border-top:1px solid var(--u-soft)}
@@ -711,14 +699,6 @@ body.sel .kb .layout{padding-bottom:190px}
   /* 入力欄：文字は16px（iPhoneで入力時に拡大されないため） */
   .pay input,.pay select,.pay textarea{font-size:var(--fs-l);padding:9px 10px}
   /* 支払い */
-  .pay .alert-h{padding:10px 12px;gap:10px}
-  .pay .alert-h b{font-size:var(--fs-m)}
-  .pay .arow{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 12px}
-  .pay .arow .atag{grid-column:1;justify-self:start}
-  .pay .arow .ad{display:inline;grid-column:2;grid-row:1;justify-self:end;font-size:var(--fs-xs);color:var(--u-sub)}
-  .pay .arow .an{grid-column:1}
-  .pay .arow .aa{grid-column:2;grid-row:2;justify-self:end}
-  .pay .arow .paybtn{grid-column:1/-1;grid-row:3;width:100%;margin-top:4px}
   .pay .row{grid-template-columns:24px minmax(0,1fr) auto;padding:9px 12px;gap:3px 8px}
   .pay .row .amt{font-size:var(--fs-base)}
   .pay .sico{width:22px;height:22px;font-size:var(--fs-s)}
@@ -864,8 +844,6 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .pay table{font-size:var(--fs-l)}
   .pay th{font-size:var(--fs-m)}
   .pay tr.gap td{font-size:var(--fs-m)}
-  .pay .arow{font-size:var(--fs-l)}
-  .pay .atag{font-size:var(--fs-m)}
   .pay .dayhead{font-size:var(--fs-base)}
   .pay .dayhead .dh-done{font-size:var(--fs-m)}
   .pay .row .nm{font-size:var(--fs-l)}
@@ -1185,14 +1163,7 @@ body{background:var(--u-bg);--u-toast-b:24px}
 /* 並び：要対応→一覧（PCも1列） */
 .pay .pgrid{display:flex;flex-direction:column;gap:12px}
 .pay .pmain{display:contents}
-.pay #cAlert{order:1} .pay .plist{order:3}
-.pay #cAlert:empty{display:none}
 /* 要対応：細い帯にして詰める */
-.pay .v2 .alert{border:1px solid color-mix(in srgb,var(--u-danger) 45%,transparent);border-left:4px solid var(--u-danger);border-radius:var(--r-l)}
-.pay .v2 .alert-h{padding:8px 14px;gap:10px}
-.pay .v2 .alert-h .ico{width:22px;height:22px;font-size:var(--fs-s)}
-.pay .v2 .alert-h b{font-size:var(--fs-base)}
-.pay .v2 .arow{padding:6px 14px}
 /* お金の流れ：縦に詰めた滝の形 */
 .pay .v2 .cf .kv{padding:6px 14px;font-size:var(--fs-m);align-items:center}
 .pay .v2 .cf .kv.total{background:color-mix(in srgb,var(--u-bg) 70%,var(--u-surface))}
@@ -1201,7 +1172,6 @@ body{background:var(--u-bg);--u-toast-b:24px}
 /* 一覧の上の帯：絞り込みと件数・合計 */
 .pay .v2 .ptoolbar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--u-line)}
 .pay .v2 #cFbar{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
-.pay .v2 #cFbar .stlg{grid-column:1/-1}
 .pay .v2 #cFbar .padd{margin-right:14px}
 @media (max-width:639px){.pay .v2 #cFbar .padd .lbl{display:none}}
 .pay .v2 .fline{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -1601,7 +1571,6 @@ body[data-tab="list"] .kb #lhead{border-bottom:0;margin-bottom:0;padding-bottom:
 /* ======================================================================
    支払い：日付ごとの一覧だけに（上の集計・週ごとの予定・NEXT はホームにあるので出さない）
    ====================================================================== */
-.pay #v-home #cAlert{order:1}
 /* 一覧：日付の見出しを強めに、1件は1行に近く詰める（スマホ） */
 .pay #v-home .dayhead{font-size:var(--fs-s);background:var(--u-accent2)}
 .pay #v-home .dayhead .dh-d{font-weight:700}
@@ -1609,15 +1578,10 @@ body[data-tab="list"] .kb #lhead{border-bottom:0;margin-bottom:0;padding-bottom:
 @media (max-width:639px){
   .pay #v-home .row .sub{font-size:var(--fs-xs)}
 }
-.pay #v-home .plist,.pay #v-home #cAlert{width:100%}
+.pay #v-home .plist{width:100%}
 @media (max-width:639px){
   .pay #v-home.v2 .fcnt{margin:0;justify-content:flex-end;order:1;grid-row:2;grid-column:1/-1}
 }
-
-/* ======================================================================
-   支払いの中に「支払い／返済」の切り替え（家計簿の明細／グラフと同じ考え方）
-   ====================================================================== */
-
 
 /* ======================================================================
    支払い：状態（支払済・未払・前月延滞・翌月延滞）をひと目で → 色の札と左の色の線
@@ -1803,8 +1767,6 @@ body[data-tab="plan"] .kb .layout{display:none}
    ====================================================================== */
 
 body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
-.pay .ph{color:#fff;border-radius:12px;padding:16px 18px 12px;background:linear-gradient(125deg,var(--g-a),color-mix(in srgb,var(--g-a) 45%,var(--g-b)));display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden}
-.pay .ph::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.07);pointer-events:none}
 /* 一覧：PCでもカードの一覧（表はやめる） */
 .pay #v-home .pcards{display:block}
 .pay #v-home .plist{order:2;border-radius:12px;overflow:hidden}
@@ -1833,11 +1795,8 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 /* 未払（通常）の札も青に、前月延滞分は赤の塗り */
 .pay #v-home .row.st-planned:not(.over) .slbl{background:#3b5bdb;color:#fff;box-shadow:none}
 /* 一覧の上に色の見本 */
-.pay .stlg{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 16px;font-size:var(--fs-xs);color:var(--u-sub);border-bottom:1px solid var(--u-soft)}
-.pay .stlg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .pay #v-home .ptoolbar{border-bottom:1px solid var(--u-soft);flex-direction:column;align-items:stretch;padding:0}
 .pay #v-home .ptoolbar #cFbar .fline{padding:10px 14px}
-.pay #v-home .stlg{border-top:1px solid var(--u-soft);border-bottom:0}
 
 /* 日付・年の見出しの折りたたみ（印は「›」、開いていると下向き） */
 .fh{cursor:pointer;user-select:none;-webkit-user-select:none}
@@ -1877,26 +1836,6 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 .pay .pv-olg b{font-size:var(--fs-l)}
 .pay .pv-olg small{font-size:var(--fs-xs);color:var(--u-sub)} .pay .pv-olg small.ok{color:var(--u-ok);font-weight:700}
 @media (max-width:639px){.pay .vplan .pv-res{justify-content:start}.pay .vplan .pv-res>div:first-child{padding-left:0}}
-
-/* ======================================================================
-   支払いの行：ラベルを決まった場所に（名前｜状態｜区分｜支払方法｜金額）。2行目は内訳
-   ====================================================================== */
-@media (min-width:900px){
-  .pay #v-home .row .rmain{display:grid;grid-template-columns:minmax(0,1fr) 8em 5em 6em;grid-template-areas:"nm st cat met";align-items:center;gap:2px 10px}
-  .pay #v-home .row .nm{grid-area:nm;min-width:0;flex-wrap:wrap;row-gap:0}
-  .pay #v-home .row .rdate{flex-basis:100%}
-  .pay #v-home .row .rname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .pay #v-home .row .sub{display:contents}
-  .pay #v-home .row .slbl{grid-area:st;justify-self:start;order:0}
-  .pay #v-home .row .sub .chip{grid-area:cat;justify-self:start}
-  .pay #v-home .row .smet{grid-area:met;justify-self:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-  .pay #v-home .row .smemo{display:none}
-  .pay #v-home .row .rright{justify-content:flex-end}
-  .pay #v-home .row .amt{min-width:6.5em;text-align:right}
-  /* 確定・支払うのボタンと › は同じ幅に（金額の右端を全部の行でそろえる） */
-  .pay #v-home .row .paybtn,.pay #v-home .row .rgo{width:76px;flex:none}
-  .pay #v-home .row .rgo{text-align:right}
-}
 
 /* ======================================================================
    支払いの編集・支払うシート（モニター）：スクロールなしで収まるよう4列に詰める
@@ -1953,9 +1892,7 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
    ====================================================================== */
 @media (max-width:639px){
   /* 上のカード：のこり・割合・バーだけ */
-  .pay .ph{padding:12px 14px;gap:8px}
   /* 絞り込み：1行で横にずらす、色の見本は出さない */
-  .pay #v-home .stlg{display:none}
   .pay #v-home.v2 .fline{grid-template-columns:repeat(4,minmax(0,1fr));display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;padding:8px 12px!important}
   .pay #v-home.v2 .fcnt{display:none}
   /* 日付の見出し：細く */
@@ -1976,9 +1913,6 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
   .pay #v-home .row .slbl{height:auto;padding:0;background:none;box-shadow:none;font-size:var(--fs-xs);color:var(--st-c);border-radius:0}
   .pay #v-home .row .rright{flex-direction:row;align-items:center}
   .pay #v-home .row .amt{font-size:var(--fs-base)}
-  .pay #v-home .alert-h{padding:8px 12px}
-  .pay #v-home .arow{grid-template-columns:auto minmax(0,1fr) auto auto;padding:6px 12px}
-  .pay #v-home .arow .ad{display:none}
 }
 
 /* ======================================================================
@@ -2018,8 +1952,6 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 .pay .pc2-fx b{grid-column:1/-1;font:600 var(--fs-l)/1.2 var(--u-num);white-space:nowrap}
 .pay .pc2-bar{display:block;height:6px;border-radius:999px;background:var(--u-band2);overflow:hidden}
 .pay .pc2-bar i{display:block;height:100%;background:var(--u-accent);border-radius:inherit;min-width:2px}
-.pay .pc2-warn{font-size:var(--fs-s);font-weight:700;color:#ffb4a9}
-.pay .pc2-done{font-size:var(--fs-s);font-weight:700;color:#9fe0b8}
 .pay .pc2-fold{display:flex;align-items:center;gap:6px;width:100%;border:0;border-top:1px solid var(--u-band-line);background:none;color:var(--u-band-sub);font:inherit;font-size:var(--fs-s);font-weight:500;padding:10px 0 0;cursor:pointer;text-align:left}
 .pay .pc2-flow{border-radius:var(--r-l);background:var(--u-surface);color:var(--u-ink)}
 @media (max-width:639px){
@@ -2337,6 +2269,43 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .kb .kxf .setl small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kb .kxf .setv{gap:2px;flex:none;display:flex;flex-direction:column;align-items:flex-end}
 @media (max-width:699px){.kb #selbar .sbacts{gap:4px}.kb #selbar .sbacts button{padding:9px 2px;font-size:var(--fs-s);letter-spacing:-.02em}.kb #selbar .sbacts .sbdel{padding:9px 10px}}
+
+/* ======================================================================
+   支払い：やること（まだ払っていない支払）。スマホは「やること／一覧」を切り替え、PCは左にやること・右に一覧
+   ====================================================================== */
+.pay #v-home .pgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.pay .td-hd{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.pay .td-hd h2{display:none;font-size:var(--fs-base);font-weight:700}
+.pay .td-hd b{font-family:var(--u-num)}
+.pay .td-hd .u-btn{margin-left:auto}
+.pay .td-list{display:flex;flex-direction:column;border-top:1px solid var(--u-soft)}
+.pay .td{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-top:1px solid var(--u-soft);box-shadow:inset 4px 0 0 var(--td-c,transparent)}
+.pay .td:first-child{border-top:0}
+.pay .td.ng{--td-c:var(--u-danger)}
+.pay .td-top,.pay .td.sm{display:flex;flex-direction:row;align-items:flex-start;justify-content:space-between;gap:10px;cursor:pointer}
+.pay .td.sm{align-items:center;padding-block:10px}
+.pay .td-h{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.pay .td-tag{font-size:var(--fs-xs);font-weight:700;padding:2px 8px;border-radius:var(--r-s);white-space:nowrap}
+.pay .td-tag.ng{background:var(--u-danger2);color:var(--u-danger)}
+.pay .td-tag.kari{background:var(--u-accent2);color:var(--u-acct)}
+.pay .td-tag.fix{background:var(--u-chip);color:var(--u-ink)}
+.pay .td-n{margin-top:2px;font-size:var(--fs-l);font-weight:700;overflow-wrap:anywhere}
+.pay .td.sm .td-n{font-size:var(--fs-base)}
+.pay .td-s{font-size:var(--fs-xs);color:var(--u-sub)}
+.pay .td-a{font:700 var(--fs-xl)/1.2 var(--u-num);white-space:nowrap}
+.pay .td.sm .td-a{font-size:var(--fs-l)}
+.pay .td-a.kari{color:var(--u-sub)}
+.pay .td-b{display:flex;gap:8px}
+.pay .td-b .u-btn:first-child{flex:1}
+.pay .td-done{border-top:1px solid var(--u-line)}
+.pay #v-home[data-pmode="todo"] .pmain,.pay #v-home[data-pmode="list"] .td-list{display:none}
+@media (min-width:900px){
+  .pay #v-home .pgrid{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+  .pay .td-hd .pmode,.pay .td-done{display:none}
+  .pay .td-hd h2{display:block}
+  .pay #v-home[data-pmode] .pmain{display:contents}
+  .pay #v-home[data-pmode] .td-list{display:flex}
+}
 
 /* ======================================================================
    メニューと紺の帯（2026-12 D改。メニュー・上の帯・切り替え・月度の指定はここだけ）
