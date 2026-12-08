@@ -112,12 +112,12 @@
   }
   /* その期間の支払（保存した支払＋見込み） */
   function itemsIn(s, e) {
-    return [...allItems().filter(i => i.date >= s && i.date <= e), ...virtItems(s, e)].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    return [...allItems().filter(i => i.date >= s && i.date <= e).map(liveOf), ...virtItems(s, e)].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   }
   function findItem(id) {
     for (const [ym, doc] of Object.entries(S.months)) {
       const i = (doc.items || []).findIndex(x => x.id === id);
-      if (i >= 0) return { ym, i, it: doc.items[i] };
+      if (i >= 0) return { ym, i, it: liveOf(doc.items[i]) };
     }
     /* 見込み（v-支払い先-月）：まだ保存していない */
     const m = /^v-(.+)-(\d{4}-\d{2})$/.exec(id || "");
@@ -756,7 +756,7 @@
   function alertHTML() {
     const t = today();
     const [vs, ve] = periodRange(S.period);
-    const all = allItems().filter(i => i.status === "planned" && i.date >= MGMT_START && (i.date < vs || i.date > ve));
+    const all = allItems().filter(i => i.status === "planned" && i.date >= MGMT_START && (i.date < vs || i.date > ve)).map(liveOf);
     const [, pe] = periodRange(periodOf(t));
     const over = all.filter(i => i.date < t),
       late = all.filter(i => i.kind === "late" && i.date >= t && i.date <= pe);
@@ -1344,7 +1344,6 @@
       saveMonths(dp.yms);
       toast(`保存していた先の予定 ${dp.n}件を、その場で計算する見込みに切り替えました`, sn);
     }
-    chainSave(debtAccs().map(a => a.id));
   }
   const hasChain = id => allItems().some(i => i.accountId === id && i.status === "paid" && i.balanceBefore != null);
   /* 支払を保存したあと：つながりを入れ直し、残高が変わったら今後の予定も作り直す。保存は呼んだ側の月とあわせて */
@@ -2380,20 +2379,22 @@
     }
     return true;
   }
+  /* 仮の予定に家計簿の利用分を入れた写し（保存はしない。確定・支払う・保存したときにその額で保存される） */
+  function liveOf(it) {
+    const a = it.accountId && S.accounts[it.accountId];
+    if (!a || it.status !== "planned" || it.fixed || it.kind === "late") return it;
+    const c = { ...it };
+    useFill(a, c);
+    return c;
+  }
+  /* 家計簿が変わったとき：表示を描き直すだけ（保存しない） */
   let useT = 0;
   function syncUse() {
     clearTimeout(useT);
     useT = setTimeout(syncUseNow, 800);
   }
   function syncUseNow() {
-    if (!S.db || !S.loaded.m || !S.loaded.a || !FIN.kb.useFor || !FIN.kb.ready()) return; // 家計簿・支払いの両方がクラウドから届いてから
-    const touched = new Set();
-    accList().forEach(a =>
-      Object.keys(S.months).forEach(ym => (S.months[ym].items || []).forEach(it => it.accountId === a.id && useFill(a, it) && touched.add(ym))),
-    );
-    if (!touched.size) return;
-    saveMonths([...touched]);
-    render();
+    if (S.loaded.m) render();
   }
 
   /* ===================== 家計簿から呼ぶ関数 ===================== */
