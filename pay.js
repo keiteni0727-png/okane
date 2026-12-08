@@ -1593,13 +1593,14 @@
           d = tot == null ? 0 : tot - (sumBd() + (feeEl ? num("-fee") : 0));
         box.hidden = !d;
         if (d) {
-          const btn = (k, l) => `<button type="button" data-fix="${k}">${l}に入れる</button>`;
+          const btn = (k, l) => `<button type="button" data-dfix="${k}">${l}に入れる</button>`;
           box.innerHTML = `<div class="dmsg">内訳が支払総額より <b class="num">${yen(Math.abs(d))}</b> ${d > 0 ? "足りません" : "多いです"}</div>
             <div class="dbtns">${btn("-tot", "支払総額")}${btn("-pr", "元金")}${btn("-in", "利息")}${btn("-oth", "当月利用分")}${$(P + "-rent") ? btn("-rent", "家賃") : ""}${feeEl ? btn("-fee", "延滞利息") : ""}</div>`;
-          box.querySelectorAll("[data-fix]").forEach(
+          box.querySelectorAll("[data-dfix]").forEach(
             b =>
-              (b.onclick = () => {
-                const k = b.dataset.fix,
+              (b.onclick = e => {
+                e.stopPropagation(); // 支払の一覧の「確定」（data-fix）と取り違えない
+                const k = b.dataset.dfix,
                   v = k === "-tot" ? num(k) - d : num(k) + d;
                 if (v < 0) return toast("その欄だけでは合わせられません（マイナスになります）");
                 $(P + k).value = v;
@@ -1848,7 +1849,7 @@
         $("e-money").innerHTML = moneyFlat("e", { rentK: hasRent(S.accounts[$("e-acc")?.value] || S.accounts[it.accountId]), ...m }, "") + `<div class="after full" id="e-after" hidden></div>`;
         moneyWire("e", {
           id: () => it.id,
-          acc: () => S.accounts[$("e-acc").value],
+          acc: () => (S.accounts[$("e-acc").value] ? { id: $("e-acc").value, ...S.accounts[$("e-acc").value] } : null),
           date: () => $("e-date").value,
           bal: () =>
             ctx.accChangedTo
