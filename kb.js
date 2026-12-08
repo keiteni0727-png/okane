@@ -190,6 +190,7 @@ const entry = { open: false, mode: "add", id: null, rid: null, d: null, catTouch
 /* 日ごとの折りたたみ（この端末に覚える）。たたんでいる日付の一覧 */
 const KDF = "okane.dayfold";
 const dayFold = new Set(lsGet(KDF, []) || []);
+const gapOpen = new Set(); // 明細の一覧で開いた「記録なし」のまとまり（いちばん古い日）
 function saveDayFold() {
   lsSet(KDF, [...dayFold].sort().slice(-400));
 }

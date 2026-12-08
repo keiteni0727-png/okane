@@ -231,7 +231,18 @@ function renderList(mi) {
   fl.forEach(i => (by[i.date] = by[i.date] || []).push(i));
   const td = today();
   let html = "";
-  [...days].sort().reverse().forEach(d => {
+  /* 記録のない日が2日以上続くところは1行にまとめる（押すと開く。今日と入力中の日はまとめない） */
+  let gap = [];
+  const flush = () => {
+    const g = gap;
+    gap = [];
+    if (!g.length) return;
+    const key = g[g.length - 1];
+    if (g.length > 1 && !gapOpen.has(key))
+      return (html += `<div class="day empty gap"><button type="button" class="dtog" data-gap="${key}" aria-expanded="false">${FOLD_IC}<span class="dd">${md(g[g.length - 1])}〜${md(g[0])}</span><span class="dn">記録なし ${g.length}日</span></button></div>`);
+    g.forEach(dayRow);
+  };
+  const dayRow = d => {
     const l = by[d] || [],
       w = dow(d),
       fold = l.length && dayFold.has(d) && adding !== d;
@@ -254,7 +265,13 @@ function renderList(mi) {
       const on = g.every(i => ledger.sel.has(i.id));
       html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="ico rc-ic" aria-hidden="true">🧾</span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${mets.map(i => `<span class="chip" style="${hs(i.method)}">${esc(metLabel(i.method, i.msub))}</span>`).join("")}${imgChip(f)}</span></div><span class="amt">${yen(sumOf(g))}</span></div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "")).join("")}</div></div>`;
     });
+  };
+  [...days].sort().reverse().forEach(d => {
+    if (!fon && !(by[d] || []).length && d !== td && d !== adding) return gap.push(d);
+    flush();
+    dayRow(d);
   });
+  flush();
   $("list").innerHTML = html || `<div class="mu empty">${fon ? "条件に合う明細はありません" : "この月度はまだ始まっていません"}</div>`;
 }
 /* 明細の1行。rc（文字列）はレシートの中の行のときのレシートのメモ：分類を大きく出し、支払い方法は出さない */
@@ -600,7 +617,7 @@ const SET_IC = {
 };
 const setIc = k => `<svg class="seti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_IC[k]}</svg>`;
 const SET_CV = `<svg class="setcv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
-const SET_PG = { home: "設定", cats: "分類", mets: "支払い方法", fix: "固定費", sub: "中分類", kexp: "家計簿の書き出し", inc: "収入と給料日", pacc: "支払い先", paym: "支払い方法", exp: "分析用に書き出す" };
+const SET_PG = { home: "設定", cats: "分類", mets: "支払い方法", fix: "固定費", sub: "中分類", kexp: "家計簿の書き出し", inc: "収入と給料日", pacc: "支払い先", paym: "振込・引落の方法", exp: "バックアップ" };
 const SET_EDIT = { cats: "master", mets: "master", paym: "paym" };
 const PAY_PG = ["inc", "pacc", "paym", "exp"];
 /* 設定の一覧（家計簿の設定・支払い管理の設定・共通） */
@@ -612,7 +629,7 @@ function renderSetHome() {
   $("st-home").innerHTML = `<div class="setsec">家計簿の設定</div>
     <div class="setgrp">${row("cats", "分類", CATS.length)}${row("mets", "支払い方法", METHODS.length)}${row("fix", "固定費", typeof fixSummary === "function" ? fixSummary() : "")}${row("kexp", "家計簿の書き出し", "設定と明細を1つのファイルに")}</div>
     <div class="setsec">支払い・返済の設定</div>
-    <div class="setgrp">${row("inc", "収入と給料日", `${cfg.income ? yen(cfg.income) + "・" : ""}${FIN.paydayNum()}日`)}${row("pacc", "支払い先", (FIN.pay.accCount && FIN.pay.accCount()) || 0)}${row("paym", "支払い方法", (cfg.methods || []).length)}${row("exp", "分析用に書き出す", "支払い・家計簿")}</div>
+    <div class="setgrp">${row("inc", "収入と給料日", `${cfg.income ? yen(cfg.income) + "・" : ""}${FIN.paydayNum()}日`)}${row("pacc", "支払い先", (FIN.pay.accCount && FIN.pay.accCount()) || 0)}${row("paym", "振込・引落の方法", (cfg.methods || []).length)}${row("exp", "バックアップ", "すべて書き出す")}</div>
     <div class="setsec">共通</div>
     <div class="setgrp"><div class="setrow static">${setIc("theme")}<span class="setl">テーマ</span><div class="seg thseg" role="group" aria-label="テーマ">${[["auto", "自動"], ["light", "ライト"], ["dark", "ダーク"]].map(([v, l]) => `<button type="button" data-theme="${v}"${th === v ? ' aria-current="page"' : ""}>${l}</button>`).join("")}</div></div>
     <div class="setrow static">${setIc("save")}<span class="setl">保存と同期</span><span class="setv"><span class="${sv ? sv.className : "savest"}">${sv ? esc(sv.textContent) : ""}</span></span></div><button type="button" class="setrow danger" data-logout="1">${setIc("out")}<span class="setl">ログアウト</span></button></div>`;

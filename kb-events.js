@@ -305,6 +305,9 @@ function clickLedger(t, d) {
     /* 開いている日の＋をもう一度押したら閉じる */
     if (entry.open && entry.mode === "add" && entry.d.date === d.dadd) closeEntry();
     else openEntry(d.dadd);
+  } else if (d.gap) {
+    gapOpen.add(d.gap); // まとめた記録のない日を開く（開いたままにする）
+    render();
   } else if (d.dfold) {
     if (ledger.sel.size) {
       const ids = ledger.shown.filter(i => i.date === d.dfold),

@@ -843,7 +843,7 @@
     const un = day.filter(x => x.status === "planned");
     const byM = {};
     un.forEach(x => {
-      const m = x.method || "支払方法なし";
+      const m = x.method || "振込・引落なし";
       byM[m] = (byM[m] || 0) + (x.amount || 0);
     });
     const need = Object.entries(byM).sort((a, b) => b[1] - a[1]);
@@ -855,8 +855,8 @@
     if (def) return `延滞 → ${md(i.date)}に${i.status === "paid" ? "支払済" : "支払"}`;
     if (i.status === "paid") return `支払済 ${i.paidDate ? md(i.paidDate) : ""}`;
     if (i.status === "skipped") return "スキップ";
-    const due = late && i.dueDate ? `（${md(i.dueDate)}の分）` : "";
-    if (late) return (over ? "延滞中・期日超過" : "延滞分") + due;
+    const due = late && i.dueDate ? `（${md(i.dueDate)}分）` : "";
+    if (late) return (over ? "延滞・期日超過" : "延滞") + due;
     return over ? "期日超過" : "未払";
   }
   /* 支払の行：状態（支払済・延滞・未払）で色と印を変える */
@@ -914,7 +914,7 @@
         return `<li class="${done ? "done" : now ? "now" : ""}"><span class="gs-m" aria-hidden="true">${done ? "✓" : i + 1}</span><span class="gs-n">${esc(x.a.name)}</span><span class="gs-w">${done ? "完済！" : x.info ? `${ymLabel(ymOf(x.info.end))}・あと${x.info.months}ヶ月` : ""}</span></li>`;
       })
       .join("");
-    const goal = `<li class="goalrow${!c && g.left <= 0 ? " done" : ""}"><span class="gs-m" aria-hidden="true">🏁</span><span class="gs-n">ゴール：すべて完済</span><span class="gs-w">${g.days != null ? `${ymLabel(ymOf(g.last.info.end))}・あと${g.days.toLocaleString("ja-JP")}日` : ""}</span></li>`;
+    const goal = `<li class="goalrow${!c && g.left <= 0 ? " done" : ""}"><span class="gs-m" aria-hidden="true">🏁</span><span class="gs-n">ゴール：すべて完済</span><span class="gs-w">${g.days != null ? `${ymLabel(ymOf(g.last.info.end))}・あと${g.last.info.months}ヶ月` : ""}</span></li>`;
     const gf = !link && S.fold.goal;
     return `<div class="goal${gf ? " gfold" : ""}"${link ? "" : ' data-gfold="1" role="button" tabindex="0"'}>
       ${link ? "" : `<span class="g-fold${gf ? "" : " open"}" aria-hidden="true">${FOLD_IC}</span>`}
@@ -945,14 +945,14 @@
     const debt = acc.filter(a => a.balance && a.active !== false);
     const sum = c =>
       debt.filter(a => (c ? a.category === c : a.category !== "personal")).reduce((s, a) => s + (a.balance || 0), 0);
-    $("bGroups").innerHTML = [...CAT_SEL, "other"]
+    $("bGroups").innerHTML = CAT_SEL
       .map(c => {
-        /* 残高を持たない支払い先（後払い・定額など）は、残高を入れたものだけ出す */
+        /* 残高を持たない支払い先（後払い・定額など）も出す（残高の代わりに毎月の支払額。押すと設定） */
         const g = acc
-          .filter(a => (a.category || "other") === c && (a.balance != null || colKey(c) !== "other"))
+          .filter(a => (CAT[a.category] ? a.category : "post") === c)
           .sort((x, y) => (y.active !== false) - (x.active !== false) || (y.balance || 0) - (x.balance || 0));
         if (!g.length) return "";
-        return `<div class="grp" data-foldbox="g-${c}"><div class="grp-h fold-h" data-fold="g-${c}" role="button" tabindex="0"><h2>${CAT[c].l}${c === "personal" ? '<span class="memo-tag">備忘録・総残高外</span>' : ""}</h2><span class="num note">${yen(g.reduce((s, a) => s + (a.balance || 0), 0))}</span></div>
+        return `<div class="grp" data-foldbox="g-${c}"><div class="grp-h fold-h" data-fold="g-${c}" role="button" tabindex="0"><h2>${CAT[c].l}${c === "personal" ? '<span class="memo-tag">備忘録・総残高外</span>' : ""}</h2><span class="num note">${g.some(hasBal) ? yen(g.reduce((s, a) => s + (a.balance || 0), 0)) : `月 ${yen(g.reduce((s, a) => s + (a.active !== false ? a.payment || 0 : 0), 0))}`}</span></div>
     <div class="acc-grid">${g
       .map(a => {
         const info = payoffInfo(a);
@@ -971,6 +971,11 @@
         const pg = progressOf(a);
         const pct = Math.round(pg.rate * 100);
         const left = info ? `あと${info.months}ヶ月` : a.balance === 0 ? "完済！" : "";
+        if (!hasBal(a))
+          return `<button class="acc ac2" data-editacc="${a.id}">
+        <div class="ac-n"><b>${esc(a.name)}</b>${a.active === false ? '<span class="pill def">停止中</span>' : ""}</div>
+        <div class="ac-b num">${a.payment ? yen(a.payment) : "—"}</div>
+        <div class="ac-m">${meta}${a.payment ? '<i aria-hidden="true">・</i><span>毎月</span>' : ""}</div></button>`;
         return `<button class="acc ac2 ${a.balance === 0 ? "donecard" : ""}" data-acc="${a.id}">
         <div class="ac-n"><b>${esc(a.name)}</b>${a.active === false ? '<span class="pill def">停止中</span>' : a.balance === 0 ? '<span class="pill done">完済</span>' : ""}</div>
         <div class="ac-b num">${yen(a.balance)}</div>
@@ -1481,8 +1486,10 @@
   }
   /* 金額の欄：入力していないときは「16,000」のように3けた区切りで見せる（欄は数字のまま。電卓もそのまま使える） */
   const FMT_KEYS = ["-tot", "-bb", "-pr", "-in", "-oth", "-rv", "-rent", "-fee", "-amt"];
+  /* 金額の欄にカンマ区切りを重ねて出す（支払のシートと支払い先の設定） */
+  const fmtKeys = P => (P === "a" ? ["-bal", "-lim", "-pp", "-ss", "-sd", "-pay", "-extra"] : FMT_KEYS);
   function fmtWire(P) {
-    FMT_KEYS.forEach(k => {
+    fmtKeys(P).forEach(k => {
       const el = $(P + k);
       if (!el || el.parentNode.classList.contains("yfmt")) return;
       const w = document.createElement("span");
@@ -1497,7 +1504,7 @@
     fmtPaint(P);
   }
   function fmtPaint(P) {
-    FMT_KEYS.forEach(k => {
+    fmtKeys(P).forEach(k => {
       const el = $(P + k);
       if (!el || !el.parentNode.classList.contains("yfmt")) return;
       el.parentNode.dataset.v = el.value === "" || isNaN(el.value) ? "" : Number(el.value).toLocaleString("ja-JP");
@@ -1798,7 +1805,7 @@
     "支払",
     `<div class="field"><label for="e-date">予定日</label><input type="date" id="e-date" value="${esc(it.date)}"></div>
     ${pdate}
-    <div class="field"><label for="e-me">支払方法</label><select id="e-me">${mopt(it.method)}</select></div>
+    <div class="field"><label for="e-me">振込・引落</label><select id="e-me">${mopt(it.method)}</select></div>
     <div class="field"><label for="e-acc">支払い先</label><select id="e-acc">${opt(accs, it.accountId || "")}</select></div>
     <div class="field"><label for="e-name">表示名</label><input id="e-name" value="${esc(it.name)}"></div>
     <div class="field" id="e-catf" ${it.accountId ? "hidden" : ""}><label for="e-cat">区分</label><select id="e-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), it.category || "post")}</select></div>
@@ -1906,6 +1913,7 @@
           active: true,
         };
     openSheet(editAccountHTML(id, a), () => {
+      fmtWire("a");
       if (id)
         $("a-del").onclick = async e => {
           if (!armed(e.target, "もう一度押すと削除（支払履歴は残ります）")) return;
@@ -1956,9 +1964,9 @@
     return `<h3>${id ? esc(a.name) + " の設定" : "支払い先を追加"}</h3>
   ${sec(
     "基本",
-    `${fld("a-name", "名前", `<input id="a-name" value="${esc(a.name)}">`)}
-    ${fld("a-cat", "区分", `<select id="a-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), a.category === "other" ? "post" : a.category)}</select>`)}
-    ${fld("a-me", "支払い方法", `<select id="a-me">${mopt(a.method)}</select>`)}
+    `${fld("a-name", "名前", `<input id="a-name" value="${esc(a.name)}">`, "af2")}
+    ${fld("a-cat", "区分", `<select id="a-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), a.category)}</select>`, "af2")}
+    ${fld("a-me", "振込・引落", `<select id="a-me">${mopt(a.method)}</select>`)}
     ${fld("a-bal", "いまの残高", id && hasChain(id) ? num("a-bal", a.balance).replace("<input ", '<input readonly tabindex="-1" data-nocalc="1" ') : num("a-bal", a.balance))}
 `,
   )}
@@ -2080,8 +2088,10 @@
       accounts: S.accounts,
       months: S.months,
       kakeibo: kb,
+      kakeiboMaster: typeof MASTER !== "undefined" ? MASTER : null, // 分類・支払い方法
+      kakeiboSettings: typeof KS !== "undefined" ? KS : null, // 中分類・つなぎ先・固定費
     };
-    const name = "okane-export-" + today().replace(/-/g, "") + ".json";
+    const name = "okane-backup-" + today().replace(/-/g, "") + ".json";
     const file = new File([JSON.stringify(data, null, 1)], name, { type: "application/json" });
     try {
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
