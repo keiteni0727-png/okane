@@ -175,7 +175,14 @@
   /* 利息（手数料）：払う日の前の月の締めの期間（締め日がなければ前の月の1日〜末日）の毎日の残高 × 年利 ÷ 365。
      前の支払（prev {date, principal}）がその期間の中なら、その日までは払う前の残高（bal ＋ その元金）で数える
      例：SMBC 11/26 払い＝10/1〜10/31。10/26 に1万円払うまでは 114万円、そのあと 113万円 → 14,502円 */
+  /* 利息の数え方（支払い先の intMode）：cycle 前の月の締めの期間（締め日なしは前の月の1日〜末日）の毎日の残高で日割り／
+     days 前に払った日の翌日から払う日までの日数で日割り（消費者金融のローンなど）。初めの値はローンが days、ほかは cycle */
+  const intModeOf = a => (a && a.intMode) || (a && a.category === "loan" ? "days" : "cycle");
   function interestFor(bal, rate, date, a, prev) {
+    if (intModeOf(a) === "days") {
+      const from = prev ? prev.date : ds(new Date(pd(date).getFullYear(), pd(date).getMonth() - 1, pd(date).getDate()));
+      return Math.floor((bal * daysBetween(from, date) * (rate || 0)) / 100 / 365);
+    }
     let s, e;
     if (a && a.close > 0) {
       const c = cycleOf(a, closeOn(addMonths(ymOf(date), -1), a.close));
@@ -188,12 +195,13 @@
     const hi = prev && prev.principal > 0 && prev.date >= s && prev.date <= e ? daysBetween(s, prev.date) + 1 : 0;
     return Math.floor(((bal * days + (hi ? prev.principal * hi : 0)) * (rate || 0)) / 100 / 365);
   }
-  /* その支払の前の支払（同じ支払い先・日付が前・スキップ以外・元金あり）。利息の計算に使う */
+  /* その支払の前の支払（同じ支払い先・日付が前・スキップ以外）。利息の計算に使う。前の月の期間で数えるときは元金のあるものだけ */
   function prevPayOf(accId, date, exceptId) {
+    const days = intModeOf(S.accounts[accId]) === "days";
     const p = allItems()
-      .filter(i => i.accountId === accId && i.id !== exceptId && i.date < date && i.status !== "skipped" && i.principal > 0)
+      .filter(i => i.accountId === accId && i.id !== exceptId && i.date < date && i.status !== "skipped" && (days ? (i.amount || i.paidAmount) > 0 : i.principal > 0))
       .reduce((m, i) => (!m || i.date > m.date ? i : m), null);
-    return p ? { date: p.date, principal: p.principal } : null;
+    return p ? { date: p.date, principal: p.principal || 0 } : null;
   }
   /* 延滞の元の期日（延滞利息は、この日から払う日までの日数で計算する） */
   const dueOf = it => (!it ? null : it.kind === "late" ? it.dueDate || null : it.date);
@@ -248,15 +256,22 @@
       .filter(i => i.accountId === a.id && i.status === "paid")
       .reduce((m, i) => (i.date > m ? i.date : m), "");
     const skips = allItems().filter(i => i.accountId === a.id && i.status === "skipped" && i.date > lastPaid);
-    let carry = skips.filter(i => i.date < from).reduce((t, i) => t + interestFor(bal, rate, i.date, a), 0);
-    let last = prevPayOf(a.id, from, opt.skip); // 前の支払（利息の計算で、その日までは払う前の残高で数える）
+    /* 前に払った日から数えるときは、次に払う日までの日数にスキップした月も入っているので足さない */
+    const noCarry = intModeOf(a) === "days";
+    let carry = noCarry ? 0 : skips.filter(i => i.date < from).reduce((t, i) => t + interestFor(bal, rate, i.date, a), 0);
+    /* 前の支払（利息の計算で使う）：返済予定表の前の行か、保存してある支払の新しいほう */
+    let last = null;
+    const lastAt = d => {
+      const p = prevPayOf(a.id, d, opt.skip);
+      return p && (!last || p.date > last.date) ? p : last;
+    };
     const skipBM = new Set(skips.filter(i => i.date >= from).map(bmOf));
     /* 保存してある未払：リボに回した額を足す。支払前残高を手で直した（bbSet）ものは、その額から */
     const applyEv = i => {
       const def = bal + (i.toRevo || 0);
       bal = i.bbSet && i.balanceBefore != null ? i.balanceBefore : def;
       if (bal <= 0) return;
-      const interest = i.interest ?? interestFor(bal, rate, i.date, a, last);
+      const interest = i.interest ?? interestFor(bal, rate, i.date, a, lastAt(i.date));
       let pr = i.principal;
       if (pr == null) {
         if (i.kind === "late") return;
@@ -283,11 +298,11 @@
       while (e < ev.length && ev[e].date <= d) applyEv(ev[e++]);
       if (bal <= 0) break;
       if (evBM.has(ym)) {
-        if (skipBM.has(ym)) carry += interestFor(bal, rate, d, a, last);
+        if (skipBM.has(ym) && !noCarry) carry += interestFor(bal, rate, d, a, lastAt(d));
         ym = addMonths(ym, 1);
         continue;
       }
-      const interest = interestFor(bal, rate, d, a, last) + carry;
+      const interest = interestFor(bal, rate, d, a, lastAt(d)) + carry;
       carry = 0;
       const sv = stepVal(a, ym, bal);
       let pr = a.repayType === "principal" ? sv : sv - interest;
@@ -1176,7 +1191,7 @@
   }
 
   /* ===================== 操作 ===================== */
-  async function restoreSnap(sn) {
+  async function restoreSnap(sn, msg = "元に戻しました") {
     closeSheet();
     for (const [ym, v] of Object.entries(sn.m)) {
       if (v) S.months[ym] = { items: [...v.items] };
@@ -1186,10 +1201,9 @@
       if (v) S.accounts[id] = { ...v };
       else delete S.accounts[id];
     }
-    const ids = Object.keys(sn.a).filter(id => isDebt(S.accounts[id]));
     render();
-    toast("元に戻しました");
-    await Promise.all([
+    if (msg) toast(msg);
+    return Promise.all([
       saveMonths(Object.keys(sn.m)),
       ...Object.entries(sn.a).map(([id, v]) => (v ? saveAcc(id) : deleteAcc(id))),
     ]);
@@ -2025,7 +2039,7 @@
         $("a-ppf").hidden = !pr;
         $("a-ssf").hidden = $("a-sdf").hidden = t !== "slide";
         $("a-payf").hidden = pr;
-        $("a-ratef").hidden = t === "none";
+        $("a-ratef").hidden = $("a-imf").hidden = t === "none";
       };
       /* メモは打った分だけ高くなる */
       const memo = $("a-memo"),
@@ -2043,6 +2057,10 @@
     ["slide", "残高スライド"],
     ["level", "元利定額"],
     ["none", "定額（利息なし）"],
+  ];
+  const INT_MODES = [
+    ["cycle", "前の月の期間"],
+    ["days", "前回の支払日から"],
   ];
   const repayOf = a => (a.repayType === "principal" && a.slideStep > 0 && a.slideDown > 0 ? "slide" : a.repayType || "principal");
   const DAY_OPTS = [...Array.from({ length: 30 }, (_, k) => [String(k + 1), k + 1 + "日"]), ["31", "末日"]];
@@ -2071,6 +2089,7 @@
     "返済",
     `${fld("a-type", "返済方式", `<select id="a-type">${opt(REPAY, repayOf(a))}</select>`)}
     ${fld("a-rate", "年利（%）", num("a-rate", a.rate, "", "0.1"))}
+    ${fld("a-im", "利息の数え方", `<select id="a-im">${opt(INT_MODES, intModeOf(a))}</select>`)}
     ${fld("a-lrate", "遅延損害金（%）", num("a-lrate", a.lateRate, "14.6", "0.1"))}
     ${fld("a-lim", "極度額", num("a-lim", a.limit, "なし"))}
     ${fld("a-pp", "毎月の元金", num("a-pp", a.principalPay))}
@@ -2108,6 +2127,7 @@
       balance: numOrNull($("a-bal").value),
       extra: numOrNull($("a-extra").value),
       rate: numOrNull($("a-rate").value),
+      intMode: $("a-im").value,
       repayType: $("a-type").value === "slide" ? "principal" : $("a-type").value,
       principalPay: numOrNull($("a-pp").value),
       slideStep: $("a-type").value === "slide" ? numOrNull($("a-ss").value) : null,
@@ -2202,6 +2222,30 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     toast("書き出しました");
+  }
+
+  /* 書き出したファイルから支払い（支払い先・支払・振込・引落の方法）を戻す。家計簿は変えない。「元に戻す」で読み込む前に戻せる */
+  async function importPay(file) {
+    let d;
+    try {
+      d = JSON.parse(await file.text());
+    } catch (e) {
+      d = null;
+    }
+    if (!d || typeof d.accounts !== "object" || typeof d.months !== "object") {
+      toast("このファイルは読み込めません");
+      return;
+    }
+    const before = snapOf([...Object.keys(S.months), ...Object.keys(d.months)], [...Object.keys(S.accounts), ...Object.keys(d.accounts)]);
+    const sn = { m: {}, a: {} };
+    Object.keys(before.m).forEach(ym => (sn.m[ym] = d.months[ym] && Array.isArray(d.months[ym].items) ? { items: d.months[ym].items } : null));
+    Object.keys(before.a).forEach(id => (sn.a[id] = d.accounts[id] || null));
+    if (d.config && Array.isArray(d.config.methods)) {
+      S.cfg = { ...S.cfg, methods: d.config.methods };
+      saveCfg();
+    }
+    await restoreSnap(sn, null);
+    toast("バックアップから戻しました", before);
   }
 
   /* ---------- 設定：収入と給料日、支払方法 ---------- */
@@ -2335,8 +2379,14 @@
     else if (d.acc) openSchedule(d.acc);
     else if (t.id === "mAdd" || t.id === "mAccAdd") editAccount(null);
     else if (t.id === "mExport") exportAll();
+    else if (t.id === "mImport") $("mImportF").click();
     else if (t.id === "mSaveCfg") saveIncomeCfg();
     else if (d.rmm != null) removeMethod(Number(d.rmm));
+  });
+  document.addEventListener("change", e => {
+    if (e.target.id !== "mImportF" || !e.target.files[0]) return;
+    importPay(e.target.files[0]);
+    e.target.value = "";
   });
 
   /* ---------- キー：折りたたみ・行は Enter / スペースで開く、Esc で閉じる ---------- */
