@@ -401,11 +401,9 @@ U.applyTheme = (v = U.theme()) => {
   const r = document.documentElement;
   if (v === "auto") r.removeAttribute("data-theme");
   else r.setAttribute("data-theme", v);
-  /* iPhoneの上の帯などの色も合わせる */
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => {
-    if (!m.dataset.orig) m.dataset.orig = m.content;
-    m.content = v === "light" ? "#ffffff" : v === "dark" ? "#16181d" : m.dataset.orig;
-  });
+  /* iPhoneの上の帯などの色も、紺の帯（--u-band）に合わせる */
+  const band = getComputedStyle(r).getPropertyValue("--u-band").trim();
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => band && (m.content = band));
 };
 U.setTheme = v => {
   try {
