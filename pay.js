@@ -15,7 +15,7 @@
   const colKey = c => (CAT[c] || CAT.post).col;
   const COLS = ["card", "loan", "other"];
   const COL_L = { card: "カード", loan: "ローン", other: "後払い・定額など" };
-  /* 集計・履歴に入れるいちばん前の日（FIN.MIN_PERIOD の月度の初め。前のデータは設定のバックアップ →「古いデータを消す」で消せる） */
+  /* 集計・履歴に入れるいちばん前の日（FIN.MIN_PERIOD の月度の初め。） */
   const minDate = () => periodRange(FIN.MIN_PERIOD)[0];
   const DEFAULT_PAYDAY = 25; // 給料日の既定値（設定で変えられる）
   const DEFAULT_ACC_DAY = 27; // 支払い先の支払日の既定値
@@ -1397,109 +1397,6 @@
     }
     return out;
   }
-  /* 読み込んだら1回だけ、すべての返済中の支払い先の残高のつながりを入れ直す（前の版のずれも直す） */
-  /* 前の版の延滞（元の請求 deferred と翌月の延滞分 late の2件）を、1件の延滞（kind late）にまとめる。
-     まとめた支払：日付＝払う日（延滞分の日付）、dueDate＝元の期日、bm＝元の月、名前＝元の請求の名前。返す値：保存し直す月と件数 */
-  function unpair() {
-    const all = allItems(),
-      byId = new Map(all.map(i => [i.id, i]));
-    const ch = new Set(),
-      used = new Set();
-    let n = 0;
-    const put = x => {
-      delete x._m;
-      ch.add(putItem(x));
-    };
-    const base = s => (s || "").replace(/\s*[（(](\d{1,2}\/\d{1,2}|\d+月分)[）)]\s*$/, ""); // 前の版の延滞分の名前の「(11/27)」「（10月分）」
-    /* 名前の「(11/27)」から元の期日（その支払の日付より前でいちばん近いその日） */
-    const dueGuess = l => {
-      const m = (l.name || "").match(/[（(](\d{1,2})\/(\d{1,2})[）)]\s*$/);
-      if (!m) return null;
-      let y = Number(l.date.slice(0, 4));
-      const at = y => `${y}-${pad(Number(m[1]))}-${pad(Number(m[2]))}`;
-      if (at(y) >= l.date) y--;
-      return at(y);
-    };
-    all
-      .filter(d => d.status === "deferred")
-      .forEach(d => {
-        let l = d.deferredTo && byId.get(d.deferredTo);
-        if (!l || l.kind !== "late" || used.has(l.id)) l = all.find(x => x.kind === "late" && x.origin === d.id && !used.has(x.id));
-        ch.add(dropItem(d.id));
-        n++;
-        if (l) {
-          used.add(l.id);
-          const x = { ...l, name: base(d.name) || base(l.name), dueDate: d.date, bm: d.bm || ymOf(d.date), memo: [d.memo, l.memo].filter(Boolean).join(" / ") };
-          delete x.origin;
-          put(x);
-        } else {
-          /* 延滞分がない：元の請求をそのまま延滞（未払）に */
-          const x = { ...d, kind: "late", status: "planned", dueDate: d.date, bm: bmOf(d) };
-          delete x.deferredTo;
-          put(x);
-        }
-      });
-    all
-      .filter(l => l.kind === "late" && !used.has(l.id) && (l.origin || !l.dueDate || !l.bm || base(l.name) !== l.name))
-      .forEach(l => {
-        const due = l.dueDate || dueGuess(l) || l.date;
-        const x = { ...l, name: base(l.name) || l.name, dueDate: due, bm: l.bm || ymOf(due) };
-        delete x.origin;
-        put(x);
-        n++;
-      });
-    return { yms: [...ch].filter(Boolean), n };
-  }
-  /* 前の版で先の月まで保存していた予定（次の月度から先・仮のまま・手で直していない）を消す。見込みとしてその場で出る */
-  function dropPlans() {
-    const from = nextStart(),
-      ids = new Set(debtAccs().map(a => a.id));
-    const yms = [];
-    let n = 0;
-    for (const [ym, doc] of Object.entries(S.months)) {
-      const items = doc.items || [];
-      const keep = items.filter(i => !(ids.has(i.accountId) && i.status === "planned" && i.kind !== "late" && !i.fixed && !isPrepay(i) && i.date >= from));
-      if (keep.length === items.length) continue;
-      n += items.length - keep.length;
-      S.months[ym] = { items: keep };
-      yms.push(ym);
-    }
-    return { yms, n };
-  }
-  /* 前の版の繰上げ返済（名前・メモの文字で見分けていた）に印 prepay を付ける */
-  function markPrepay() {
-    const yms = [];
-    for (const [ym, doc] of Object.entries(S.months)) {
-      let ch = false;
-      const items = (doc.items || []).map(i => {
-        if (i.prepay || !(i.memo === "繰上げ返済" || /繰上げ返済$/.test(i.name || ""))) return i;
-        ch = true;
-        return { ...i, prepay: true };
-      });
-      if (ch) {
-        S.months[ym] = { items };
-        yms.push(ym);
-      }
-    }
-    return yms;
-  }
-  function chainOnce() {
-    if (S.chained || !S.db || !S.loaded.m || !S.loaded.a) return;
-    S.chained = true;
-    const sn = snapOf(Object.keys(S.months));
-    const mp = markPrepay();
-    if (mp.length) saveMonths(mp);
-    const up = unpair();
-    if (up.yms.length) {
-      saveMonths(up.yms);
-      toast(`延滞の記録を新しい形（1件）にまとめました：${up.n}件`, sn);
-    }
-    const dp = dropPlans();
-    if (dp.yms.length) {
-      saveMonths(dp.yms);
-      toast(`保存していた先の予定 ${dp.n}件を、その場で計算する見込みに切り替えました`, sn);
-    }
-  }
   const hasChain = id => allItems().some(i => i.accountId === id && i.status === "paid" && i.balanceBefore != null);
   /* 支払を保存したあと：つながりを入れ直し、残高が変わったら今後の予定も作り直す。保存は呼んだ側の月とあわせて */
   async function chainSave(ids, skipYms = []) {
@@ -2249,7 +2146,6 @@
       active: $("a-act").checked,
     };
     delete d.startBalance;
-    delete d.cap; // 前の版の「締め1回の上限」
     /* 元金・刻みを変えたときだけ、いまの残高を「毎月返す元金」の基準にする */
     const slSame = a.slideBal > 0 && d.principalPay === a.principalPay && d.slideStep === a.slideStep && d.slideDown === a.slideDown;
     d.slideBal = d.slideStep > 0 && d.slideDown > 0 ? (slSame ? a.slideBal : d.balance || 0) : null;
@@ -2323,47 +2219,6 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     toast("書き出しました");
-  }
-
-  /* 古いデータを消す：FIN.MIN_PERIOD の月度の初め（9/25）より前の支払・チャージ・借入と家計簿の明細。
-     残高は支払前残高を持っているのでそのまま（つなぎ直さない）。「元に戻す」あり */
-  function purgeOld() {
-    const from = minDate();
-    const its = allItems().filter(i => i.date < from);
-    const old = x => (x || []).filter(c => c.date < from).length;
-    const ch = accList().reduce((t, a) => t + old(a.charges), 0),
-      dr = accList().reduce((t, a) => t + old(a.draws), 0);
-    const kb = typeof items !== "undefined" ? items.filter(i => i.date < from).length : 0;
-    const li = [its.length ? `支払 ${its.length}件` : "", ch ? `チャージ ${ch}件` : "", dr ? `借入 ${dr}件` : "", kb ? `家計簿の明細 ${kb}件` : ""].filter(Boolean);
-    if (!li.length) return toast(`${md(from)}より前のデータはありません`);
-    openSheet(
-      `<div class="ad-top"><h3>${from.slice(0, 4)}年${md(from)}より前のデータを消す</h3><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
-  <ul class="imp-l">${li.map(x => `<li><span class="num">${x}</span></li>`).join("")}</ul>
-  <div class="actions"><div><button class="u-btn" id="purgeExp">先に書き出す</button></div><div><button class="u-btn txt" data-close="1">やめる</button><button class="u-btn pri danger" id="purgeGo">消す</button></div></div>`,
-      () => {
-        $("purgeExp").onclick = () => exportAll();
-        $("purgeGo").onclick = async e => {
-          if (!armed(e.currentTarget, "もう一度押すと消す")) return;
-          const ids = accList().filter(a => old(a.charges) || old(a.draws)).map(a => a.id);
-          const sn = snapOf(its.map(i => i._m), ids);
-          its.forEach(i => dropItem(i.id));
-          ids.forEach(id => {
-            const a = S.accounts[id];
-            S.accounts[id] = { ...a, ...(a.charges ? { charges: a.charges.filter(c => c.date >= from) } : {}), ...(a.draws ? { draws: a.draws.filter(c => c.date >= from) } : {}) };
-          });
-          const gone = typeof kbPurgeBefore === "function" ? kbPurgeBefore(from) : [];
-          closeSheet();
-          FIN.renderAll();
-          U.toast(`${md(from)}より前のデータを消しました`, {
-            undo: () => {
-              if (gone.length) kbPutBack(gone);
-              restoreSnap(sn);
-            },
-          });
-          await Promise.all([saveMonths(Object.keys(sn.m)), ...ids.map(saveAcc)]);
-        };
-      },
-    );
   }
 
   /* 書き出したファイルから支払い（支払い先・支払・振込・引落の方法）を戻す。家計簿は変えない。「元に戻す」で読み込む前に戻せる */
@@ -2599,7 +2454,6 @@
     else if (d.acc) openSchedule(d.acc);
     else if (t.id === "mAdd" || t.id === "mAccAdd") editAccount(null);
     else if (t.id === "mExport") exportAll();
-    else if (t.id === "mPurge") purgeOld();
     else if (t.id === "mImport" || t.id === "mImportA") $("mImportF").click();
     else if (t.id === "mSaveCfg") saveIncomeCfg();
     else if (d.rmm != null) removeMethod(Number(d.rmm));
@@ -2756,7 +2610,6 @@
   /* ===================== 起動 ===================== */
   S.fold = loadFold();
   try {
-    localStorage.removeItem("okane.paycache"); // 前の版の支払いの控え（いまは使わない）
   } catch (_) {}
   paintSave();
   /* クラウドに接続して、支払い先・支払・設定を読み込む（他の端末の変更もここで届く） */
@@ -2789,7 +2642,6 @@
         if (!S.loaded.a) return render();
         render();
         syncUse();
-        chainOnce();
       },
       () => status("支払い先データを読み込めませんでした。", true),
       { meta: true },
@@ -2811,7 +2663,6 @@
         paintSave();
         FIN.renderAll(); // 月度の選択肢に支払いの月も入れる
         syncUse(); // 家計簿の利用分を当月利用分に（変わったときだけ保存）
-        chainOnce();
       },
       () => status("支払データを読み込めませんでした。", true),
       { meta: true },

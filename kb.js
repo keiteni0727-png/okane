@@ -228,20 +228,6 @@ function save() {
   queuePush();
   FIN.pay.syncUse && FIN.pay.syncUse(); // つないだ支払い先の当月利用分を入れ直す
 }
-/* 古いデータを消す（設定のバックアップ）：date より前の明細を消して、消した明細を返す。kbPutBack で戻せる。レシート画像はほかが使っていなければ消す */
-function kbPurgeBefore(date) {
-  const gone = items.filter(i => i.date < date);
-  if (!gone.length) return gone;
-  items = items.filter(i => i.date >= date);
-  save();
-  gone.forEach(i => i.img && imgDrop(i.img));
-  return gone;
-}
-function kbPutBack(arr) {
-  const ids = new Set(items.map(i => i.id));
-  items = items.concat(arr.filter(i => !ids.has(i.id)));
-  save();
-}
 function saveMasterLocal() {
   lsSet(KMS, MASTER);
 }

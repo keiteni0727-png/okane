@@ -530,7 +530,6 @@ if (!MASTER) MASTER = { cats: CATS.map(mkE), mets: METHODS.map(mkE) };
 KS = normKS(lsGet(KKS, null)); // 家計簿の設定（固定費など。kb2.js）
 applyMaster();
 try {
-  localStorage.removeItem("kakeibo.rules.v1"); // 前の版の分類ルール（いまは使わない）
 } catch (_) {}
 {
   view.tab = "list"; // 開いたときはいつも家計簿の明細
