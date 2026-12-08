@@ -263,7 +263,7 @@ function renderList(mi) {
       if (entry.open && entry.rid === f.rid) return (html += entryHTML()); // レシートをまとめて編集中
       const mets = [...new Map(g.map(i => [i.method + "|" + (i.msub || ""), i])).values()];
       const on = g.every(i => ledger.sel.has(i.id));
-      html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="ico rc-ic" aria-hidden="true">🧾</span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${mets.map(i => `<span class="chip" style="${hs(i.method)}">${esc(metLabel(i.method, i.msub))}</span>`).join("")}${imgChip(f)}</span></div><span class="amt">${yen(sumOf(g))}</span></div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "")).join("")}</div></div>`;
+      html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="ico rc-ic" aria-hidden="true">🧾</span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${mets.map(i => `<span class="chip" style="${hs(i.method)}">${esc(metLabel(i.method, i.msub))}</span>`).join("")}</span></div><span class="amt">${yen(sumOf(g))}</span></div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "")).join("")}</div></div>`;
     });
   };
   [...days].sort().reverse().forEach(d => {
@@ -280,10 +280,8 @@ function itemHTML(i, rc) {
   const inRc = rc != null,
     memo = i.memo && i.memo !== i.category && i.memo !== i.sub && (!inRc || i.memo !== rc),
     cl = catLabel(i.category, i.sub);
-  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}</b><span class="i-s"><span class="chip" style="${hs(i.category)}">${esc(cl)}</span>${inRc ? "" : `<span class="chip" style="${hs(i.method)}">${esc(metLabel(i.method, i.msub))}</span>`}${inRc ? "" : imgChip(i)}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
+  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}</b><span class="i-s"><span class="chip" style="${hs(i.category)}">${esc(cl)}</span>${inRc ? "" : `<span class="chip" style="${hs(i.method)}">${esc(metLabel(i.method, i.msub))}</span>`}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
 }
-/* レシート画像がある明細の印（押すと画像を開く） */
-const imgChip = i => (i.img ? `<button type="button" class="rc-img" data-rcimg="${esc(i.img)}" aria-label="レシート画像を見る">📷</button>` : "");
 function fillMemos() {
   $("memos").innerHTML = recentMemos("", MEMO_LIST)
     .map(m => `<option value="${esc(m)}">`)

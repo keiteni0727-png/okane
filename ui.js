@@ -835,7 +835,7 @@ U.pick = (() => {
       .map(o => optRow(o, o.textContent))
       .join("");
   }
-  /* ---- 大分類 › 中分類（optgroup のある select）：PCはカーソルを当てた大分類の中分類を右に、スマホは押すと中分類へ ---- */
+  /* ---- 大分類 › 中分類（optgroup のある select）：PCはカーソルを止めた（か押した）大分類の中分類を右に、スマホは押すと中分類へ ---- */
   const CHEV = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
   let T = null, // [{o: 直の選択肢} | {g: 大分類, os: [中分類の選択肢]}]
     casG = -1; // 中分類を出している大分類
@@ -901,7 +901,7 @@ U.pick = (() => {
       /* PC：欄のすぐ下（下に場所がなければ上）に出す */
       const r = sel.getBoundingClientRect(),
         b = box.querySelector(".dd-box");
-      const w = cas ? Math.min(Math.max(r.width, 200), 260) + 220 : Math.min(Math.max(r.width, 220), 420);
+      const w = cas ? Math.min(Math.max(r.width, 240), 300) + 220 : Math.min(Math.max(r.width, 220), 420);
       b.style.width = w + "px";
       b.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
       const below = innerHeight - r.bottom - 12,
@@ -984,9 +984,16 @@ U.pick = (() => {
     true,
   );
   /* PC：大分類にカーソルを当てると、その中分類を右に出す */
+  /* 少しのあいだ止めたときだけ切り替える（中分類へ斜めに動かすときに、通った大分類で切り替わらないように）。押せばすぐ */
+  let hovT = 0;
   document.addEventListener("mouseover", e => {
     const g = e.target.closest && e.target.closest("#pkPop.popmode [data-pkg]");
-    if (g && +g.dataset.pkg !== casG) casPaint(+g.dataset.pkg);
+    if (!e.target.closest || !e.target.closest("#pkPop")) return;
+    clearTimeout(hovT);
+    if (g && +g.dataset.pkg !== casG) {
+      const gi = +g.dataset.pkg;
+      hovT = setTimeout(() => cur && casPaint(gi), 280);
+    }
   });
   /* キーボード：選択欄で Enter・Space・↑↓ を押すと開く。一覧の中は ↑↓・Home・End で移動、Escで閉じる。
      アプリ側の一覧（編集画面のプルダウン・絞り込みの選択肢）も同じ動き */

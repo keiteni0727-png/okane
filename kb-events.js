@@ -18,10 +18,8 @@ function blank() {
 /* ---------- 明細の削除 ---------- */
 function deleteItem(id) {
   snap();
-  const img = (items.find(i => i.id === id) || {}).img;
   items = items.filter(i => i.id !== id);
   save();
-  if (img) imgDrop(img);
   toast("削除しました", true);
   render();
 }
@@ -70,9 +68,7 @@ function applySel() {
 function deleteSel() {
   snap();
   const n = ledger.sel.size;
-  const imgs = items.filter(i => ledger.sel.has(i.id) && i.img).map(i => i.img);
   items = items.filter(i => !ledger.sel.has(i.id));
-  imgs.forEach(imgDrop);
   ledger.sel.clear();
   save();
   toast(n + "件を削除しました", true);
