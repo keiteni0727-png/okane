@@ -135,26 +135,27 @@
     const k = colKey(catOf(it));
     return k === "personal" ? "other" : k;
   };
-  /* その他の内容：エポスは家賃、ほかは当月利用分（入力では選ばない） */
-  const otherKind = acc => (acc && /エポス/.test(acc.name || "") ? "家賃" : "当月利用分");
-  /* 家賃の額：その支払のメモ（家賃：113,330）→ 元の請求（延滞にした分）のメモ → その支払い先で最後に分かっている家賃 */
+  /* 家賃（一緒に引かれる額）を分ける支払い先：支払い先に「一緒に引かれる額」があるか、前に家賃を分けた支払がある
+     （保存した otherRent か、取り込んだ履歴のメモ「家賃：113,330」）。その支払の「その他」を「家賃＋当月利用分」に分ける */
+  const memoRent = m => {
+    const mm = String(m || "").match(/家賃[：:]\s*([\d,]+)/);
+    return mm ? Number(mm[1].replace(/,/g, "")) : null;
+  };
+  const rentIn = x => x.otherRent ?? memoRent(x.memo);
+  const hasRent = a => !!a && (a.extra > 0 || allItems().some(x => x.accountId === a.id && rentIn(x) != null));
+  /* 家賃の額：その支払の額 → 支払い先の「一緒に引かれる額」→ その支払い先でいちばん近い日の支払の額 */
   function rentOf(i) {
-    const fromMemo = m => {
-      const mm = String(m || "").match(/家賃[：:]\s*([\d,]+)/);
-      return mm ? Number(mm[1].replace(/,/g, "")) : null;
-    };
-    let v = i.otherRent ?? fromMemo(i.memo);
-    if (v == null) {
-      const prev = allItems()
-        .filter(x => x.accountId === i.accountId && x.id !== i.id && (x.otherRent != null || fromMemo(x.memo) != null))
-        .sort((a, b) => (Math.abs(pd(a.date) - pd(i.date)) < Math.abs(pd(b.date) - pd(i.date)) ? -1 : 1))[0];
-      if (prev) v = prev.otherRent ?? fromMemo(prev.memo);
-    }
-    return v || 0;
+    if (rentIn(i) != null) return rentIn(i);
+    const a = S.accounts[i.accountId];
+    if (a && a.extra > 0) return a.extra;
+    const prev = allItems()
+      .filter(x => x.accountId === i.accountId && x.id !== i.id && rentIn(x) != null)
+      .sort((p, q) => Math.abs(pd(p.date) - pd(i.date)) - Math.abs(pd(q.date) - pd(i.date)))[0];
+    return prev ? rentIn(prev) : 0;
   }
-  /* その他の内訳の表示：エポスは「家賃 ¥x・当月 ¥y」、ほかは「当月利用分」 */
+  /* その他の内訳の表示：家賃を分ける支払い先は「家賃 ¥x・当月 ¥y」、ほかは「当月利用分」 */
   function otherSplit(i, acc, withAmt) {
-    if (otherKind(acc) !== "家賃") return withAmt ? `当月利用分 <b class="num">${yen(i.other)}</b>` : "当月利用分";
+    if (!hasRent(acc)) return withAmt ? `当月利用分 <b class="num">${yen(i.other)}</b>` : "当月利用分";
     let rent = i.otherRent,
       use = i.otherUse;
     if (rent == null) {
@@ -1188,18 +1189,18 @@
     }
     const x = splitOf(it, a);
     const total = it.status === "paid" ? (it.paidAmount ?? it.amount) : it.amount;
-    const kind = otherKind(a);
-    /* エポス：家賃と当月利用分に分ける（取り込んだ分はメモの「家賃：113,330」から） */
+    const rentK = hasRent(a);
+    /* 家賃と当月利用分に分ける */
     let rent = it.otherRent,
       use = it.otherUse;
-    if (kind === "家賃" && rent == null) {
+    if (rentK && rent == null) {
       rent = Math.min(rentOf(it), x.other || 0);
       use = Math.max(0, (x.other || 0) - rent);
     }
     /* 家計簿の支払い方法をこの支払い先につないでいれば、その支払日に払う分（締めまでに使った額） */
     const kbUse = FIN.kb.cardBill ? FIN.kb.cardBill(a.id, it.date) : null;
     const bbDef = bbDefault(it, a);
-    return { debt: true, bbDef, toRevo: it.toRevo || 0, revoOk: a.category === "card", balanceBefore: bbOf(it), total, other: x.other, otherKind: kind, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, kbUse, ...late };
+    return { debt: true, bbDef, toRevo: it.toRevo || 0, revoOk: a.category === "card", balanceBefore: bbOf(it), total, other: x.other, rentK, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, kbUse, ...late };
   }
   /* 支払前残高の決め方（ここだけ）
      支払済：前の支払済の「支払前残高 − 元金」＋リボに回した額（rechain が入れ直す）。なければ、いまの残高（＋この支払の元金）
@@ -1375,9 +1376,9 @@
   ${f("-pr", "元金", m.principal)}
   <div class="field"><label for="${P}-in">利息<small class="lauto">自動</small><button type="button" class="lautov num" id="${P}-inauto" hidden></button></label><input type="number" id="${P}-in" inputmode="numeric" value="${m.interest ?? ""}"></div>
   <div class="field"><label for="${P}-bb">支払前残高</label><input type="number" id="${P}-bb" inputmode="numeric" data-def="${m.bbDef ?? ""}" value="${m.balanceBefore ?? ""}"></div>
-  ${f("-oth", "当月利用分", (m.otherKind === "家賃" ? m.otherUse : m.other) || "", "", "0")}
+  ${f("-oth", "当月利用分", (m.rentK ? m.otherUse : m.other) || "", "", "0")}
   ${m.revoOk || m.toRevo ? `<div class="field"><label for="${P}-rv">リボに回した</label><input type="number" id="${P}-rv" inputmode="numeric" placeholder="0" data-v="${m.toRevo || 0}" value="${m.toRevo || ""}"></div>` : ""}
-  ${m.otherKind === "家賃" ? f("-rent", "家賃", m.otherRent || "", "", "0") : ""}
+  ${m.rentK ? f("-rent", "家賃", m.otherRent || "", "", "0") : ""}
   ${feeHTML(P, m)}
   <div class="afsum full"><span>リボ <b class="num" id="${P}-revo"></b></span><span>支払後の残高 <b class="num" id="${P}-aft"></b></span></div>
   ${m.kbUse ? `<div class="note full kbuse">家計簿の「${esc(m.kbUse.n)}」では ${md(m.kbUse.start)}〜${md(m.kbUse.end)}の分が <b class="num">${yen(m.kbUse.v)}</b>${m.kbUse.open ? "（まだ締め前・いまの時点）" : ""}<button type="button" class="u-btn txt sm" data-kbuse="${P}-oth" data-v="${m.kbUse.v}">入れる</button></div>` : ""}
@@ -1698,7 +1699,7 @@
     const ctx = { f, it, plan, fixed: plan ? !!it.fixed || !!opt.fix : !!it.fixed, accChangedTo: null, moneyDirty: false };
     openSheet(editItemHTML(ctx), () => {
       const mountMoney = m => {
-        $("e-money").innerHTML = moneyFlat("e", { otherKind: otherKind(S.accounts[$("e-acc")?.value] || S.accounts[it.accountId]), ...m }, "") + `<div class="after full" id="e-after" hidden></div>`;
+        $("e-money").innerHTML = moneyFlat("e", { rentK: hasRent(S.accounts[$("e-acc")?.value] || S.accounts[it.accountId]), ...m }, "") + `<div class="after full" id="e-after" hidden></div>`;
         moneyWire("e", {
           acc: () => S.accounts[$("e-acc").value],
           date: () => $("e-date").value,
@@ -2344,7 +2345,7 @@
   /* ===================== 家計簿の利用分を、仮の支払予定の「当月利用分」に入れる =====================
      締め日を決めた支払い先で、家計簿の支払い方法をその支払い先につないでいるとき（kb.js の KS.mlink）。
      請求の月（bm）の「払う月」前の締め日までの1か月分を入れる。確定した予定・支払済・延滞分は変えない。
-     エポスのように家賃もいっしょに引かれる支払い先は「家賃＋利用分」 */
+     家賃もいっしょに引かれる支払い先（hasRent）は「家賃＋利用分」 */
   const closeOn = (ym, day) => {
     const [y, m] = ym.split("-").map(Number);
     return `${ym}-${pad(Math.min(day, daysIn(y, m)))}`;
@@ -2363,8 +2364,8 @@
     if (it.status !== "planned" || it.fixed || it.kind === "late") return false;
     const [s, e] = useRange(a, bmOf(it));
     const v = FIN.kb.useFor(a.id, s, e);
-    const rentK = otherKind(a) === "家賃";
-    const rent = rentK ? (it.otherRent ?? rentOf(it) ?? 0) : 0;
+    const rentK = hasRent(a);
+    const rent = rentK ? rentOf(it) : 0;
     const no = rent + Math.max(0, v - (it.toRevo || 0)); // リボに回した分は当月利用分から引く
     const use = no - rent;
     if ((it.other || 0) === no && (!rentK || it.otherUse === use)) return false;
