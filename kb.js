@@ -197,7 +197,7 @@ function saveDayFold() {
 const graph = { by: "category", per: "3", sel: "", m: "" }; // 集計の単位・期間・絞り込んだ項目・選んだ月/日
 /* 設定 */
 const setting = {
-  tab: "home", // 設定の画面 home（一覧）/ cats / mets / fix / sub / kexp / inc / paym / gen / exp
+  tab: "home", // 設定の画面 home（一覧）/ cats / mets / fix / sub / kexp / inc / paym / exp
   kind: "cats", // マスタの種類 cats / mets
   merge: null, // マスタの統合の確認 {kind, old, nn}
   edit: { master: false, paym: false }, // 右上の「編集」を押しているか（行ごとの変更・削除を出す）

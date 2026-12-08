@@ -745,8 +745,6 @@ body.sel .kb .totop{opacity:0;transform:translateY(10px);pointer-events:none}
 .kb .pmr .mn{font-weight:700}
 .kb .pmr .mv{width:36px;height:36px;padding:0;font-size:var(--fs-l)}
 .kb .pmadd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;width:100%;margin-top:6px}
-.kb .pgen{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}
-.kb .pgen input{width:180px}
 .kb #pmsg:empty{display:none}
 
 /* ヘッダー：月度の名前が少し長いので、狭い画面では文字を小さくして1行に収める */

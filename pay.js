@@ -316,31 +316,35 @@
     const r = s.rows;
     return { months: monthsOf(r), end: r.length ? r[r.length - 1].date : null, stalled: s.stalled };
   }
-  /* 見込み：支払を保存していない月の予定を、返済予定表からその場で作る（保存しない）。
+  /* 見込み：支払を保存していない月の予定を、その場で作る（保存しない）。
+     返済中の支払い先は返済予定表から。家賃など一緒に引かれる額（完済後も続く）と、定額の支払い先（毎月の支払額）は毎月その額。
      確定・支払う・編集などで保存したときに、その1件だけ本当の支払になる（putItem で virt を外して新しい id にする） */
   function virtItems(s, e) {
     const out = [];
-    for (const a of debtAccs()) {
-      const rows = (S.sched[a.id] || schedule(a)).rows.filter(r => !r.fixed && r.date >= s && r.date <= e);
-      const done = new Set();
+    const from = periodRange(periodOf(today()))[0];
+    for (const a of accList().filter(x => x.active !== false)) {
+      const debt = hasBal(a);
       const mk = (bm, date, x) => {
         const it = { id: `v-${a.id}-${bm}`, virt: true, name: a.name, accountId: a.id, category: a.category, kind: "normal", date, bm, method: a.method || "", status: "planned", memo: "", ...x };
-        useFill(a, it);
+        if (debt) useFill(a, it);
         out.push(it);
       };
-      rows.forEach(r => {
-        done.add(r.bm);
-        mk(r.bm, r.date, { amount: r.payment + (a.extra || 0), principal: r.principal, interest: r.interest, other: a.extra || 0, balanceBefore: r.before });
-      });
-      /* 家賃などの「それ以外の支払額」は、リボを完済したあとも毎月続ける */
-      if (a.extra > 0) {
-        const have = new Set(allItems().filter(i => i.accountId === a.id && !isPrepay(i)).map(bmOf));
-        for (let ym = addMonths(ymOf(s), -1); ym <= ymOf(e); ym = addMonths(ym, 1)) {
-          const [y, m] = ym.split("-").map(Number);
-          const d = bizDay(`${ym}-${pad(Math.min(a.payDay || DEFAULT_ACC_DAY, daysIn(y, m)))}`);
-          if (d < s || d > e || d < periodRange(periodOf(today()))[0] || done.has(ym) || have.has(ym)) continue;
-          mk(ym, d, { amount: a.extra, principal: 0, interest: 0, other: a.extra, balanceBefore: 0 });
-        }
+      const done = new Set();
+      if (debt)
+        (S.sched[a.id] || schedule(a)).rows
+          .filter(r => !r.fixed && r.date >= s && r.date <= e)
+          .forEach(r => {
+            done.add(r.bm);
+            mk(r.bm, r.date, { amount: r.payment + (a.extra || 0), principal: r.principal, interest: r.interest, other: a.extra || 0, balanceBefore: r.before });
+          });
+      const per = debt ? a.extra || 0 : isDebt(a) ? 0 : a.payment || 0;
+      if (!(per > 0)) continue;
+      const have = new Set(allItems().filter(i => i.accountId === a.id && !isPrepay(i)).map(bmOf));
+      for (let ym = addMonths(ymOf(s), -1); ym <= ymOf(e); ym = addMonths(ym, 1)) {
+        const [y, m] = ym.split("-").map(Number);
+        const d = bizDay(`${ym}-${pad(Math.min(a.payDay || DEFAULT_ACC_DAY, daysIn(y, m)))}`);
+        if (d < s || d > e || d < from || done.has(ym) || have.has(ym)) continue;
+        mk(ym, d, debt ? { amount: per, principal: 0, interest: 0, other: per, balanceBefore: 0 } : { amount: per, principal: null, interest: null, other: null, balanceBefore: null });
       }
     }
     return out;
@@ -1134,10 +1138,6 @@
       .join("");
     if (document.activeElement?.id !== "mIncome") $("mIncome").value = S.cfg.income ?? "";
     if (document.activeElement?.id !== "mPayday") $("mPayday").value = S.cfg.payday ?? DEFAULT_PAYDAY;
-    if (!$("mGenMonth").value) {
-      const last = Object.keys(S.months).sort().pop();
-      $("mGenMonth").value = last ? addMonths(last, 1) : addMonths(ymOf(today()), 1);
-    }
   }
   /* ---------- シート（下から出るポップアップ） ---------- */
   /* シートを開いている間は後ろの画面を動かさない（共通部品 U.lock） */
@@ -2098,88 +2098,7 @@
     toast("書き出しました");
   }
 
-  /* ---------- 設定：支払予定の作り直し・作成、収入と給料日、支払方法 ---------- */
-  async function genMonth(ym) {
-    const have = new Set(
-      allItems()
-        .filter(i => i.kind !== "late" && bmOf(i) === ym)
-        .map(i => i.accountId),
-    );
-    const [y, m] = ym.split("-").map(Number);
-    const last = daysIn(y, m);
-    const add = accList()
-      .filter(
-        a =>
-          a.active !== false &&
-          a.payDay &&
-          !have.has(a.id) &&
-          (a.payment || a.principalPay) &&
-          (isFlat(a) ? a.balance > 0 : a.repayType === "none" || a.balance > 0 || a.extra > 0),
-      )
-      .map(a => {
-        const date = bizDay(`${ym}-${pad(Math.min(a.payDay, last))}`);
-        const debt = hasBal(a) && a.balance > 0;
-        if (isDebt(a) && !debt)
-          return {
-            id: uid(),
-            name: a.name,
-            accountId: a.id,
-            category: a.category,
-            kind: "normal",
-            amount: a.extra,
-            principal: 0,
-            interest: 0,
-            other: a.extra,
-            balanceBefore: 0,
-            date,
-            method: a.method || "",
-            status: "planned",
-            memo: "",
-          };
-        // 返済予定表にその月の行があれば、その月の残高・利息・元金を使う（返済額をふやす計画・それまでの返済も入る）
-        const row = debt ? schedule(a).rows.find(r => !r.fixed && r.bm === ym) : null;
-        const bal = row ? row.before : a.balance;
-        const sv = stepVal(a, ym, bal);
-        let int = row ? row.interest : debt ? interestFor(bal, isDebt(a) ? a.rate : 0, date) : null;
-        let pr = row
-          ? row.principal
-          : a.repayType === "principal" || isFlat(a)
-            ? Math.min(sv, bal)
-            : a.repayType === "level"
-              ? Math.max(0, Math.min(bal, sv - int))
-              : null;
-        if (!row && a.repayType === "level") int = Math.min(int, sv); // 返済額が利息より少ないときも、マイナスにしない
-        return {
-          id: uid(),
-          name: a.name,
-          accountId: a.id,
-          category: a.category,
-          kind: "normal",
-          amount: debt ? pr + int + (a.extra || 0) : a.payment,
-          principal: pr,
-          interest: int,
-          other: debt ? a.extra || 0 : null,
-          balanceBefore: debt ? bal : null,
-          date,
-          method: a.method || "",
-          status: "planned",
-          memo: "",
-        };
-      });
-    if (!add.length) {
-      status(`${ymLabel(ym)}に作成できる支払はありませんでした。`);
-      return;
-    }
-    const ch = new Set();
-    add.forEach(x => {
-      x.bm = ym;
-      ch.add(putItem(x));
-    });
-    render();
-    await saveMonths([...ch]);
-    status(`${ymLabel(ym)}の支払予定を${add.length}件作成しました。`);
-    $("mGenMonth").value = addMonths(ym, 1);
-  }
+  /* ---------- 設定：収入と給料日、支払方法 ---------- */
   function saveIncomeCfg() {
     S.cfg = {
       ...S.cfg,
@@ -2309,10 +2228,7 @@
     else if (d.acc) openSchedule(d.acc);
     else if (t.id === "mAdd" || t.id === "mAccAdd") editAccount(null);
     else if (t.id === "mExport") exportAll();
-    else if (t.id === "mGen") {
-      const m = $("mGenMonth").value;
-      if (m) genMonth(m);
-    } else if (t.id === "mSaveCfg") saveIncomeCfg();
+    else if (t.id === "mSaveCfg") saveIncomeCfg();
     else if (d.rmm != null) removeMethod(Number(d.rmm));
   });
 

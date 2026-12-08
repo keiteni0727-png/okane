@@ -594,16 +594,15 @@ const SET_IC = {
   inc: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
   pacc: '<rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M2.5 10.5h19M6.5 15h4M6 3.5h12"/>',
   paym: '<path d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
-  gen: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v4M10 15h4"/>',
   save: '<path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/><path d="m9.5 13.5 2 2 3.5-4"/>',
   out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>',
   exp: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 17v3h16v-3"/>',
 };
 const setIc = k => `<svg class="seti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_IC[k]}</svg>`;
 const SET_CV = `<svg class="setcv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
-const SET_PG = { home: "設定", cats: "分類", mets: "支払い方法", fix: "固定費", sub: "中分類", kexp: "家計簿の書き出し", inc: "収入と給料日", pacc: "支払い先", paym: "支払い方法", gen: "支払予定の作成", exp: "分析用に書き出す" };
+const SET_PG = { home: "設定", cats: "分類", mets: "支払い方法", fix: "固定費", sub: "中分類", kexp: "家計簿の書き出し", inc: "収入と給料日", pacc: "支払い先", paym: "支払い方法", exp: "分析用に書き出す" };
 const SET_EDIT = { cats: "master", mets: "master", paym: "paym" };
-const PAY_PG = ["inc", "pacc", "paym", "gen", "exp"];
+const PAY_PG = ["inc", "pacc", "paym", "exp"];
 /* 設定の一覧（家計簿の設定・支払い管理の設定・共通） */
 function renderSetHome() {
   const th = U.theme();
@@ -613,7 +612,7 @@ function renderSetHome() {
   $("st-home").innerHTML = `<div class="setsec">家計簿の設定</div>
     <div class="setgrp">${row("cats", "分類", CATS.length)}${row("mets", "支払い方法", METHODS.length)}${row("fix", "固定費", typeof fixSummary === "function" ? fixSummary() : "")}${row("kexp", "家計簿の書き出し", "設定と明細を1つのファイルに")}</div>
     <div class="setsec">支払い・返済の設定</div>
-    <div class="setgrp">${row("inc", "収入と給料日", `${cfg.income ? yen(cfg.income) + "・" : ""}${FIN.paydayNum()}日`)}${row("pacc", "支払い先", (FIN.pay.accCount && FIN.pay.accCount()) || 0)}${row("paym", "支払い方法", (cfg.methods || []).length)}${row("gen", "支払予定の作成", "定額の支払")}${row("exp", "分析用に書き出す", "支払い・家計簿")}</div>
+    <div class="setgrp">${row("inc", "収入と給料日", `${cfg.income ? yen(cfg.income) + "・" : ""}${FIN.paydayNum()}日`)}${row("pacc", "支払い先", (FIN.pay.accCount && FIN.pay.accCount()) || 0)}${row("paym", "支払い方法", (cfg.methods || []).length)}${row("exp", "分析用に書き出す", "支払い・家計簿")}</div>
     <div class="setsec">共通</div>
     <div class="setgrp"><div class="setrow static">${setIc("theme")}<span class="setl">テーマ</span><div class="seg thseg" role="group" aria-label="テーマ">${[["auto", "自動"], ["light", "ライト"], ["dark", "ダーク"]].map(([v, l]) => `<button type="button" data-theme="${v}"${th === v ? ' aria-current="page"' : ""}>${l}</button>`).join("")}</div></div>
     <div class="setrow static">${setIc("save")}<span class="setl">保存と同期</span><span class="setv"><span class="${sv ? sv.className : "savest"}">${sv ? esc(sv.textContent) : ""}</span></span></div><button type="button" class="setrow danger" data-logout="1">${setIc("out")}<span class="setl">ログアウト</span></button></div>`;
