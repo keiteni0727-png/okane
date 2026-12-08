@@ -107,6 +107,11 @@ input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-ou
 @keyframes ddup{from{transform:translateY(40px);opacity:.6}}
 html.pkopen,html.pkopen body{overflow:hidden}
 #pkPop{position:fixed;inset:0;z-index:85;font:var(--fs-l)/1.5 var(--u-f);color:var(--u-ink)}
+#pkPop .dd-scrim{position:absolute;inset:0;background:transparent}
+#pkPop.sheetmode .dd-scrim{background:var(--u-scrim)}
+#pkPop .dd-box{position:absolute;display:flex;flex-direction:column;background:var(--u-surface);color:var(--u-ink);border:1px solid var(--u-line);border-radius:var(--r-m);box-shadow:var(--u-shadow);overflow:hidden;animation:fdrop .14s ease-out}
+#pkPop.sheetmode .dd-box{left:0;right:0;bottom:0;max-height:min(78vh,620px);border-radius:var(--r-l) var(--r-l) 0 0;border-width:1px 0 0;box-shadow:none;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));animation:ddup .2s ease-out}
+#pkPop .dd-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .dd-h{display:flex;align-items:center;gap:8px;padding:14px 12px 8px 16px}
 .dd-h b{flex:1;font-size:var(--fs-l)}
 /* 一覧は中だけスクロール（下から出るシートも、欄のすぐ下に出す形も） */
