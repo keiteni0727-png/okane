@@ -1421,13 +1421,13 @@ const UI = {};
       b.classList.add("pop-m");
       const w = b.offsetWidth,
         h = b.offsetHeight;
-      /* data-calcside の枠（家計簿の明細の入力欄など）：下の選ぶボタンを隠さないよう、枠の右横に出す（入らなければいつもどおり） */
+      /* data-calcside の枠（家計簿の明細の入力欄・支払の編集のシートなど）：下の選ぶボタンを隠さないよう、枠の右横に出す（入らなければいつもどおり） */
       const side = el.closest("[data-calcside]");
       if (side) {
         const sr = side.getBoundingClientRect();
         if (sr.right + w + 12 <= innerWidth - 8) {
           b.style.left = sr.right + 12 + "px";
-          b.style.top = Math.max(8, Math.min(sr.top, innerHeight - h - 8)) + "px";
+          b.style.top = Math.max(8, Math.min(Math.max(sr.top, el.getBoundingClientRect().top - 40), innerHeight - h - 8)) + "px";
           return;
         }
       }
