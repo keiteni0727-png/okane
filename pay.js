@@ -1136,20 +1136,20 @@
     const dOf = i => (i.draw ? i.date : i.paidDate || i.date);
     const dr = loan ? drawsOf(acc).map(x => ({ ...x, draw: true })) : [];
     const list = [...(f === "draw" ? [] : paid), ...(f === "pay" ? [] : dr)].sort((x, y) => (dOf(y) < dOf(x) ? -1 : dOf(y) > dOf(x) ? 1 : x.draw ? 1 : -1));
-    const tl = k => (loan ? `<i class="tx-l ${k}">${k === "draw" ? "借入" : "返済"}</i>` : "");
+    const tl = k => (loan ? `<i class="tx-l ${k === "draw" ? "drw" : "rep"}">${k === "draw" ? "借入" : "返済"}</i>` : "");
     const head = loan
-      ? `<div class="tx-bar"><div class="u-seg" role="group" aria-label="絞り込み">${[["all", "すべて"], ["pay", "返済"], ["draw", "借入"]].map(([k, l]) => `<button type="button" data-txf="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div><button type="button" class="u-btn sm" data-drawadd="1">＋ 借入</button></div>${
-          S.ad && S.ad.form
-            ? `<div class="tx-form"><input type="date" id="d-date" value="${today()}" max="${today()}" aria-label="借りた日"><input type="number" id="d-amt" inputmode="numeric" placeholder="借りた金額" aria-label="借りた金額"><button type="button" class="u-btn sm pri" data-dsave="1">記録</button><button type="button" class="u-btn sm txt" data-dcancel="1">やめる</button></div>`
-            : ""
-        }`
+      ? `<div class="tx-bar"><div class="u-seg" role="group" aria-label="絞り込み">${[["all", "すべて"], ["pay", "返済"], ["draw", "借入"]].map(([k, l]) => `<button type="button" data-txf="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div><button type="button" class="u-btn sm" data-drawadd="1">＋ 借入</button></div>${S.ad && S.ad.form === "new" ? drawForm(null) : ""}`
       : "";
     if (!list.length) return `${head}<div class="empty">${f === "draw" ? "借入の記録はまだありません" : "支払いの履歴はまだありません"}</div>`;
-    const drawRow = x => `<div class="adc-r draw">
+    const drawRow = x => {
+      if (S.ad && S.ad.form === x.id) return drawForm(x);
+      const b = drawBal(acc, x);
+      return `<button type="button" class="adc-r draw" data-dedit="${esc(x.id)}">
         <span class="adc-d num">${tl("draw")}${md2(x.date)}</span>
-        <span class="adc-m">${x.memo ? esc(x.memo) : ""}</span>
-        <span class="adc-a num">＋${yen(x.amount)}<button type="button" class="u-btn sm txt danger" data-ddel="${esc(x.id)}">削除</button></span>
-      </div>`;
+        <span class="adc-m num">${b != null ? `<span>残高 ${n0(b)} → <b>${n0(b + (x.amount || 0))}</b></span>` : ""}${x.memo ? `<span>${esc(x.memo)}</span>` : ""}</span>
+        <span class="adc-a num">＋${yen(x.amount)}</span>
+      </button>`;
+    };
     const rowOf = i => {
       if (i.draw) return drawRow(i);
       const d = i.paidDate || i.date;
@@ -1178,6 +1178,22 @@
       if (!isF(`hist:${acc ? acc.id : ""}:${yr}`)) h += rowOf(i);
     });
     return `${head}<div class="adc-list">${h}</div>`;
+  }
+  /* 借入の入力欄（x なしは新しく記録。あれば直す・削除） */
+  const drawForm = x => `<div class="tx-form"><input type="date" id="d-date" value="${x ? x.date : today()}" max="${today()}" aria-label="借りた日"><input type="number" id="d-amt" inputmode="numeric" placeholder="借りた金額" aria-label="借りた金額" value="${x ? x.amount : ""}"><div class="tx-fb">${x ? `<button type="button" class="u-btn sm danger" data-ddel="${esc(x.id)}">削除</button>` : ""}<button type="button" class="u-btn sm txt" data-dcancel="1">やめる</button><button type="button" class="u-btn sm pri" data-dsave="${x ? esc(x.id) : "new"}">${x ? "保存" : "記録"}</button></div></div>`;
+  /* 借りる前の残高：前の支払の「支払前残高 − 元金」＋その後この借入までに借りた額（前の支払がなければ、最初の支払の支払前残高から引いて出す） */
+  function drawBal(acc, x) {
+    const sd = drawsOf(acc)
+      .slice()
+      .sort((p, q) => (p.date < q.date ? -1 : p.date > q.date ? 1 : 0));
+    const k = sd.findIndex(d => d.id === x.id);
+    const paid = allItems().filter(i => i.accountId === acc.id && i.status === "paid" && i.balanceBefore != null);
+    const p = paid.filter(i => i.date < x.date).pop();
+    const sum = fn => sd.reduce((t, d, j) => t + (fn(d, j) ? d.amount || 0 : 0), 0);
+    if (p) return Math.max(0, p.balanceBefore - prOf(p, acc)) + sum((d, j) => j < k && d.date > p.date);
+    const f = paid[0];
+    if (f) return f.balanceBefore - sum((d, j) => j >= k && d.date <= f.date);
+    return (acc.balance || 0) - sum((d, j) => j >= k);
   }
   /* 借入を記録・削除する：残高のつながりを入れ直して保存し、「元に戻す」を出す */
   async function saveDraws(id, next, msg) {
@@ -2511,7 +2527,10 @@
       S.ad.f = d.txf;
       renderAcc();
     } else if (d.drawadd && S.ad) {
-      S.ad.form = !S.ad.form;
+      S.ad.form = S.ad.form === "new" ? false : "new";
+      renderAcc();
+    } else if (d.dedit && S.ad) {
+      S.ad.form = d.dedit;
       renderAcc();
     } else if (d.dcancel && S.ad) {
       S.ad.form = false;
@@ -2522,10 +2541,13 @@
         date = $("d-date").value;
       if (!(amt > 0) || !date) return toast("日付と金額を入れてください");
       S.ad.form = false;
-      saveDraws(id, [...drawsOf(S.accounts[id]), { id: uid(), date, amount: amt }], `${md(date)}の借入 ${yen(amt)} を記録しました`);
+      const l = drawsOf(S.accounts[id]);
+      if (d.dsave === "new") saveDraws(id, [...l, { id: uid(), date, amount: amt }], `${md(date)}の借入 ${yen(amt)} を記録しました`);
+      else saveDraws(id, l.map(x => (x.id === d.dsave ? { ...x, date, amount: amt } : x)), "借入を直しました");
     } else if (d.ddel && S.ad) {
       if (!armed(t, "もう一度押すと削除")) return;
       const id = S.ad.id;
+      S.ad.form = false;
       saveDraws(id, drawsOf(S.accounts[id]).filter(x => x.id !== d.ddel), "借入を削除しました");
     }
     /* 残高と計画・支払い先の画面 */ else if (d.editacc) editAccount(d.editacc);

@@ -611,10 +611,10 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .tx-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;padding:10px;border-radius:var(--r-m);background:var(--u-chip)}
 .pay .tx-form input{flex:1 1 40%;min-width:0;height:var(--h-s)}
 .pay .tx-l{font-style:normal;font-size:var(--fs-xs);font-weight:700;border-radius:4px;padding:1px 5px;margin-right:4px}
-.pay .tx-l.pay{color:var(--u-ok);background:color-mix(in srgb,var(--u-ok) 12%,transparent)}
-.pay .tx-l.draw{color:var(--u-accent);background:color-mix(in srgb,var(--u-accent) 12%,transparent)}
-.pay .adc-r.draw{cursor:default}
-.pay .adc-r.draw .adc-a{display:flex;align-items:center;gap:4px;color:var(--u-accent)}
+.pay .tx-l.rep{color:var(--u-ok);background:color-mix(in srgb,var(--u-ok) 12%,transparent)}
+.pay .tx-l.drw{color:var(--u-accent);background:color-mix(in srgb,var(--u-accent) 12%,transparent)}
+.pay .adc-r.draw .adc-a{color:var(--u-accent)}
+.pay .tx-fb{display:flex;gap:8px;margin-left:auto}
 .pay .imp-p{margin:4px 0 0;font-size:var(--fs-s);color:var(--u-sub)}
 .pay .imp-l{list-style:none;margin:8px 0;padding:0}
 .pay .imp-l li{display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid var(--u-soft);font-size:var(--fs-base)}
