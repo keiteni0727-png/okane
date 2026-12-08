@@ -616,7 +616,7 @@ function renderSetHome() {
   $("st-home").innerHTML = `<div class="setsec">家計簿の設定</div>
     <div class="setgrp">${row("cats", "分類", CATS.length)}${row("mets", "支払い方法", METHODS.length)}${row("fix", "固定費", typeof fixSummary === "function" ? fixSummary() : "")}${row("kexp", "家計簿の書き出し", "設定と明細を1つのファイルに")}</div>
     <div class="setsec">支払い・返済の設定</div>
-    <div class="setgrp">${row("inc", "収入と給料日", `${cfg.income ? yen(cfg.income) + "・" : ""}${FIN.paydayNum()}日`)}${row("pacc", "支払い先", (FIN.pay.accCount && FIN.pay.accCount()) || 0)}${row("paym", "支払い方法", (cfg.methods || []).length)}${row("gen", "支払予定の作成", "作り直す・作成")}${row("imp", "Notionから取り込む", "支払いの履歴")}${row("exp", "分析用に書き出す", "支払い・家計簿")}</div>
+    <div class="setgrp">${row("inc", "収入と給料日", `${cfg.income ? yen(cfg.income) + "・" : ""}${FIN.paydayNum()}日`)}${row("pacc", "支払い先", (FIN.pay.accCount && FIN.pay.accCount()) || 0)}${row("paym", "支払い方法", (cfg.methods || []).length)}${row("gen", "支払予定の作成", "定額の支払")}${row("imp", "Notionから取り込む", "支払いの履歴")}${row("exp", "分析用に書き出す", "支払い・家計簿")}</div>
     <div class="setsec">共通</div>
     <div class="setgrp"><div class="setrow static">${setIc("theme")}<span class="setl">テーマ</span><div class="seg thseg" role="group" aria-label="テーマ">${[["auto", "自動"], ["light", "ライト"], ["dark", "ダーク"]].map(([v, l]) => `<button type="button" data-theme="${v}"${th === v ? ' aria-current="page"' : ""}>${l}</button>`).join("")}</div></div>
     <div class="setrow static">${setIc("save")}<span class="setl">保存と同期</span><span class="setv"><span class="${sv ? sv.className : "savest"}">${sv ? esc(sv.textContent) : ""}</span></span></div><button type="button" class="setrow danger" data-logout="1">${setIc("out")}<span class="setl">ログアウト</span></button></div>`;

@@ -20,7 +20,6 @@
   const MGMT_START = "2026-10-01"; // この日以降の支払から管理
   const DEFAULT_PAYDAY = 25; // 給料日の既定値（設定で変えられる）
   const DEFAULT_ACC_DAY = 27; // 支払い先の支払日の既定値
-  const REGEN_MONTHS = 36; // 支払予定を作り直す期間（月）
   const SCHEDULE_MAX = 600; // 返済予定表を計算する最大の回数
   const KFOLD = "shiharai.fold"; // 折りたたみの開閉（この端末だけに保存）
   const FOLD_DEF = { "g-personal": true, "g-other": true, "g-regular": true }; // 支払い先の区分ごとの折りたたみ。true＝最初は閉じておく
@@ -111,13 +110,21 @@
     for (const [ym, doc] of Object.entries(S.months)) (doc.items || []).forEach(it => out.push({ ...it, _m: ym }));
     return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   }
+  /* その期間の支払（保存した支払＋見込み） */
   function itemsIn(s, e) {
-    return allItems().filter(i => i.date >= s && i.date <= e);
+    return [...allItems().filter(i => i.date >= s && i.date <= e), ...virtItems(s, e)].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   }
   function findItem(id) {
     for (const [ym, doc] of Object.entries(S.months)) {
       const i = (doc.items || []).findIndex(x => x.id === id);
       if (i >= 0) return { ym, i, it: doc.items[i] };
+    }
+    /* 見込み（v-支払い先-月）：まだ保存していない */
+    const m = /^v-(.+)-(\d{4}-\d{2})$/.exec(id || "");
+    if (m) {
+      const [y, mo] = m[2].split("-").map(Number);
+      const it = virtItems(`${m[2]}-01`, `${addMonths(m[2], 1)}-${pad(daysIn(y, mo === 12 ? 1 : mo + 1))}`).find(x => x.id === id);
+      if (it) return { ym: ymOf(it.date), i: -1, it };
     }
     return null;
   }
@@ -214,26 +221,13 @@
   function schedule(a, opt = {}) {
     if (!a || !a.balance || a.balance <= 0 || !hasBal(a)) return { rows: [], stalled: false };
     const rate = isDebt(a) ? a.rate : 0; // 定額（利息なし）は利息なし
-    // 今期までに登録済みの未払と延滞分を先に反映し、次の給料日以降は残高・年利・支払い先の設定の条件で計算する
-    // 延滞分（元金がわかるもの）は、払えばその分だけ残高が減るので、期日に返済として入れる
-    const from = nextStart();
-    const ev = allItems().filter(
-      i =>
-        i.accountId === a.id &&
-        i.status === "planned" &&
-        i.id !== opt.skip &&
-        (i.date < from || i.manual || i.kind === "late"),
-    );
-    // 次の給料日以降に手で直した（確定した）支払がある月は、その支払がその月の返済。同じ月の返済を二重に数えない
-    const evBM = new Set(ev.filter(i => i.kind !== "late" && i.date >= from).map(bmOf));
-    /* 延滞した支払は、元の月（bm）の返済 */
-    allItems()
-      .filter(i => i.accountId === a.id && i.id !== opt.skip && i.kind === "late")
-      .forEach(i => evBM.add(bmOf(i)));
-    /* 次の給料日以降でもう払った（延滞にした）月も、その月の返済は済み（元金はいまの残高から引いてある） */
-    allItems()
-      .filter(i => i.accountId === a.id && i.id !== opt.skip && i.kind !== "late" && i.status !== "planned" && i.date >= from)
-      .forEach(i => evBM.add(bmOf(i)));
+    /* 保存してある未払（確定・延滞・繰上げ返済など）は期日に返済として入れる。保存してある支払がない月だけ、
+       いまの月度から先を残高・年利・支払い先の設定の条件で計算する（見込み。保存はしない） */
+    const from = periodRange(periodOf(today()))[0];
+    const mine = allItems().filter(i => i.accountId === a.id && i.id !== opt.skip);
+    const ev = mine.filter(i => i.status === "planned");
+    /* 支払を保存してある月（支払済・スキップ・延滞の元の月も）は、その支払がその月の返済。繰上げ返済は月の返済に数えない */
+    const evBM = new Set(mine.filter(i => !isPrepay(i)).map(bmOf));
     const slot = ym => {
       const [y, m] = ym.split("-").map(Number);
       return bizDay(`${ym}-${pad(Math.min(a.payDay || DEFAULT_ACC_DAY, daysIn(y, m)))}`);
@@ -319,93 +313,34 @@
     const r = s.rows;
     return { months: monthsOf(r), end: r.length ? r[r.length - 1].date : null, stalled: s.stalled };
   }
-  // 次の給料日以降の支払予定を、支払い先ごとの返済予定表から作り直す（延滞分・支払済・手入力の支払い先なしの支払はそのまま）
-  function regenFuture(ids, months = REGEN_MONTHS) {
-    const from = nextStart();
-    const lim = addMonths(ymOf(from), months);
-    const accs = debtAccs().filter(a => !ids || ids.includes(a.id));
-    const set = new Set(accs.map(a => a.id));
-    if (ids) ids.forEach(id => set.add(id));
-    const touched = new Set();
-    for (const [ym, doc] of Object.entries(S.months)) {
-      if (ym < ymOf(from)) continue;
-      const items = doc.items || [];
-      const keep = items.filter(
-        i => !(set.has(i.accountId) && i.kind !== "late" && i.status === "planned" && !i.manual && i.date >= from),
-      );
-      if (keep.length !== items.length) {
-        S.months[ym] = { items: keep };
-        touched.add(ym);
-      }
-    }
-    for (const a of accs) {
-      const rows = schedule(a).rows;
+  /* 見込み：支払を保存していない月の予定を、返済予定表からその場で作る（保存しない）。
+     確定・支払う・編集などで保存したときに、その1件だけ本当の支払になる（putItem で virt を外して新しい id にする） */
+  function virtItems(s, e) {
+    const out = [];
+    for (const a of debtAccs()) {
+      const rows = (S.sched[a.id] || schedule(a)).rows.filter(r => !r.fixed && r.date >= s && r.date <= e);
       const done = new Set();
-      const keptBM = new Set(
-        allItems()
-          .filter(i => i.accountId === a.id)
-          .map(bmOf),
-      ); // 支払済・延滞した（元の月）月は作らない
-      rows
-        .filter(r => !r.fixed && r.date >= from && r.bm < lim)
-        .forEach(r => {
-          done.add(r.bm);
-          if (keptBM.has(r.bm)) return;
-          touched.add(
-            putItem({
-              id: uid(),
-              name: a.name,
-              accountId: a.id,
-              category: a.category,
-              kind: "normal",
-              amount: r.payment + (a.extra || 0),
-              principal: r.principal,
-              interest: r.interest,
-              other: a.extra || 0,
-              balanceBefore: r.before,
-              date: r.date,
-              bm: r.bm,
-              method: a.method || "",
-              status: "planned",
-              memo: "",
-              applied: false,
-              source: "plan",
-            }),
-          );
-        });
-      // 家賃などの「それ以外の支払額」は、リボを完済したあとも毎月続ける
+      const mk = (bm, date, x) => {
+        const it = { id: `v-${a.id}-${bm}`, virt: true, name: a.name, accountId: a.id, category: a.category, kind: "normal", date, bm, method: a.method || "", status: "planned", memo: "", applied: false, source: "plan", ...x };
+        useFill(a, it);
+        out.push(it);
+      };
+      rows.forEach(r => {
+        done.add(r.bm);
+        mk(r.bm, r.date, { amount: r.payment + (a.extra || 0), principal: r.principal, interest: r.interest, other: a.extra || 0, balanceBefore: r.before });
+      });
+      /* 家賃などの「それ以外の支払額」は、リボを完済したあとも毎月続ける */
       if (a.extra > 0) {
-        const day = a.payDay || DEFAULT_ACC_DAY;
-        let ym = ymOf(from);
-        for (; ym < lim; ym = addMonths(ym, 1)) {
+        const have = new Set(allItems().filter(i => i.accountId === a.id && !isPrepay(i)).map(bmOf));
+        for (let ym = addMonths(ymOf(s), -1); ym <= ymOf(e); ym = addMonths(ym, 1)) {
           const [y, m] = ym.split("-").map(Number);
-          const d = bizDay(`${ym}-${pad(Math.min(day, daysIn(y, m)))}`);
-          if (d < from || done.has(ym) || keptBM.has(ym)) continue;
-          touched.add(
-            putItem({
-              id: uid(),
-              name: a.name,
-              accountId: a.id,
-              category: a.category,
-              kind: "normal",
-              amount: a.extra,
-              principal: 0,
-              interest: 0,
-              other: a.extra,
-              balanceBefore: 0,
-              date: d,
-              bm: ym,
-              method: a.method || "",
-              status: "planned",
-              memo: "",
-              applied: false,
-              source: "plan",
-            }),
-          );
+          const d = bizDay(`${ym}-${pad(Math.min(a.payDay || DEFAULT_ACC_DAY, daysIn(y, m)))}`);
+          if (d < s || d > e || d < periodRange(periodOf(today()))[0] || done.has(ym) || have.has(ym)) continue;
+          mk(ym, d, { amount: a.extra, principal: 0, interest: 0, other: a.extra, balanceBefore: 0 });
         }
       }
     }
-    return [...touched].sort();
+    return out;
   }
   /* 家賃などの返済以外の請求は完済後も続くので含めない */
   function regPay(a) {
@@ -477,7 +412,7 @@
     return { rows, now, last, curPay, curInt, y1, marks, next, start };
   }
   /* ---------- 返済の進み具合（やる気が続くように：返した額・残り日数・減らせた利息） ---------- */
-  const isPrepay = i => i.memo === "繰上げ返済" || /繰上げ返済$/.test(i.name || "");
+  const isPrepay = i => i.memo === "繰上げ返済" || /繰上げ返済$/.test(i.name || ""); // 計画から足した繰上げ返済（月の返済とは別）
   /* 支払い先ごと：管理を始めてから返した元金（残高に反映済みの支払済）と、そのときの残高 */
   /* 取り込んだ履歴（imported）も含める。支払前残高（balanceBefore）が前回の「残高−元金」より増えていたら、
      追加借入・リボの増加として「増えた額」に数える。返した割合＝返した元金 ÷（はじめの残高＋増えた額） */
@@ -579,6 +514,10 @@
 
   /* ---------- 支払の追加・削除（S.months の中だけ。保存は別） ---------- */
   function putItem(it) {
+    if (it.virt) {
+      it = { ...it, id: uid() }; // 見込みを保存するときは本当の支払にする
+      delete it.virt;
+    }
     const ym = ymOf(it.date);
     if (!S.months[ym]) S.months[ym] = { items: [] };
     const arr = [...(S.months[ym].items || [])];
@@ -591,7 +530,7 @@
   }
   function dropItem(id) {
     const f = findItem(id);
-    if (!f) return null;
+    if (!f || f.i < 0) return null; // 見込みは保存していない
     S.months[f.ym] = { items: S.months[f.ym].items.filter(x => x.id !== id) };
     return f.ym;
   }
@@ -1230,11 +1169,10 @@
       else delete S.accounts[id];
     }
     const ids = Object.keys(sn.a).filter(id => isDebt(S.accounts[id]));
-    const rg = ids.length ? regenFuture(ids) : [];
     render();
     toast("元に戻しました");
     await Promise.all([
-      saveMonths([...new Set([...Object.keys(sn.m), ...rg])]),
+      saveMonths(Object.keys(sn.m)),
       ...Object.entries(sn.a).map(([id, v]) => (v ? saveAcc(id) : deleteAcc(id))),
     ]);
   }
@@ -1370,6 +1308,22 @@
       });
     return { yms: [...ch].filter(Boolean), n };
   }
+  /* 前の版で先の月まで保存していた予定（次の月度から先・仮のまま・手で直していない）を消す。見込みとしてその場で出る */
+  function dropPlans() {
+    const from = nextStart(),
+      ids = new Set(debtAccs().map(a => a.id));
+    const yms = [];
+    let n = 0;
+    for (const [ym, doc] of Object.entries(S.months)) {
+      const items = doc.items || [];
+      const keep = items.filter(i => !(ids.has(i.accountId) && i.status === "planned" && i.kind !== "late" && !i.fixed && !i.manual && !isPrepay(i) && i.date >= from));
+      if (keep.length === items.length) continue;
+      n += items.length - keep.length;
+      S.months[ym] = { items: keep };
+      yms.push(ym);
+    }
+    return { yms, n };
+  }
   function chainOnce() {
     if (S.chained || !S.db || !S.loaded.m || !S.loaded.a) return;
     S.chained = true;
@@ -1378,6 +1332,11 @@
     if (up.yms.length) {
       saveMonths(up.yms);
       toast(`延滞の記録を新しい形（1件）にまとめました：${up.n}件`, sn);
+    }
+    const dp = dropPlans();
+    if (dp.yms.length) {
+      saveMonths(dp.yms);
+      toast(`保存していた先の予定 ${dp.n}件を、その場で計算する見込みに切り替えました`, sn);
     }
     chainSave(debtAccs().map(a => a.id));
   }
@@ -1391,7 +1350,6 @@
       r.yms.forEach(y => yms.add(y));
       if (r.acc) {
         accs.push(id);
-        regenFuture([id]).forEach(y => yms.add(y));
       }
     });
     if (yms.size || accs.length) render();
@@ -1615,7 +1573,7 @@
             document.querySelectorAll("#sheetHost [data-pp]").forEach(e => (e.hidden = !e.dataset.pp.split(" ").includes(k)));
           }),
       );
-      $("u-del").onclick = e => armed(e.target, "もう一度押すと削除") && deleteItem(id);
+      if ($("u-del")) $("u-del").onclick = e => armed(e.target, "もう一度押すと削除") && deleteItem(id);
       $("u-acc").addEventListener("change", e => ($("u-catf").hidden = !!S.accounts[e.target.value]));
     }, true);
   }
@@ -1653,11 +1611,10 @@
     delete n._m;
     const ym = putItem(n);
     const bc = debt && bbSync(n, a);
-    const rg = bc ? regenFuture([it.accountId]) : [];
     closeSheet();
     render();
     toast(`✓ ${esc(it.name)} を ${yen(mv.amount)} で確定しました`, sn);
-    await Promise.all([saveMonth(ym), bc ? saveAcc(it.accountId) : null, rg.length ? saveMonths(rg.filter(x => x !== ym)) : null]);
+    await Promise.all([saveMonth(ym), bc ? saveAcc(it.accountId) : null]);
   }
   /* 確定を「仮」に戻す（金額はそのまま） */
   async function unfix(id) {
@@ -1740,7 +1697,7 @@
     <div class="field"><label for="d-memo">メモ</label><input id="d-memo" value="${esc(it.memo)}" placeholder="例：10/6電話 10/26支払で約束"></div>
   </div></div>
   <div data-pp="skip" hidden><div class="form af"><div class="field af2"><label for="k-memo">メモ</label><input id="k-memo" value="${esc(it.memo)}"></div></div></div>
-  <div class="actions"><div><button type="button" class="u-btn danger" id="u-del" data-pp="pay plan">削除</button></div><div>${it.fixed ? "" : `<button type="button" class="u-btn" id="p-fix" data-pp="pay">確定</button>`}<button type="button" class="u-btn pri" id="p-ok" data-pp="pay">支払済にする</button><button type="button" class="u-btn pri" id="p-save" data-pp="plan" hidden>予定を保存</button><button type="button" class="u-btn pri" id="p-defer" data-pp="late" hidden>延滞にする</button><button type="button" class="u-btn pri" id="p-skip" data-pp="skip" hidden>スキップする</button></div></div>`;
+  <div class="actions"><div>${it.virt ? "" : `<button type="button" class="u-btn danger" id="u-del" data-pp="pay plan">削除</button>`}</div><div>${it.fixed ? "" : `<button type="button" class="u-btn" id="p-fix" data-pp="pay">確定</button>`}<button type="button" class="u-btn pri" id="p-ok" data-pp="pay">支払済にする</button><button type="button" class="u-btn pri" id="p-save" data-pp="plan" hidden>予定を保存</button><button type="button" class="u-btn pri" id="p-defer" data-pp="late" hidden>延滞にする</button><button type="button" class="u-btn pri" id="p-skip" data-pp="skip" hidden>スキップする</button></div></div>`;
   }
   /* 延滞分の振込先（支払い先の設定で登録）。項目ごとにコピーできる */
   function bankHTML(it, a) {
@@ -1802,11 +1759,10 @@
     }
     const ym = putItem(n);
     const bc = debt && bbSync(n, a);
-    const rg = bc ? regenFuture([it.accountId]) : [];
     closeSheet();
     render();
     toast(`${esc(it.name)} を ${yen(mv.amount)}${date !== it.date ? `・${md(date)}` : ""} に変更しました`, sn);
-    await Promise.all([saveMonth(ym), ym !== f.ym ? saveMonth(f.ym) : null, bc ? saveAcc(it.accountId) : null, rg.length ? saveMonths(rg.filter(x => x !== ym && x !== f.ym)) : null]);
+    await Promise.all([saveMonth(ym), ym !== f.ym ? saveMonth(f.ym) : null, bc ? saveAcc(it.accountId) : null]);
   }
   /* 「支払済にする」：返済中の支払い先なら元金の分だけ残高を減らし、今後の予定を作り直す */
   async function payDone({ f, it, a, debt }) {
@@ -1869,14 +1825,12 @@
       acc = true;
     }
     const ym = putItem(nit);
-    const rg = acc ? regenFuture([it.accountId]) : [];
     render();
     toast(`${esc(it.name)} を未払に戻しました`, sn);
     await Promise.all([
       chainSave([it.accountId], [ym]),
       saveMonth(ym),
       acc ? saveAcc(it.accountId) : null,
-      rg.length ? saveMonths(rg.filter(x => x !== ym)) : null,
     ]);
   }
 
@@ -1929,11 +1883,10 @@
     const o = { ...it, status: "skipped", skippedAt: today(), memo: memo ?? it.memo };
     delete o._m;
     const ym = putItem(o);
-    const rg = it.accountId ? regenFuture([it.accountId]) : [];
     closeSheet();
     render();
     toast(`${esc(it.name)} をスキップしました`, sn);
-    await saveMonths([...new Set([ym, ...rg])]);
+    await saveMonth(ym);
   }
   async function unskip(id) {
     const f = findItem(id);
@@ -1944,11 +1897,10 @@
     delete o.skippedAt;
     delete o._m;
     const ym = putItem(o);
-    const rg = it.accountId ? regenFuture([it.accountId]) : [];
     closeSheet();
     render();
     toast(`${esc(it.name)} のスキップを取り消しました`, sn);
-    await saveMonths([...new Set([ym, ...rg])]);
+    await saveMonth(ym);
   }
 
   /* ---------- 削除 ---------- */
@@ -1966,7 +1918,6 @@
         acc = true;
       }
     }
-    const rg = acc ? regenFuture([it.accountId]) : [];
     closeSheet();
     render();
     toast(`${esc(it.name)} を削除しました`, sn);
@@ -1974,7 +1925,6 @@
       chainSave([it.accountId], [ym]),
       saveMonth(ym),
       acc ? saveAcc(it.accountId) : null,
-      rg.length ? saveMonths(rg.filter(x => x !== ym)) : null,
     ]);
   }
 
@@ -2057,7 +2007,7 @@
             : "支払い先を変更しました。金額はそのままです（保存すると反映されます）";
         }
       });
-      if (f) $("e-del").onclick = e => armed(e.target, "もう一度押すと削除") && deleteItem(it.id);
+      if ($("e-del")) $("e-del").onclick = e => armed(e.target, "もう一度押すと削除") && deleteItem(it.id);
       $("e-save").onclick = e => moneyOk("e", e.currentTarget) && saveItem(ctx);
     }, true);
   }
@@ -2088,7 +2038,7 @@
     `<div class="field af2"><input id="e-memo" value="${esc(it.memo)}" aria-label="メモ"></div>`,
     "nl",
   )}
-  <div class="actions"><div>${f ? '<button class="u-btn danger" id="e-del">この支払を削除</button>' : ""}</div><div><button class="u-btn txt" data-close="1">キャンセル</button><button class="u-btn pri" id="e-save">保存</button></div></div>`;
+  <div class="actions"><div>${f && !it.virt ? '<button class="u-btn danger" id="e-del">この支払を削除</button>' : ""}</div><div><button class="u-btn txt" data-close="1">キャンセル</button><button class="u-btn pri" id="e-save">保存</button></div></div>`;
   }
   /* 保存：支払済の元金が変わったら、残高に反映済みの分を戻してから引き直す */
   async function saveItem(ctx) {
@@ -2134,7 +2084,6 @@
     if (n.status === "paid" && isFlat(a)) flatPaid(n, a);
     const ym = putItem(n);
     const bc = n.status === "planned" && ctx.moneyDirty && isDebt(a) && bbSync(n, a);
-    const rg = bc ? regenFuture([accountId]) : [];
     S.period = periodOf(date);
     closeSheet();
     FIN.renderAll();
@@ -2144,7 +2093,6 @@
       saveMonth(ym),
       old && old !== ym ? saveMonth(old) : null,
       bc ? saveAcc(accountId) : null,
-      rg.length ? saveMonths(rg.filter(x => x !== ym && x !== old)) : null,
       ch,
     ]);
   }
@@ -2299,11 +2247,9 @@
     const aid = id || "a" + Date.now().toString(36);
     if (!id) d.order = accList().length;
     S.accounts[aid] = d;
-    const ch = regenFuture([aid]);
     closeSheet();
     render();
-    await Promise.all([saveAcc(aid), saveMonths(ch)]);
-    if (ch.length) toast(`${esc(name)}の今後の支払予定を作り直しました`);
+    await saveAcc(aid);
     syncUse();
   }
 
@@ -2369,13 +2315,6 @@
   }
 
   /* ---------- 設定：支払予定の作り直し・作成、収入と給料日、支払方法 ---------- */
-  function regenAll() {
-    const before = JSON.parse(JSON.stringify(S.months));
-    const ch = regenFuture(null);
-    const sn = { m: Object.fromEntries(ch.map(ym => [ym, before[ym] || null])), a: {} };
-    render();
-    saveMonths(ch).then(ok => ok && toast("今後の支払予定を作り直しました", sn));
-  }
   async function genMonth(ym) {
     const have = new Set(
       allItems()
@@ -2592,7 +2531,6 @@
     /* 残高と計画・支払い先の画面 */ else if (d.editacc) editAccount(d.editacc);
     else if (d.acc) openSchedule(d.acc);
     else if (t.id === "mAdd" || t.id === "mAccAdd") editAccount(null);
-    /* 設定 */ else if (t.id === "mRegen") regenAll();
     else if (t.id === "mExport") exportAll();
     else if (t.id === "mGen") {
       const m = $("mGenMonth").value;
@@ -2643,6 +2581,25 @@
     s.setDate(s.getDate() + 1);
     return [ds(s), end];
   }
+  /* 仮の予定（見込みも）の当月利用分を、つないだ家計簿の締めまでの利用分にする。変えたら true */
+  function useFill(a, it) {
+    if (!(a.close > 0) || !FIN.kb.useFor || !FIN.kb.linksOf || !FIN.kb.linksOf(a.id).length) return false;
+    if (it.status !== "planned" || it.fixed || it.kind === "late") return false;
+    const [s, e] = useRange(a, bmOf(it));
+    const v = FIN.kb.useFor(a.id, s, e);
+    const rentK = otherKind(a) === "家賃";
+    const rent = rentK ? (it.otherRent ?? rentOf(it) ?? 0) : 0;
+    const no = rent + Math.max(0, v - (it.toRevo || 0)); // リボに回した分は当月利用分から引く
+    const use = no - rent;
+    if ((it.other || 0) === no && (!rentK || it.otherUse === use)) return false;
+    it.amount = Math.max(0, (it.amount || 0) - (it.other || 0) + no);
+    it.other = no;
+    if (rentK) {
+      it.otherRent = rent;
+      it.otherUse = use;
+    }
+    return true;
+  }
   let useT = 0;
   function syncUse() {
     clearTimeout(useT);
@@ -2651,28 +2608,9 @@
   function syncUseNow() {
     if (!S.db || !S.loaded.m || !S.loaded.a || !FIN.kb.useFor || !FIN.kb.ready()) return; // 家計簿・支払いの両方がクラウドから届いてから
     const touched = new Set();
-    accList().forEach(a => {
-      if (!(a.close > 0) || !FIN.kb.linksOf(a.id).length) return;
-      Object.keys(S.months).forEach(ym =>
-        (S.months[ym].items || []).forEach(it => {
-          if (it.accountId !== a.id || it.status !== "planned" || it.fixed || it.kind === "late") return;
-          const [s, e] = useRange(a, bmOf(it));
-          const v = FIN.kb.useFor(a.id, s, e);
-          const rentK = otherKind(a) === "家賃";
-          const rent = rentK ? (it.otherRent ?? rentOf(it) ?? 0) : 0;
-          const no = rent + Math.max(0, v - (it.toRevo || 0)); // リボに回した分は当月利用分から引く
-          const use = no - rent;
-          if ((it.other || 0) === no && (!rentK || it.otherUse === use)) return;
-          it.amount = Math.max(0, (it.amount || 0) - (it.other || 0) + no);
-          it.other = no;
-          if (rentK) {
-            it.otherRent = rent;
-            it.otherUse = use;
-          }
-          touched.add(ym);
-        }),
-      );
-    });
+    accList().forEach(a =>
+      Object.keys(S.months).forEach(ym => (S.months[ym].items || []).forEach(it => it.accountId === a.id && useFill(a, it) && touched.add(ym))),
+    );
     if (!touched.size) return;
     saveMonths([...touched]);
     render();
