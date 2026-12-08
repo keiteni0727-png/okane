@@ -16,6 +16,8 @@
   const COLS = ["card", "loan", "other"];
   const COL_L = { card: "カード", loan: "ローン", other: "後払い・定額など" };
   const MGMT_START = "2026-10-01"; // この日以降の支払から管理
+  /* 集計・履歴に入れるいちばん前の日（FIN.MIN_PERIOD の月度の初め。前のデータは消さずに残し、利息の計算には使う） */
+  const minDate = () => periodRange(FIN.MIN_PERIOD)[0];
   const DEFAULT_PAYDAY = 25; // 給料日の既定値（設定で変えられる）
   const DEFAULT_ACC_DAY = 27; // 支払い先の支払日の既定値
   const SCHEDULE_MAX = 600; // 返済予定表を計算する最大の回数
@@ -1094,7 +1096,7 @@
     const r = s.rows;
     const end = r.length && r[r.length - 1].after === 0 ? r[r.length - 1].date : null;
     const paid = allItems()
-      .filter(i => i.accountId === id && (i.date >= FIN.MIN_PERIOD + "-01" || i.imported) && (i.status === "paid" || i.status === "skipped")) // 下の「支払った」「うち利息」と同じ範囲（スキップも履歴に出す）
+      .filter(i => i.accountId === id && (i.date >= minDate() || i.imported) && (i.status === "paid" || i.status === "skipped")) // 下の「支払った」「うち利息」と同じ範囲（スキップも履歴に出す）
       .sort((x, y) => ((y.paidDate || y.date) < (x.paidDate || x.date) ? -1 : 1));
     /* 今後の予定・返済計画は「計画」にまとめたので、ここは履歴だけ */
     /* 予定：返済予定表の行（保存した未払と見込み）を2027年の末まで */
@@ -1102,11 +1104,11 @@
     const body = accHistHTML(paid, a, plans);
     /* 2026年1月時点の残高：その月以降でいちばん早い支払の支払前残高（なければ、いまの残高＋支払済の元金） */
     const hist = allItems()
-      .filter(i => i.accountId === id && i.balanceBefore != null && i.date >= FIN.MIN_PERIOD + "-01" && i.status === "paid")
+      .filter(i => i.accountId === id && i.balanceBefore != null && i.date >= minDate() && i.status === "paid")
       .sort((x, y) => (x.date < y.date ? -1 : 1));
     const b0 = hist.length ? hist[0].balanceBefore : null;
     const dec = b0 != null ? b0 - (a.balance || 0) : null;
-    const ints = allItems().filter(i => i.accountId === id && i.status === "paid" && i.date >= FIN.MIN_PERIOD + "-01");
+    const ints = allItems().filter(i => i.accountId === id && i.status === "paid" && i.date >= minDate());
     const intPaid = ints.reduce((t, i) => t + (i.interest || 0) + (i.lateFee || 0), 0);
     const payPaid = ints.reduce((t, i) => t + ((i.paidAmount ?? i.amount) || 0), 0);
     const pg = hasBal(a) ? progressOf(a) : null;
@@ -1117,7 +1119,7 @@
       b0 != null ? [`${ymLabel(ymOf(hist[0].date))}の残高`, yen(b0)] : null,
       dec != null ? ["そこから減った", `${dec >= 0 ? "−" : "＋"}${yen(Math.abs(dec))}`] : null,
       ["支払った", yen(payPaid)],
-      drawsOf(a).length ? ["借りた", yen(drawsOf(a).filter(x => x.date >= FIN.MIN_PERIOD + "-01").reduce((t, x) => t + (x.amount || 0), 0))] : null,
+      drawsOf(a).length ? ["借りた", yen(drawsOf(a).filter(x => x.date >= minDate()).reduce((t, x) => t + (x.amount || 0), 0))] : null,
       ["うち利息", yen(intPaid)],
     ].filter(Boolean);
     box.innerHTML = `<div class="adc">

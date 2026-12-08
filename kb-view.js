@@ -128,7 +128,7 @@ function periodChoices(shown) {
     ...(FIN.pay.months ? FIN.pay.months() : []),
   ].sort();
   const hi = [shiftM(cur, 12), shown || view.month].sort().pop();
-  const lo = [all[0], FIN.MIN_PERIOD].sort().pop(); // 2026年1月より前へは行かない
+  const lo = [all[0], FIN.MIN_PERIOD].sort().pop(); // 9/25の月度より前へは行かない
   const out = [];
   for (let m = hi; m >= lo && out.length < 120; m = shiftM(m, -1)) out.push(m);
   return out;
