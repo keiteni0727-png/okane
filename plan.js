@@ -342,8 +342,6 @@
       method: a.method || "振込",
       status: "planned",
       memo: "繰上げ返済",
-      applied: false,
-      source: "plan",
     };
     const sm = p.putItem(it);
     p.render();

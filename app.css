@@ -444,7 +444,6 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .mtag{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);font-weight:700;padding:1px 7px;border-radius:var(--r-s);background:var(--u-chip);color:var(--u-ink);white-space:nowrap;font-family:var(--u-f)}
 .pay .mtag b{font-family:var(--u-num);font-weight:600}
 .pay .memo-tag{font-size:var(--fs-xs);font-weight:700;padding:1px 7px;border-radius:var(--r-s);background:var(--u-chip);color:var(--u-sub);white-space:nowrap}
-.pay .edited{font-size:var(--fs-xs);color:var(--u-acct);font-weight:400}
 .pay .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:var(--fs-s);align-items:center}
 .pay .legend span{display:flex;align-items:center;gap:6px}
 .pay .dot{width:10px;height:3px;display:inline-block;border-radius:var(--r-s)}
@@ -850,7 +849,6 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .pay .chip{font-size:var(--fs-s)}
   .pay .mtag{font-size:var(--fs-s)}
   .pay .memo-tag{font-size:var(--fs-s)}
-  .pay .edited{font-size:var(--fs-m)}
   .pay .legend{font-size:var(--fs-base)}
   .pay table{font-size:var(--fs-l)}
   .pay th{font-size:var(--fs-m)}

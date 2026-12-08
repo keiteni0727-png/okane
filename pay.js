@@ -197,7 +197,7 @@
     if (!base || !rate || !due || !payDate) return 0;
     return Math.floor((((base * rate) / 100) * daysBetween(due, payDate)) / 365);
   }
-  const lateOf = mv => ("lateFee" in mv ? { lateFee: mv.lateFee, lateFeeManual: mv.lateFeeManual } : {});
+  const lateOf = mv => ("lateFee" in mv ? { lateFee: mv.lateFee } : {});
   /* 金額の仮・確定：予定（planned）は毎月すべて「仮」から始まり、明細どおりの金額を確かめたら「確定」（fixed） */
   const isKari = i => i.status === "planned" && !i.fixed;
   const fxTag = i => (i.status !== "planned" ? "" : i.fixed ? '<span class="fxt ok">確定</span>' : '<span class="fxt kari">仮</span>');
@@ -321,7 +321,7 @@
       const rows = (S.sched[a.id] || schedule(a)).rows.filter(r => !r.fixed && r.date >= s && r.date <= e);
       const done = new Set();
       const mk = (bm, date, x) => {
-        const it = { id: `v-${a.id}-${bm}`, virt: true, name: a.name, accountId: a.id, category: a.category, kind: "normal", date, bm, method: a.method || "", status: "planned", memo: "", applied: false, source: "plan", ...x };
+        const it = { id: `v-${a.id}-${bm}`, virt: true, name: a.name, accountId: a.id, category: a.category, kind: "normal", date, bm, method: a.method || "", status: "planned", memo: "", ...x };
         useFill(a, it);
         out.push(it);
       };
@@ -418,7 +418,7 @@
      追加借入・リボの増加として「増えた額」に数える。返した割合＝返した元金 ÷（はじめの残高＋増えた額） */
   function progressOf(a) {
     const its = allItems()
-      .filter(i => i.accountId === a.id && i.status === "paid" && (i.applied || i.imported))
+      .filter(i => i.accountId === a.id && i.status === "paid")
       .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
     const paid = its.reduce((t, i) => t + prOf(i, a), 0);
     const pre = its.filter(isPrepay).reduce((t, i) => t + (i.principal || 0), 0);
@@ -876,7 +876,7 @@
     const d = def ? i.dueDate : i.date;
     return `<div class="row st-${st}${over ? " over" : ""}${!def && isKari(i) ? " kari" : ""}" data-edit="${i.id}" role="button" tabindex="0">
       <span class="sico" aria-hidden="true">${ico}</span>
-      <div class="rmain"><div class="nm">${showDate ? `<span class="rdate num">${md(d)}（${wd(d)}）</span>` : ""}<span class="rname">${esc(i.name)}</span>${!def && i.manual && i.status === "planned" ? '<span class="edited" title="金額を変更済み">✎</span>' : ""}${def ? "" : fxTag(i)}</div>
+      <div class="rmain"><div class="nm">${showDate ? `<span class="rdate num">${md(d)}（${wd(d)}）</span>` : ""}<span class="rname">${esc(i.name)}</span>${def ? "" : fxTag(i)}</div>
       <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${!def && i.status === "planned" ? `<span class="fxs">${fxTag(i)}</span>` : ""}${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div>${!def && i.accountId && (i.principal || i.interest) ? `<div class="rbd"><span class="pr">元金 <b class="num">${yen(i.principal || 0)}</b></span><span class="in">利息 <b class="num">${yen((i.interest || 0) + (i.lateFee || 0))}</b>${i.lateFee ? `<small>（延滞 ${yen(i.lateFee)}）</small>` : ""}</span>${i.other ? `<span class="ot">${otherSplit(i, S.accounts[i.accountId], true)}</span>` : ""}${i.balanceBefore != null ? `<span class="bb">残高 ${yen(i.balanceBefore)} → <b class="num">${yen(Math.max(0, i.balanceBefore - (i.principal || 0)))}</b></span>` : ""}</div>` : ""}</div>
       <div class="rright"><div class="amt">${yen(amtOf(i))}</div>${!def && i.status === "planned" ? fxBtn(i) : ""}<span class="rgo" aria-hidden="true">›</span></div>
     </div>`;
@@ -1205,31 +1205,30 @@
       .filter(i => i.accountId === it.accountId && i.id !== it.id && i.balanceBefore != null && i.status === "paid" && (i.date < it.date || (i.date === it.date && (it.status !== "paid" || (i.paidDate || "") < (it.paidDate || "")))))
       .sort((x, y) => (x.date !== y.date ? (x.date < y.date ? 1 : -1) : (x.paidDate || "") < (y.paidDate || "") ? 1 : -1))[0];
     if (p) return Math.max(0, p.balanceBefore - prOf(p, a)) + (it.toRevo || 0);
-    return it.balanceBefore ?? (a.balance || 0) + (it.applied ? it.principal || 0 : 0) + (it.toRevo || 0);
+    return it.balanceBefore ?? (a.balance || 0) + (it.status === "paid" ? it.principal || 0 : 0) + (it.toRevo || 0);
   }
   /* 定額（利息なし）の支払を支払済にしたとき：元金＝払った額（延滞利息を除く）、支払前残高は前の支払からつなぐ */
   function flatPaid(n, a) {
     n.principal = Math.max(0, ((n.paidAmount ?? n.amount) || 0) - (n.lateFee || 0));
     n.interest = 0;
     if (n.balanceBefore == null) n.balanceBefore = prevBal(n, a);
-    n.applied = true;
   }
   /* 支払前残高を直したら、それがいちばん新しい支払なら支払い先の残高も合わせる（リボを増やして残高が変わったときなど）。合わせたら true */
   function bbSync(n, a) {
     if (!isDebt(a) || n.balanceBefore == null) return false;
     const id = n.accountId,
       its = allItems().filter(i => i.accountId === id && i.id !== n.id);
-    if (its.some(i => i.applied && i.date > n.date)) return false;
+    if (its.some(i => i.status === "paid" && i.date > n.date)) return false;
     if (n.status === "planned" && its.some(i => i.status === "planned" && i.kind !== "late" && i.date < n.date)) return false;
     const cur = S.accounts[id],
-      v = Math.max(0, n.balanceBefore - (n.applied ? n.principal || 0 : 0));
+      v = Math.max(0, n.balanceBefore - (n.status === "paid" ? n.principal || 0 : 0));
     if (!cur || cur.balance === v) return false;
     S.accounts[id] = { ...cur, balance: v };
     return true;
   }
   /* 残高のつながり：支払済の支払を日付の順に、支払前残高＝前の支払の「支払前残高 − 元金」で自動で入れ直す。
      リボに回した額（toRevo）はその支払の支払前残高に足す。手で直した支払前残高（bbSet）と、いちばん初めの支払の支払前残高はそのまま。いまの残高＝最後の支払の「支払前残高 − 元金」。
-     入れ直す前の値は bb0 に残す。返す値：{ yms: 保存し直す月, acc: 支払い先の残高を変えたか } */
+     返す値：{ yms: 保存し直す月, acc: 支払い先の残高を変えたか } */
   function rechain(id) {
     const a = S.accounts[id];
     const out = { yms: [], acc: false };
@@ -1242,8 +1241,7 @@
       const bb = i.bbSet || prev == null ? i.balanceBefore : prev + (i.toRevo || 0);
       if (bb == null) return;
       if (i.balanceBefore !== bb) {
-        const n = { ...i, balanceBefore: bb, applied: true };
-        if (n.bb0 === undefined) n.bb0 = i.balanceBefore ?? null;
+        const n = { ...i, balanceBefore: bb };
         delete n._m;
         out.yms.push(putItem(n));
       }
@@ -1381,7 +1379,7 @@
   ${m.kbUse ? `<div class="note full kbuse">家計簿の「${esc(m.kbUse.n)}」では ${md(m.kbUse.start)}〜${md(m.kbUse.end)}の分が <b class="num">${yen(m.kbUse.v)}</b>${m.kbUse.open ? "（まだ締め前・いまの時点）" : ""}<button type="button" class="u-btn txt sm" data-kbuse="${P}-oth" data-v="${m.kbUse.v}">入れる</button></div>` : ""}
   <div class="diffbox full" id="${P}-diff" hidden></div>`;
   }
-  /* ctx: acc / date（利息の基準日）/ bal / onChange / dateEl、延滞分は due（元の期日）/ payDate / payDateEl / feeManual */
+  /* ctx: acc / date（利息の基準日）/ bal / onChange / dateEl、延滞分は due（元の期日）/ payDate / payDateEl */
   /* 金額の欄は勝手に書き換えない。開いたときに空の利息・延滞利息だけ自動計算の額を入れる。
      そのあとは「自動」の横に自動計算の額を出し（押すとその額にする）、内訳と支払総額が合わなければ差を出してボタンで合わせる */
   function moneyWire(P, ctx) {
@@ -1414,7 +1412,6 @@
       if (!feeEl) return;
       const rate = ctx.acc()?.lateRate,
         due = ctx.due ? ctx.due() : null;
-      feeEl.dataset.manual = feeEl.value !== "" && Number(feeEl.value) !== autoFee() ? "1" : "";
       $(P + "-feenote").innerHTML = !due
         ? "延滞利息：元の期日がわからないため、カード会社の請求額を入れてください"
         : !rate
@@ -1467,7 +1464,7 @@
     };
     /* 開いたとき：空の利息・延滞利息だけ自動計算の額を入れる */
     if (debt && $(P + "-in").value === "" && autoIn() != null) $(P + "-in").value = autoIn();
-    if (feeEl && feeEl.value === "" && !ctx.feeManual && autoFee() != null) feeEl.value = autoFee();
+    if (feeEl && feeEl.value === "" && autoFee() != null) feeEl.value = autoFee();
     ["-tot", "-pr", "-in", "-bb", "-oth", "-rent", "-rv", "-amt", "-fee"].forEach(k => $(P + k) && $(P + k).addEventListener("input", ps));
     ctx.dateEl && ctx.dateEl.addEventListener("change", ps);
     ctx.payDateEl && ctx.payDateEl.addEventListener("change", ps);
@@ -1508,7 +1505,7 @@
   function moneyRead(P) {
     const feeEl = $(P + "-fee"),
       fee = feeEl ? Number(feeEl.value) || 0 : 0,
-      fx = feeEl ? { lateFee: fee, lateFeeManual: !!feeEl.dataset.manual } : {};
+      fx = feeEl ? { lateFee: fee } : {};
     if ($(P + "-tot")) {
       const use = Number($(P + "-oth").value) || 0,
         rent = $(P + "-rent") ? Number($(P + "-rent").value) || 0 : 0,
@@ -1538,7 +1535,6 @@
         due: () => dueOf(it),
         payDate: () => $("p-date").value,
         payDateEl: $("p-date"),
-        feeManual: !!it.lateFeeManual || ((it.imported || it.status === "paid") && it.lateFee != null),
         onChange: () => payAfter(ctx),
       });
       document.querySelectorAll("[data-copy]").forEach(
@@ -1590,7 +1586,7 @@
   <section class="afs"><h4>金額</h4><div class="form af">${moneyFlat("p", moneyInit(it, a), "確定する金額")}</div></section>
   <div class="actions act-fix"><button type="button" class="u-btn" id="x-pay">確定して支払済にする</button><button type="button" class="u-btn pri" id="x-ok">この金額で確定</button></div>`,
       () => {
-        moneyWire("p", { acc: () => a, date: () => it.date, bal: () => it.balanceBefore ?? a?.balance, due: () => dueOf(it), payDate: () => it.date, feeManual: !!it.lateFeeManual || it.lateFee != null });
+        moneyWire("p", { acc: () => a, date: () => it.date, bal: () => it.balanceBefore ?? a?.balance, due: () => dueOf(it), payDate: () => it.date });
         $("x-ok").onclick = e => moneyOk("p", e.currentTarget) && fixSave(ctx);
         $("x-pay").onclick = e => moneyOk("p", e.currentTarget) && payDone(ctx);
       },
@@ -1605,7 +1601,6 @@
       amount: mv.amount,
       ...(debt ? { principal: mv.principal, interest: mv.interest, other: mv.other, otherRent: mv.otherRent, otherUse: mv.otherUse, toRevo: mv.toRevo || 0, balanceBefore: mv.balanceBefore ?? it.balanceBefore ?? null, bbSet: !!mv.bbSet } : {}),
       ...lateOf(mv),
-      manual: true,
       fixed: true,
     };
     delete n._m;
@@ -1643,7 +1638,6 @@
     delete n._m;
     if (n.kind !== "late") {
       delete n.lateFee;
-      delete n.lateFeeManual;
     }
     if (accChanged && isDebt(a)) {
       const int = interestFor(a.balance || 0, a.rate, it.date);
@@ -1654,7 +1648,6 @@
       n.other = a.extra || 0;
       n.amount = pr + int + (a.extra || 0);
       n.balanceBefore = a.balance;
-      n.manual = true;
     } else if (accChanged) {
       n.principal = null;
       n.interest = null;
@@ -1750,7 +1743,6 @@
       method: $("p-me").value,
       memo: $("p-memo").value,
       ...itemSet(it),
-      manual: true,
     };
     delete n._m;
     if (ymOf(date) !== ymOf(it.date)) {
@@ -1790,7 +1782,6 @@
       ...itemSet(it),
     };
     delete nit._m;
-    if (debt) nit.applied = true; // 残高は支払の履歴から自動（rechain）
     if (!debt && isFlat(a)) flatPaid(nit, a);
     const ym = putItem(nit);
     const ch = chainSave([it.accountId], [ym]);
@@ -1819,9 +1810,8 @@
     delete nit._m;
     let acc = false;
     const a = it.accountId && S.accounts[it.accountId];
-    if (it.applied && a && it.principal) {
+    if (it.status === "paid" && hasBal(a) && it.principal) {
       S.accounts[it.accountId] = { ...a, balance: (a.balance || 0) + it.principal };
-      nit.applied = false;
       acc = true;
     }
     const ym = putItem(nit);
@@ -1866,7 +1856,7 @@
     const date = it.dueDate || it.date;
     const sn = snapOf([f.ym, ymOf(date)]);
     const n = { ...it, kind: "normal", date, amount: Math.max(0, (it.amount || 0) - (it.lateFee || 0)) };
-    ["_m", "dueDate", "lateFee", "lateFeeManual"].forEach(k => delete n[k]);
+    ["_m", "dueDate", "lateFee"].forEach(k => delete n[k]);
     dropItem(it.id);
     const ym = putItem(n);
     render();
@@ -1911,7 +1901,7 @@
     const sn = snapOf([f.ym], [it.accountId]);
     const ym = dropItem(it.id);
     let acc = false;
-    if (it.status === "paid" && it.applied && it.principal) {
+    if (it.status === "paid" && hasBal(S.accounts[it.accountId]) && it.principal) {
       const oa = S.accounts[it.accountId];
       if (oa) {
         S.accounts[it.accountId] = { ...oa, balance: (oa.balance || 0) + it.principal };
@@ -1946,8 +1936,6 @@
           method: S.cfg.methods[0],
           status: "planned",
           memo: "",
-          applied: false,
-          source: "app",
         };
     const ctx = { f, it, accChangedTo: null, moneyDirty: false };
     openSheet(editItemHTML(ctx), () => {
@@ -1960,11 +1948,10 @@
             ctx.accChangedTo
               ? S.accounts[$("e-acc").value]?.balance
               : (it.balanceBefore ??
-                (S.accounts[$("e-acc").value]?.balance || 0) + (it.applied ? it.principal || 0 : 0)),
+                (S.accounts[$("e-acc").value]?.balance || 0) + (it.status === "paid" ? it.principal || 0 : 0)),
           dateEl: $("e-date"),
           keepInt: it.status === "paid",
           due: () => dueOf(it),
-          feeManual: !!it.lateFeeManual || ((it.imported || it.status === "paid") && it.lateFee != null),
         });
       };
       mountMoney(moneyInit(it, S.accounts[it.accountId]));
@@ -2068,19 +2055,16 @@
       method: $("e-me").value,
       memo: $("e-memo").value,
       kind: it.kind === "late" ? "late" : "normal",
-      manual: it.status === "planned" ? true : it.manual,
     };
     delete n._m;
     if (n.kind !== "late") {
       delete n.lateFee;
-      delete n.lateFeeManual;
     }
     if (f && ymOf(date) !== ymOf(it.date) && n.kind !== "late") delete n.bm; // 延滞は元の月のまま
     if (n.status === "paid" && ctx.moneyDirty) n.paidAmount = n.amount;
     const old = f?.ym;
     const sn = snapOf([old, ymOf(date)], [it.accountId, accountId]);
     if (old && old !== ymOf(date)) dropItem(it.id);
-    if (n.status === "paid" && isDebt(a)) n.applied = true; // 残高は支払の履歴から自動（rechain）
     if (n.status === "paid" && isFlat(a)) flatPaid(n, a);
     const ym = putItem(n);
     const bc = n.status === "planned" && ctx.moneyDirty && isDebt(a) && bbSync(n, a);
@@ -2351,8 +2335,6 @@
             method: a.method || "",
             status: "planned",
             memo: "",
-            applied: false,
-            source: "app",
           };
         // 返済予定表にその月の行があれば、その月の残高・利息・元金を使う（返済額をふやす計画・それまでの返済も入る）
         const row = debt ? schedule(a).rows.find(r => !r.fixed && r.bm === ym) : null;
@@ -2382,8 +2364,6 @@
           method: a.method || "",
           status: "planned",
           memo: "",
-          applied: false,
-          source: "app",
         };
       });
     if (!add.length) {

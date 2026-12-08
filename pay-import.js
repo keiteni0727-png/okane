@@ -171,9 +171,7 @@
         other: a ? other : null,
         balanceBefore: a ? src.before : null,
         memo: x.memo,
-        applied: false,
         imported: true, // 取り込んだ履歴
-        source: "notion",
       });
     });
     return { list, subs, items, dup, skip };
