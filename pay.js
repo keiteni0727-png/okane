@@ -1852,7 +1852,7 @@
     <div class="field full"><label for="e-memo">メモ</label><input id="e-memo" value="${esc(it.memo)}"></div>
   </div>
   ${plan ? bankHTML(it, a) : ""}
-  ${plan ? `<section class="ebox"><h5>払えないとき</h5><div class="erow"><div class="field"><label for="e-ddate">払う予定の日</label><input type="date" id="e-ddate" value="${lateDef(it)}"></div><button type="button" class="u-btn sm" id="e-defer">延滞にする</button>${it.kind === "late" ? "" : `<button type="button" class="u-btn sm" id="e-skip">スキップ</button>`}</div></section>` : ""}
+  ${plan ? `<div class="ebox"><label for="e-ddate">払えないとき</label><input type="date" id="e-ddate" aria-label="払う予定の日" title="払う予定の日" value="${lateDef(it)}"><button type="button" class="u-btn sm" id="e-defer">延滞にする</button>${it.kind === "late" ? "" : `<button type="button" class="u-btn sm" id="e-skip">スキップ</button>`}</div>` : ""}
   <div class="actions"><div>${f && !it.virt ? `<button class="u-btn danger" id="e-del">削除</button>` : ""}</div><div>${plan ? "" : '<button class="u-btn txt" data-close="1">やめる</button>'}<button class="u-btn${plan ? "" : " pri"}" id="e-save">保存</button>${plan ? '<button class="u-btn pri" id="e-pay">支払済にする</button>' : ""}</div></div>`;
   }
   /* シートの中身から支払を作る（保存・支払済にするで共通） */

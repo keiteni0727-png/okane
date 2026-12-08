@@ -2587,11 +2587,11 @@ body.sel{--u-toast-b:150px}
 .pay .eq .diffbox{margin-top:10px}
 .pay #e-money .after{margin-top:12px}
 .pay .emeta{gap:10px}
-.pay .ebox{border:1px solid var(--u-line);border-radius:var(--r-l);padding:12px}
-.pay .ebox h5{margin:0 0 6px;font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
-.pay .erow{display:flex;gap:8px;align-items:flex-end}
-.pay .erow .field{flex:1 1 0}
-.pay .erow .u-btn{height:var(--h-in);flex:none}
+.pay .ebox{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;border:1px solid var(--u-line);border-radius:var(--r-l);padding:6px 6px 6px 12px}
+.pay .ebox>label{flex:1 1 auto;font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
+.pay .sheet .ebox input[type=date]{flex:none;width:10.6em}
+.pay .ebox .u-btn{height:var(--h-in);flex:none}
+@media (max-width:899px){.pay .ebox>label{flex-basis:100%;padding-top:2px}.pay .sheet .ebox input[type=date]{flex:1 1 0;width:auto}}
 @media (min-width:900px){
   .pay .eqs{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   .pay .sheet .emeta{grid-template-columns:repeat(4,minmax(0,1fr))}
