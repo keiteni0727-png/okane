@@ -2,7 +2,7 @@
    ・入口（index.html）は毎回サーバーに確認する（新しい版があればすぐ使う）。だめなら前回の控え
    ・版の番号（?v=）が付いた自分のファイルは、控えがあればそれをすぐ使う（中身が変わると版の番号も変わるので古くならない）
    ・Firebase の部品・フォントは別の控えに入れ、公開しても消さない（毎回取り直さない） */
-const CACHE = "okane-ui1208w";
+const CACHE = "okane-ui1208x";
 const LIB = "okanelib-1";
 const SHELL = ["./", "manifest.json", "icon-180.png", "icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())); });

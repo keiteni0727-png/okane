@@ -15,8 +15,7 @@
   const colKey = c => (CAT[c] || CAT.post).col;
   const COLS = ["card", "loan", "other"];
   const COL_L = { card: "カード", loan: "ローン", other: "後払い・定額など" };
-  const MGMT_START = "2026-10-01"; // この日以降の支払から管理
-  /* 集計・履歴に入れるいちばん前の日（FIN.MIN_PERIOD の月度の初め。前のデータは消さずに残し、利息の計算には使う） */
+  /* 集計・履歴に入れるいちばん前の日（FIN.MIN_PERIOD の月度の初め。前のデータは設定のバックアップ →「古いデータを消す」で消せる） */
   const minDate = () => periodRange(FIN.MIN_PERIOD)[0];
   const DEFAULT_PAYDAY = 25; // 給料日の既定値（設定で変えられる）
   const DEFAULT_ACC_DAY = 27; // 支払い先の支払日の既定値
@@ -789,7 +788,7 @@
       ka = un.filter(i => !i.fixed);
     return `<div class="pc2-fx"><div class="ok"><span class="fxt ok">確定</span><small>${ok.length}件</small><b class="num">${yen(s(ok))}</b></div><div class="kari"><span class="fxt kari">仮（未確定）</span><small>${ka.length}件</small><b class="num">${yen(s(ka))}</b></div></div>`;
   }
-  /* 支払い専用の月度の切り替え（タブの横・枠の外。家計簿と同じ形）。2026年1月より前へは戻れない */
+  /* 支払い専用の月度の切り替え（タブの横・枠の外。家計簿と同じ形）。FIN.MIN_PERIOD（9/25からの月度）より前へは戻れない */
   function renderPyMon() {
     const el = $("pyMon");
     if (!el) return;
@@ -811,7 +810,7 @@
   function alertHTML() {
     const t = today();
     const [vs, ve] = periodRange(S.period);
-    const all = allItems().filter(i => i.status === "planned" && i.date >= MGMT_START && (i.date < vs || i.date > ve)).map(liveOf);
+    const all = allItems().filter(i => i.status === "planned" && i.date >= minDate() && (i.date < vs || i.date > ve)).map(liveOf);
     const [, pe] = periodRange(periodOf(t));
     const over = all.filter(i => i.date < t),
       late = all.filter(i => i.kind === "late" && i.date >= t && i.date <= pe);
@@ -1096,13 +1095,13 @@
     const r = s.rows;
     const end = r.length && r[r.length - 1].after === 0 ? r[r.length - 1].date : null;
     const paid = allItems()
-      .filter(i => i.accountId === id && (i.date >= minDate() || i.imported) && (i.status === "paid" || i.status === "skipped")) // 下の「支払った」「うち利息」と同じ範囲（スキップも履歴に出す）
+      .filter(i => i.accountId === id && i.date >= minDate() && (i.status === "paid" || i.status === "skipped")) // 下の「支払った」「うち利息」と同じ範囲（スキップも履歴に出す）
       .sort((x, y) => ((y.paidDate || y.date) < (x.paidDate || x.date) ? -1 : 1));
     /* 今後の予定・返済計画は「計画」にまとめたので、ここは履歴だけ */
     /* 予定：返済予定表の行（保存した未払と見込み）を2027年の末まで */
     const plans = r.filter(x => x.date <= PLAN_END).map(x => ({ ...x, plan: true, id: x.id || `v-${id}-${x.bm}` }));
     const body = accHistHTML(paid, a, plans);
-    /* 2026年1月時点の残高：その月以降でいちばん早い支払の支払前残高（なければ、いまの残高＋支払済の元金） */
+    /* はじめの残高：minDate 以降でいちばん早い支払の支払前残高 */
     const hist = allItems()
       .filter(i => i.accountId === id && i.balanceBefore != null && i.date >= minDate() && i.status === "paid")
       .sort((x, y) => (x.date < y.date ? -1 : 1));
@@ -2326,6 +2325,47 @@
     toast("書き出しました");
   }
 
+  /* 古いデータを消す：FIN.MIN_PERIOD の月度の初め（9/25）より前の支払・チャージ・借入と家計簿の明細。
+     残高は支払前残高を持っているのでそのまま（つなぎ直さない）。「元に戻す」あり */
+  function purgeOld() {
+    const from = minDate();
+    const its = allItems().filter(i => i.date < from);
+    const old = x => (x || []).filter(c => c.date < from).length;
+    const ch = accList().reduce((t, a) => t + old(a.charges), 0),
+      dr = accList().reduce((t, a) => t + old(a.draws), 0);
+    const kb = typeof items !== "undefined" ? items.filter(i => i.date < from).length : 0;
+    const li = [its.length ? `支払 ${its.length}件` : "", ch ? `チャージ ${ch}件` : "", dr ? `借入 ${dr}件` : "", kb ? `家計簿の明細 ${kb}件` : ""].filter(Boolean);
+    if (!li.length) return toast(`${md(from)}より前のデータはありません`);
+    openSheet(
+      `<div class="ad-top"><h3>${from.slice(0, 4)}年${md(from)}より前のデータを消す</h3><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
+  <ul class="imp-l">${li.map(x => `<li><span class="num">${x}</span></li>`).join("")}</ul>
+  <div class="actions"><div><button class="u-btn" id="purgeExp">先に書き出す</button></div><div><button class="u-btn txt" data-close="1">やめる</button><button class="u-btn pri danger" id="purgeGo">消す</button></div></div>`,
+      () => {
+        $("purgeExp").onclick = () => exportAll();
+        $("purgeGo").onclick = async e => {
+          if (!armed(e.currentTarget, "もう一度押すと消す")) return;
+          const ids = accList().filter(a => old(a.charges) || old(a.draws)).map(a => a.id);
+          const sn = snapOf(its.map(i => i._m), ids);
+          its.forEach(i => dropItem(i.id));
+          ids.forEach(id => {
+            const a = S.accounts[id];
+            S.accounts[id] = { ...a, ...(a.charges ? { charges: a.charges.filter(c => c.date >= from) } : {}), ...(a.draws ? { draws: a.draws.filter(c => c.date >= from) } : {}) };
+          });
+          const gone = typeof kbPurgeBefore === "function" ? kbPurgeBefore(from) : [];
+          closeSheet();
+          FIN.renderAll();
+          U.toast(`${md(from)}より前のデータを消しました`, {
+            undo: () => {
+              if (gone.length) kbPutBack(gone);
+              restoreSnap(sn);
+            },
+          });
+          await Promise.all([saveMonths(Object.keys(sn.m)), ...ids.map(saveAcc)]);
+        };
+      },
+    );
+  }
+
   /* 書き出したファイルから支払い（支払い先・支払・振込・引落の方法）を戻す。家計簿は変えない。「元に戻す」で読み込む前に戻せる */
   async function importPay(file) {
     let d;
@@ -2352,10 +2392,10 @@
   }
 
   /* 支払い先ごとの正しい値のファイル（kind: "okane-accounts"）を取り込む：
-     { kind, from: "2026-01-25", accounts: { id: { 上書きする設定（draws など） } }, items: [{ accountId, date, status, amount, principal, interest, … }] }
+     { kind, from: "2026-09-25", accounts: { id: { 上書きする設定（draws など） } }, items: [{ accountId, date, status, amount, principal, interest, … }] }
      その支払い先の from 以降に保存してある支払を、ファイルの支払に置き換える。設定はファイルにある項目だけ変える。残高はつなぎ直す。「元に戻す」あり */
   function importAcc(d) {
-    const from = d.from || FIN.MIN_PERIOD + "-01";
+    const from = [d.from || "", minDate()].sort().pop(); // 9/25より前は取り込まない
     const ids = Object.keys(d.accounts || {}).filter(id => S.accounts[id]);
     const its = (Array.isArray(d.items) ? d.items : []).filter(i => ids.includes(i.accountId) && i.date >= from);
     if (!ids.length) return toast("このファイルの支払い先が見つかりません");
@@ -2559,6 +2599,7 @@
     else if (d.acc) openSchedule(d.acc);
     else if (t.id === "mAdd" || t.id === "mAccAdd") editAccount(null);
     else if (t.id === "mExport") exportAll();
+    else if (t.id === "mPurge") purgeOld();
     else if (t.id === "mImport" || t.id === "mImportA") $("mImportF").click();
     else if (t.id === "mSaveCfg") saveIncomeCfg();
     else if (d.rmm != null) removeMethod(Number(d.rmm));
