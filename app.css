@@ -589,7 +589,8 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .adc-side>small{font-size:var(--fs-s);color:var(--u-sub)}
 .pay .adc-now{font-size:var(--fs-3xl);font-weight:800;line-height:1.2}
 .pay .adc-ring{--p:0%;width:104px;height:104px;margin:12px auto;border-radius:50%;background:conic-gradient(var(--u-ok) 0 var(--p),var(--u-line) var(--p) 100%);display:grid;place-items:center}
-.pay .adc-ring span{width:80px;height:80px;border-radius:50%;background:var(--u-chip);display:grid;place-items:center;font-weight:800;font-size:var(--fs-l)}
+.pay .adc-ring span{width:80px;height:80px;border-radius:50%;background:var(--u-chip);display:grid;place-items:center;align-content:center;font-weight:800;font-size:var(--fs-l);line-height:1.1}
+.pay .adc-ring small{font-size:var(--fs-xs);font-weight:600;color:var(--u-sub)}
 .pay .adc-st{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin:4px 0 0;font-size:var(--fs-s)}
 .pay .adc-st dt{color:var(--u-sub)}
 .pay .adc-st dd{margin:0;font-weight:700;text-align:right;white-space:nowrap}

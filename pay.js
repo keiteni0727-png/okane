@@ -1110,13 +1110,14 @@
     const ints = allItems().filter(i => i.accountId === id && i.status === "paid" && i.date >= minDate());
     const intPaid = ints.reduce((t, i) => t + (i.interest || 0) + (i.lateFee || 0), 0);
     const payPaid = ints.reduce((t, i) => t + ((i.paidAmount ?? i.amount) || 0), 0);
-    const pg = hasBal(a) ? progressOf(a) : null;
-    const pct = pg && pg.total ? Math.round(pg.rate * 100) : null;
+    /* 極度額があれば、いまの残高が極度額からどれだけ空いているか（％） */
+    const lim = a.limit || 0;
+    const pct = lim && hasBal(a) ? Math.max(0, Math.min(100, Math.round(((lim - (a.balance || 0)) / lim) * 100))) : null;
     const st = [
       end ? ["完済予定", ymLabel(ymOf(end))] : debt ? ["完済予定", "見込みなし"] : null,
       end ? ["のこり", `${r.length}回`] : null,
-      b0 != null ? [`${ymLabel(ymOf(hist[0].date))}の残高`, yen(b0)] : null,
-      dec != null ? ["そこから減った", `${dec >= 0 ? "−" : "＋"}${yen(Math.abs(dec))}`] : null,
+      lim ? ["極度額", yen(lim)] : b0 != null ? [`${ymLabel(ymOf(hist[0].date))}の残高`, yen(b0)] : null,
+      lim ? ["極度額との差", yen(lim - (a.balance || 0))] : dec != null ? ["そこから減った", `${dec >= 0 ? "−" : "＋"}${yen(Math.abs(dec))}`] : null,
       ["支払った", yen(payPaid)],
       drawsOf(a).length ? ["借りた", yen(drawsOf(a).filter(x => x.date >= minDate()).reduce((t, x) => t + (x.amount || 0), 0))] : null,
       ["うち利息", yen(intPaid)],
@@ -1124,7 +1125,7 @@
     box.innerHTML = `<div class="adc">
       <div class="adc-side">
         <small>いまの残高</small><b class="adc-now num">${yen(a.balance)}</b>
-        ${pct != null ? `<div class="adc-ring" style="--p:${pct}%" role="img" aria-label="返した割合 ${pct}%"><span class="num">${pct}%</span></div>` : ""}
+        ${pct != null ? `<div class="adc-ring" style="--p:${pct}%" role="img" aria-label="極度額までの空き ${pct}%"><span class="num">${pct}%<small>空き</small></span></div>` : ""}
         <dl class="adc-st">${st.map(([k, v]) => `<dt>${k}</dt><dd class="num">${v}</dd>`).join("")}</dl>
         ${isDebt(a) ? `<p class="adc-cond">年利${a.rate}%<br>${typeLabel(a)}</p>` : ""}
       </div>
