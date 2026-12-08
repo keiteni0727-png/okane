@@ -887,7 +887,7 @@
     const open = isF(DONE_KEY),
       paid = done.filter(i => i.status === "paid"),
       sk = done.length - paid.length;
-    return `<div class="dayhead donehead fh" data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}">${FIC(!open)}<span class="dh-d">✓ 済んだ支払い ${done.length}件</span><span class="dh-m"><span class="dh-done">${paid.length ? `支払済 ${paid.length}件` : ""}${paid.length && sk ? "・" : ""}${sk ? `スキップ ${sk}件` : ""}</span></span><span class="dh-t num">${yen(paid.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
+    return `<div class="dayhead donehead fh" data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}">${FIC(!open)}<span class="dh-d">✓ 済んだ支払い ${done.length}件</span><span class="dh-m"><span class="dh-done">${sk ? `支払済 ${paid.length}件・スキップ ${sk}件` : ""}</span></span><span class="dh-t num">${yen(paid.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
   }
   /* 一覧の絞り込み：未払・延滞（延滞して払う支払。この月度が期日で別の月度に払うものは「翌月へ延滞」のまとまりに出す） */
   const FILTER_FN = { unpaid: i => i.status === "planned", late: i => i.kind === "late" };
@@ -916,7 +916,12 @@
     return `<div class="dayhead fh" data-f2="${fk}" role="button" tabindex="0" aria-expanded="${!isF(fk)}">${FIC(isF(fk))}<span class="dh-d">${md(cur)}（${wd(cur)}）</span><span class="dh-m">${need.length ? need.map(([m, v]) => `<span class="mtag">${esc(m)}${need.length > 1 ? ` <b>${yen(v)}</b>` : ""}</span>`).join("") : day.length ? `<span class="dh-done">✓ 支払済</span>` : ""}</span><span class="dh-t num">${yen(sum)}</span></div>`;
   }
   /* 延滞の支払の名前：「支払い先(延滞する前の期日)」と出す（保存はしない。名前にかっこがあればそのまま） */
-  const nameOf = i => (i.kind === "late" && dueOf(i) && !/[)）]\s*$/.test(i.name || "") ? `${i.name}(${md(dueOf(i))})` : i.name);
+  /* 支払の名前：支払い先があればその名前（繰上げ返済はそう付ける）。延滞は「支払い先(延滞する前の期日)」。保存はしない */
+  const nameOf = (i, noDue) => {
+    const a = i.accountId && S.accounts[i.accountId];
+    const n = a ? a.name + (isPrepay(i) ? " 繰上げ返済" : "") : i.name || "支払";
+    return i.kind === "late" && dueOf(i) && !noDue ? `${n}(${md(dueOf(i))})` : n;
+  };
   /* 状態の表示名。def＝期日の月度に出す「延滞して別の日に払う」行 */
   function stLbl(i, over, late, def) {
     if (def) return `延滞 → ${md(i.date)}に${i.status === "paid" ? "支払済" : "支払"}`;
@@ -937,7 +942,7 @@
     const d = def ? i.dueDate : i.date;
     return `<div class="row st-${st}${over ? " over" : ""}${!def && isKari(i) ? " kari" : ""}" data-edit="${i.id}" role="button" tabindex="0">
       <span class="sico" aria-hidden="true">${ico}</span>
-      <div class="rmain"><div class="nm">${showDate ? `<span class="rdate num">${md(d)}（${wd(d)}）</span>` : ""}<span class="rname">${esc(nameOf(i))}</span>${def ? "" : fxTag(i)}</div>
+      <div class="rmain"><div class="nm">${showDate ? `<span class="rdate num">${md(d)}（${wd(d)}）</span>` : ""}<span class="rname">${esc(nameOf(i, def))}</span>${def ? "" : fxTag(i)}</div>
       <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${!def && i.status === "planned" ? `<span class="fxs">${fxTag(i)}</span>` : ""}${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div></div>
       <div class="rright"><div class="amt">${yen(amtOf(i))}</div>${!def && i.status === "planned" ? fxBtn(i) : ""}<span class="rgo" aria-hidden="true">›</span></div>
     </div>`;
@@ -1631,7 +1636,7 @@
     }
     const ym = putItem(nit);
     render();
-    toast(`${esc(it.name)} を未払に戻しました`, sn);
+    toast(`${esc(nameOf(it))} を未払に戻しました`, sn);
     await Promise.all([
       chainSave([it.accountId], [ym]),
       saveMonth(ym),
@@ -1659,7 +1664,7 @@
     const ym = putItem(n);
     closeSheet();
     render();
-    toast(`${esc(it.name)} を延滞にして、${md(date)} に払う予定にしました`, sn);
+    toast(`${esc(nameOf(it))} を延滞にして、${md(date)} に払う予定にしました`, sn);
     await saveMonths([...new Set([f.ym, ym])]);
   }
   /* 延滞を取り消す：元の期日に戻す（延滞利息も消す） */
@@ -1675,7 +1680,7 @@
     dropItem(it.id);
     const ym = putItem(n);
     render();
-    toast(`${esc(it.name)} の延滞を取り消しました`, sn);
+    toast(`${esc(nameOf(it))} の延滞を取り消しました`, sn);
     await saveMonths([...new Set([f.ym, ym])]);
   }
 
@@ -1690,7 +1695,7 @@
     const ym = putItem(o);
     closeSheet();
     render();
-    toast(`${esc(it.name)} をスキップしました`, sn);
+    toast(`${esc(nameOf(it))} をスキップしました`, sn);
     await saveMonth(ym);
   }
   async function unskip(id) {
@@ -1704,7 +1709,7 @@
     const ym = putItem(o);
     closeSheet();
     render();
-    toast(`${esc(it.name)} のスキップを取り消しました`, sn);
+    toast(`${esc(nameOf(it))} のスキップを取り消しました`, sn);
     await saveMonth(ym);
   }
 
@@ -1725,7 +1730,7 @@
     }
     closeSheet();
     render();
-    toast(`${esc(it.name)} を削除しました`, sn);
+    toast(`${esc(nameOf(it))} を削除しました`, sn);
     await Promise.all([
       chainSave([it.accountId], [ym]),
       saveMonth(ym),
@@ -1797,11 +1802,8 @@
       $("e-acc").addEventListener("change", e => {
         const a = S.accounts[e.target.value];
         ctx.accChangedTo = e.target.value;
-        $("e-catf").hidden = !!a;
-        if (a) {
-          if (!$("e-name").value) $("e-name").value = a.name;
-          if (a.method) $("e-me").value = a.method;
-        }
+        $("e-catf").hidden = $("e-namef").hidden = !!a;
+        if (a && a.method) $("e-me").value = a.method;
         const cur = moneyRead("e");
         const lt = it.kind === "late" ? { late: true, lateFee: null } : {};
         cur.amount -= cur.lateFee || 0;
@@ -1845,7 +1847,7 @@
     ${pdate}
     <div class="field"><label for="e-me">振込・引落</label><select id="e-me">${mopt(it.method)}</select></div>
     <div class="field"><label for="e-acc">支払い先</label><select id="e-acc">${opt(accs, it.accountId || "")}</select></div>
-    <div class="field"><label for="e-name">表示名</label><input id="e-name" value="${esc(it.name)}"></div>
+    <div class="field" id="e-namef"${it.accountId ? " hidden" : ""}><label for="e-name">名前</label><input id="e-name" value="${esc(it.accountId ? "" : it.name)}"></div>
     <div class="field" id="e-catf" ${it.accountId ? "hidden" : ""}><label for="e-cat">区分</label><select id="e-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), it.category || "post")}</select></div>
     <div class="full recalc-note" id="e-accnote" hidden></div>
     <div class="field full"><label for="e-memo">メモ</label><input id="e-memo" value="${esc(it.memo)}"></div>
@@ -1870,7 +1872,7 @@
     };
     const n = {
       ...it,
-      name: $("e-name").value.trim() || (a ? a.name : "支払"),
+      name: a ? a.name : $("e-name").value.trim() || "支払",
       accountId,
       category: a ? a.category : $("e-cat").value,
       date,
@@ -1902,7 +1904,7 @@
     S.period = periodOf(n.date);
     closeSheet();
     FIN.renderAll();
-    toast(`${esc(n.name)} を${f ? "保存" : "追加"}しました`, sn);
+    toast(`${esc(nameOf(n))} を${f ? "保存" : "追加"}しました`, sn);
     await Promise.all([saveMonth(ym), old && old !== ym ? saveMonth(old) : null, chainSave([it.accountId, accountId], [ym, old])]);
   }
   /* 支払済にする：残高は支払の履歴から自動（rechain） */
@@ -1925,7 +1927,7 @@
     if (isDebt(a) && na) {
       const inf = na.balance > 0 ? payoffInfo({ id: accountId, ...na }) : null;
       toast(na.balance <= 0 ? `🎉 <b>${esc(na.name)}</b> 完済おめでとうございます！` : `✓ ${esc(na.name)} 支払済。残り <b>${yen(na.balance)}</b>、完済まであと <b>${inf?.months ?? "—"}ヶ月</b>`, sn);
-    } else toast(`✓ ${esc(n.name)} を支払済にしました`, sn);
+    } else toast(`✓ ${esc(nameOf(n))} を支払済にしました`, sn);
     await Promise.all([saveMonth(ym), old && old !== ym ? saveMonth(old) : null, ch]);
   }
 

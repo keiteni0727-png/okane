@@ -627,7 +627,7 @@ function renderSetHome() {
   const row = (k, lab, val) => `<button type="button" class="setrow" data-stab="${k}">${setIc(k)}<span class="setl">${lab}</span><span class="setv">${val}</span>${SET_CV}</button>`;
   const sv = $("saveSt");
   $("st-home").innerHTML = `<div class="setsec">家計簿の設定</div>
-    <div class="setgrp">${row("cats", "分類", CATS.length)}${row("mets", "支払い方法", METHODS.length)}${row("fix", "固定費", typeof fixSummary === "function" ? fixSummary() : "")}${row("kexp", "家計簿の書き出し", "設定と明細を1つのファイルに")}</div>
+    <div class="setgrp">${row("cats", "分類", CATS.length)}${row("mets", "支払い方法", METHODS.length)}${row("fix", "固定費", typeof fixSummary === "function" ? fixSummary() : "")}${row("kexp", "家計簿の書き出し", "JSON・CSV")}</div>
     <div class="setsec">支払い・返済の設定</div>
     <div class="setgrp">${row("inc", "収入と給料日", `${cfg.income ? yen(cfg.income) + "・" : ""}${FIN.paydayNum()}日`)}${row("pacc", "支払い先", (FIN.pay.accCount && FIN.pay.accCount()) || 0)}${row("paym", "振込・引落の方法", (cfg.methods || []).length)}${row("exp", "バックアップ", "書き出す・戻す")}</div>
     <div class="setsec">共通</div>

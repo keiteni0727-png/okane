@@ -64,11 +64,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 /* ----- 数字の入力欄：上下の矢印は出さない（すべての画面） ----- */
 input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+input[type=radio],input[type=checkbox]{accent-color:var(--u-accent)}
 input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 /* ----- 切り替え（2〜4択）：.u-seg。テーマ・合わせ方・並び替えのグループなど ----- */
-.u-seg{display:flex;gap:2px;padding:3px;border-radius:var(--r-m);background:var(--u-chip)}
-.u-seg>button{flex:1;height:calc(var(--h-s) - 2px);padding:0 10px;border:0;border-radius:calc(var(--r-m) - 3px);background:transparent;color:var(--u-sub);font:700 var(--fs-m)/1 var(--u-f);white-space:nowrap;cursor:pointer}
-.u-seg>button.on,.u-seg>button[aria-selected="true"],.u-seg>button[aria-pressed="true"]{background:var(--u-surface);color:var(--u-ink);box-shadow:0 1px 3px rgba(16,24,40,.12)}
+.u-seg{display:flex;gap:2px;padding:3px;border-radius:var(--r-full);background:var(--u-chip)}
+.u-seg>button{flex:1;height:calc(var(--h-s) - 2px);padding:0 10px;border:0;border-radius:var(--r-full);background:transparent;color:var(--u-sub);font:700 var(--fs-m)/1 var(--u-f);white-space:nowrap;cursor:pointer}
+.u-seg>button.on,.u-seg>button[aria-selected="true"],.u-seg>button[aria-pressed="true"]{background:var(--u-surface);color:var(--u-acct);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 
 /* ===== トップへ戻るボタン（.hide で隠す） ===== */
 .u-app .totop{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:32;display:flex;align-items:center;gap:6px;border:0;border-radius:12px;padding:10px 16px 10px 13px;background:var(--u-ink);color:var(--u-surface);font-size:var(--fs-m);font-weight:700;box-shadow:var(--u-shadow)}
@@ -1795,7 +1796,7 @@ body[data-tab="plan"] .pay .psegw{display:block}
 :root[data-theme="dark"] .pay .pv-svg .ln.now{stroke:#8fb4e6} :root[data-theme="dark"] .pay .lg.now{border-color:#8fb4e6}
 /* 口座ごとの完済の帯 */
 .pay .pv-tlw{display:flex;flex-direction:column;gap:8px;padding:12px 14px}
-.pay .pv-tr{display:grid;grid-template-columns:6.5em minmax(0,1fr) 6.2em;gap:10px;align-items:center;font-size:var(--fs-s)}
+.pay .pv-tr{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5em;gap:10px;align-items:center;font-size:var(--fs-s)}
 .pay .pv-tn{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pay .pv-tb{position:relative;height:12px;border-radius:999px;background:var(--u-soft);overflow:hidden}
 .pay .pv-tb i{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
@@ -2541,7 +2542,7 @@ body.sel{--u-toast-b:150px}
 .kb .thseg,.kb .gseg,.pay .pm-seg{display:flex;gap:2px;padding:3px;border-radius:var(--r-full);background:var(--u-chip)}
 .kb .thseg button,.kb .gseg button,.pay .pm-seg button{flex:1;min-width:0;height:var(--h-s);padding:0 10px;border:0;border-radius:var(--r-full);background:transparent;color:var(--u-sub);font:700 var(--fs-m)/1 var(--u-f);white-space:nowrap;cursor:pointer}
 .kb .thseg button[aria-current="page"],.kb .gseg button[aria-pressed="true"],.pay .pm-seg button[aria-pressed="true"]{background:var(--u-surface);color:var(--u-acct);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.kb .gseg{display:inline-flex}.kb .setrow .thseg{margin-left:auto;width:220px;flex:none}
+.kb .gseg{display:inline-flex;flex:none}.kb .gseg>button{flex:1 1 auto}.kb .setrow .thseg{margin-left:auto;width:220px;flex:none}
 /* ---------- 金額の候補（+5千・1万…）：札の形（.u-chip と同じ） ---------- */
 .pay .pm-q{display:flex;flex-wrap:wrap;gap:6px}
 .pay .pm-q button{display:inline-flex;align-items:center;gap:4px;height:var(--h-s);padding:0 12px;border:1px solid var(--u-line);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-ink);font:700 var(--fs-m)/1 var(--u-f);white-space:nowrap;cursor:pointer}
