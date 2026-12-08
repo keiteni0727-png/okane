@@ -62,6 +62,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   .u-dd 欄の形（枠線・左に選んだ値・右に ⌄）。.u-chip に .dd を付けると札の形（札の右に ⌄） */
 .u-chip.dd::after{content:"";flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);opacity:.6;margin:0 2px 0 4px}
 
+/* ----- 数字の入力欄：上下の矢印は出さない（すべての画面） ----- */
+input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 /* ----- 切り替え（2〜4択）：.u-seg。テーマ・合わせ方・並び替えのグループなど ----- */
 .u-seg{display:flex;gap:2px;padding:3px;border-radius:var(--r-m);background:var(--u-chip)}
 .u-seg>button{flex:1;height:calc(var(--h-s) - 2px);padding:0 10px;border:0;border-radius:calc(var(--r-m) - 3px);background:transparent;color:var(--u-sub);font:700 var(--fs-m)/1 var(--u-f);white-space:nowrap;cursor:pointer}
@@ -917,8 +920,6 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
 .kb .yen{position:relative;display:block}
 .kb .yen::before{content:"¥";position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--u-sub);font-family:var(--u-num);font-weight:600;pointer-events:none}
 .kb .rv .yen input{padding-left:26px;font-family:var(--u-num);font-weight:600;font-size:var(--fs-xl)}
-.kb .yen input::-webkit-outer-spin-button,.kb .yen input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.kb .yen input{-moz-appearance:textfield;appearance:textfield}
 
 /* ----- 支払い：追加・編集の画面の入力欄も同じ見た目に ----- */
 .pay .sheet input:not([type=checkbox]):not([type=range]):not([type=radio]),.pay .sheet select,.pay .sheet textarea{background:var(--u-surface);border-color:var(--u-strong)}
@@ -1502,8 +1503,7 @@ body[data-tab="list"] .kb #list .day .tdy{background:var(--u-accent)}
 .kb #list .ie-amt{position:relative;min-width:0;display:flex;align-items:center;gap:4px;height:var(--h-in);box-sizing:border-box;padding:0 10px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);cursor:text}
 .kb #list .ie-amt:focus-within{border-color:var(--u-accent)}
 .kb #list .ie-y{font-family:var(--u-num);font-size:var(--fs-base);font-weight:700;color:var(--u-sub)}
-body[data-tab="list"] .kb #list .ie-amt input,.kb #list .ie-amt input{flex:1;min-width:0;width:100%;height:100%;border:0;background:none;padding:0;margin:0;font-family:var(--u-num);font-size:var(--fs-l)!important;font-weight:700;color:var(--u-ink);text-align:right;outline:none;box-shadow:none;-moz-appearance:textfield}
-.kb #list .ie-amt input::-webkit-inner-spin-button,.kb #list .ie-amt input::-webkit-outer-spin-button,.kb #list .ie-sla input::-webkit-inner-spin-button,.kb #list .ie-sla input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+body[data-tab="list"] .kb #list .ie-amt input,.kb #list .ie-amt input{flex:1;min-width:0;width:100%;height:100%;border:0;background:none;padding:0;margin:0;font-family:var(--u-num);font-size:var(--fs-l)!important;font-weight:700;color:var(--u-ink);text-align:right;outline:none;box-shadow:none}
 .kb #list .ie-ex{flex:1;min-width:0;text-align:right;font-family:var(--u-num);font-size:var(--fs-s);font-weight:600;color:var(--u-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kb #list .ie-amt:not(.ie-amt-t) input{flex:0 0 auto;width:8ch}
 .kb #list .ie-v{display:none}
