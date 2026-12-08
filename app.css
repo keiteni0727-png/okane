@@ -2581,3 +2581,8 @@ body.sel{--u-toast-b:150px}
   .pay .eqs{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   .pay .sheet .emeta{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+/* ---------- 支払い先の設定：契約（見るだけ） ---------- */
+.pay .actr{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:6px 16px;margin:4px 0 0;padding:12px 14px;border-radius:var(--r-l);background:var(--u-soft);font-size:var(--fs-base)}
+.pay .actr dt{color:var(--u-sub);font-size:var(--fs-s);font-weight:600;padding-top:2px}
+.pay .actr dd{margin:0;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.pay .actr .aflk{min-height:0}

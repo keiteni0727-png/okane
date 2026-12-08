@@ -2026,19 +2026,21 @@
           await guard(() => S.db.collection("accounts").doc(id).delete());
         };
       /* 返済のみのカードは締め日の欄をしまう */
+      const catOf = () => ($("a-cat") ? $("a-cat").value : a.category);
       const catTgl = () => {
-        document.querySelectorAll("#sheetHost .acl").forEach(e => (e.hidden = $("a-cat").value === "cardx"));
-        document.querySelectorAll("#sheetHost .apost").forEach(e => (e.hidden = $("a-cat").value !== "post")); // チャージの手数料は後払い・チャージだけ
+        document.querySelectorAll("#sheetHost .acl").forEach(e => (e.hidden = catOf() === "cardx"));
+        document.querySelectorAll("#sheetHost .apost").forEach(e => (e.hidden = catOf() !== "post")); // チャージの手数料は後払い・チャージだけ
       };
-      $("a-cat").addEventListener("change", catTgl);
+      if ($("a-cat")) $("a-cat").addEventListener("change", catTgl);
       catTgl();
       /* 返済のしかたで使わない金額欄は出さない */
       const typeTgl = () => {
-        const t = $("a-type").value,
+        const t = $("a-type") ? $("a-type").value : repayOf(a),
           pr = t === "principal" || t === "slide";
         $("a-ppf").hidden = !pr;
-        $("a-ssf").hidden = $("a-sdf").hidden = t !== "slide";
         $("a-payf").hidden = pr;
+        if (!$("a-type")) return;
+        $("a-ssf").hidden = $("a-sdf").hidden = t !== "slide";
         $("a-ratef").hidden = $("a-imf").hidden = t === "none";
       };
       /* メモは打った分だけ高くなる */
@@ -2046,7 +2048,7 @@
         grow = () => ((memo.style.height = ""), memo.scrollHeight > memo.clientHeight && (memo.style.height = memo.scrollHeight + 2 + "px"));
       memo.addEventListener("input", grow);
       grow();
-      $("a-type").addEventListener("change", typeTgl);
+      if ($("a-type")) $("a-type").addEventListener("change", typeTgl);
       typeTgl();
       $("a-save").onclick = () => saveAccount(id, a);
     }, true);
@@ -2065,38 +2067,48 @@
   ];
   const repayOf = a => (a.repayType === "principal" && a.slideStep > 0 && a.slideDown > 0 ? "slide" : a.repayType || "principal");
   const DAY_OPTS = [...Array.from({ length: 30 }, (_, k) => [String(k + 1), k + 1 + "日"]), ["31", "末日"]];
+  /* 契約（区分・締め・支払日・返済方式・年利・利息の数え方・遅延損害金）：決まったものなので設定では見るだけ。変えるときは取り込みファイルで */
+  function contractHTML(id, a, lk) {
+    const t = repayOf(a);
+    const pay = a.category === "cardx" || !a.close ? `毎月${a.payDay || DEFAULT_ACC_DAY}日払い` : `${a.close >= 31 ? "末日" : a.close + "日"}締め・${a.payOff === 2 ? "翌々月" : "翌月"}${a.payDay || DEFAULT_ACC_DAY}日払い`;
+    const rows = [
+      ["区分", CAT[a.category]?.l || ""],
+      ["締め・支払日", pay],
+      ["返済方式", (REPAY.find(r => r[0] === t) || [])[1] + (t === "slide" ? `（残高 ${yen(a.slideStep)} 減るごとに元金 ${yen(a.slideDown)} 減る）` : "")],
+      t !== "none" ? ["利息", `年${a.rate ?? "—"}%・${(INT_MODES.find(m => m[0] === intModeOf(a)) || [])[1]}`] : null,
+      a.lateRate ? ["遅延損害金", `年${a.lateRate}%`] : null,
+      lk.length ? ["家計簿", `<span class="aflk">${lk.map(l => `<span>${esc(l.split(" › ").pop())}</span>`).join("")}</span>`] : null,
+      hasChain(id) ? ["いまの残高", `<span class="num">${yen(a.balance)}</span>`] : null,
+    ].filter(Boolean);
+    return `<section class="afs"><h4>契約</h4><dl class="actr">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></section>`;
+  }
   function editAccountHTML(id, a) {
     const fld = (k, lab, inner, cls = "") => `<div class="field${cls ? " " + cls : ""}"${k ? ` id="${k}f"` : ""}><label${k ? ` for="${k}"` : ""}>${lab}</label>${inner}</div>`;
     const num = (k, v, ph = "", step = "") => `<input type="number" id="${k}" inputmode="${step ? "decimal" : "numeric"}"${step ? ` step="${step}"` : ""}${ph ? ` placeholder="${ph}"` : ""} value="${v ?? ""}">`;
     const sec = (t, body, cls = "") => `<section class="afs${cls ? " " + cls : ""}"><h4>${t}</h4><div class="form af">${body}</div></section>`;
     const lk = FIN.kb.linksOf ? FIN.kb.linksOf(id) : [];
     return `<h3>${id ? esc(a.name) + " の設定" : "支払い先を追加"}</h3>
-  ${sec(
-    "基本",
-    `${fld("a-name", "名前", `<input id="a-name" value="${esc(a.name)}">`, "af2")}
-    ${fld("a-cat", "区分", `<select id="a-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), a.category)}</select>`, "af2")}
-    ${fld("a-me", "振込・引落", `<select id="a-me">${mopt(a.method)}</select>`)}
-    ${fld("a-bal", "いまの残高", id && hasChain(id) ? num("a-bal", a.balance).replace("<input ", '<input readonly tabindex="-1" data-nocalc="1" ') : num("a-bal", a.balance))}
-`,
-  )}
-  ${sec(
-    "締め・支払日",
-    `${fld("a-close", "締め日", `<select id="a-close">${opt([["0", "なし"], ...DAY_OPTS], String(a.close || 0))}</select>`, "acl")}
+  ${id ? contractHTML(id, a, lk) : sec(
+    "契約",
+    `${fld("a-cat", "区分", `<select id="a-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), a.category)}</select>`, "af2")}
+    ${fld("a-close", "締め日", `<select id="a-close">${opt([["0", "なし"], ...DAY_OPTS], String(a.close || 0))}</select>`, "acl")}
     ${fld("a-off", "支払う月", `<select id="a-off">${opt([["1", "翌月"], ["2", "翌々月"]], String(a.payOff || 1))}</select>`, "acl")}
     ${fld("a-day", "支払日", `<select id="a-day">${opt(DAY_OPTS, String(Math.min(31, a.payDay || DEFAULT_ACC_DAY)))}</select>`)}
-    ${lk.length ? fld("", "家計簿でつないだ支払い方法", `<div class="aflk">${lk.map(l => `<span>${esc(l.split(" › ").pop())}</span>`).join("")}</div>`, "full acl") : ""}`,
-  )}
-  ${sec(
-    "返済",
-    `${fld("a-type", "返済方式", `<select id="a-type">${opt(REPAY, repayOf(a))}</select>`)}
+    ${fld("a-type", "返済方式", `<select id="a-type">${opt(REPAY, repayOf(a))}</select>`)}
     ${fld("a-rate", "年利（%）", num("a-rate", a.rate, "", "0.1"))}
     ${fld("a-im", "利息の数え方", `<select id="a-im">${opt(INT_MODES, intModeOf(a))}</select>`)}
     ${fld("a-lrate", "遅延損害金（%）", num("a-lrate", a.lateRate, "14.6", "0.1"))}
-    ${fld("a-lim", "極度額", num("a-lim", a.limit, "なし"))}
-    ${fld("a-pp", "毎月の元金", num("a-pp", a.principalPay))}
     ${fld("a-ss", "残高が減るごと", num("a-ss", a.slideStep, "50000"))}
-    ${fld("a-sd", "元金の減る額", num("a-sd", a.slideDown, "1000"))}
+    ${fld("a-sd", "元金の減る額", num("a-sd", a.slideDown, "1000"))}`,
+  )}
+  ${sec(
+    "基本",
+    `${fld("a-name", "名前", `<input id="a-name" value="${esc(a.name)}">`, "af2")}
+    ${fld("a-me", "振込・引落", `<select id="a-me">${mopt(a.method)}</select>`)}
+    ${id && hasChain(id) ? "" : fld("a-bal", "いまの残高", num("a-bal", a.balance))}
+    ${fld("a-pp", "毎月の元金", num("a-pp", a.principalPay))}
     ${fld("a-pay", "毎月の支払額", num("a-pay", a.payment))}
+    ${fld("a-lim", "極度額", num("a-lim", a.limit, "なし"))}
     ${fld("a-extra", "一緒に引かれる額", num("a-extra", a.extra, "家賃など"))}
     ${fld("a-cfee", "チャージの手数料", num("a-cfee", a.chargeFee, "1回あたり"), "apost")}`,
   )}
@@ -2112,7 +2124,7 @@
     <label class="cb"><input type="checkbox" id="a-act" ${a.active !== false ? "checked" : ""}>有効</label>`,
     "nl",
   )}
-  <div class="actions"><div>${id ? '<button class="u-btn danger" id="a-del">削除</button>' : ""}</div><div><button class="u-btn txt" data-close="1">キャンセル</button><button class="u-btn pri" id="a-save">保存</button></div></div>`;
+  <div class="actions"><div>${id ? '<button class="u-btn danger" id="a-del">削除</button>' : ""}</div><div><button class="u-btn txt" data-close="1">やめる</button><button class="u-btn pri" id="a-save">保存</button></div></div>`;
   }
   /* 保存すると、その支払い先の今後の支払予定を作り直す */
   async function saveAccount(id, a) {
@@ -2121,27 +2133,30 @@
       $("a-name").focus();
       return;
     }
+    const v = (k, f, def) => ($(k) ? f($(k).value) : def); // 契約の欄は追加のときだけある
+    const type = v("a-type", x => x, repayOf(a)),
+      cat = v("a-cat", x => x, a.category);
     const d = {
       ...a,
       name,
-      category: $("a-cat").value,
-      balance: numOrNull($("a-bal").value),
+      category: cat,
+      balance: v("a-bal", numOrNull, a.balance),
       extra: numOrNull($("a-extra").value),
-      rate: numOrNull($("a-rate").value),
-      intMode: $("a-im").value,
-      repayType: $("a-type").value === "slide" ? "principal" : $("a-type").value,
+      rate: v("a-rate", numOrNull, a.rate),
+      intMode: v("a-im", x => x, a.intMode),
+      repayType: type === "slide" ? "principal" : type,
       principalPay: numOrNull($("a-pp").value),
-      slideStep: $("a-type").value === "slide" ? numOrNull($("a-ss").value) : null,
-      slideDown: $("a-type").value === "slide" ? numOrNull($("a-sd").value) : null,
+      slideStep: type === "slide" ? v("a-ss", numOrNull, a.slideStep) : null,
+      slideDown: type === "slide" ? v("a-sd", numOrNull, a.slideDown) : null,
       payment: numOrNull($("a-pay").value),
-      payDay: numOrNull($("a-day").value),
-      close: $("a-cat").value === "cardx" ? 0 : Number($("a-close").value) || 0, // 返済のみのカードは締めない
-      payOff: Number($("a-off").value) === 2 ? 2 : 1,
-      chargeFee: $("a-cat").value === "post" ? numOrNull($("a-cfee").value) : null,
+      payDay: v("a-day", numOrNull, a.payDay),
+      close: cat === "cardx" ? 0 : v("a-close", x => Number(x) || 0, a.close || 0), // 返済のみのカードは締めない
+      payOff: v("a-off", x => (Number(x) === 2 ? 2 : 1), a.payOff || 1),
+      chargeFee: cat === "post" ? numOrNull($("a-cfee").value) : null,
       method: $("a-me").value,
       limit: numOrNull($("a-lim").value),
       memo: $("a-memo").value,
-      lateRate: numOrNull($("a-lrate").value),
+      lateRate: v("a-lrate", numOrNull, a.lateRate),
       bankName: $("a-bk").value.trim(),
       bankBranch: $("a-br").value.trim(),
       bankType: $("a-bt").value,
