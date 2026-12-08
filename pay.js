@@ -419,7 +419,7 @@
     return { rows, now, last, curPay, curInt, y1, marks, next, start };
   }
   /* ---------- 返済の進み具合（やる気が続くように：返した額・残り日数・減らせた利息） ---------- */
-  const isPrepay = i => i.memo === "繰上げ返済" || /繰上げ返済$/.test(i.name || ""); // 計画から足した繰上げ返済（月の返済とは別）
+  const isPrepay = i => !!i.prepay; // 計画から足した繰上げ返済（印 prepay。月の返済とは別）
   /* 支払い先ごと：管理を始めてから返した元金（残高に反映済みの支払済）と、そのときの残高 */
   /* 取り込んだ履歴（imported）も含める。支払前残高（balanceBefore）が前回の「残高−元金」より増えていたら、
      追加借入・リボの増加として「増えた額」に数える。返した割合＝返した元金 ÷（はじめの残高＋増えた額） */
@@ -1306,7 +1306,7 @@
     let n = 0;
     for (const [ym, doc] of Object.entries(S.months)) {
       const items = doc.items || [];
-      const keep = items.filter(i => !(ids.has(i.accountId) && i.status === "planned" && i.kind !== "late" && !i.fixed && !i.manual && !isPrepay(i) && i.date >= from));
+      const keep = items.filter(i => !(ids.has(i.accountId) && i.status === "planned" && i.kind !== "late" && !i.fixed && !isPrepay(i) && i.date >= from));
       if (keep.length === items.length) continue;
       n += items.length - keep.length;
       S.months[ym] = { items: keep };
@@ -1314,10 +1314,29 @@
     }
     return { yms, n };
   }
+  /* 前の版の繰上げ返済（名前・メモの文字で見分けていた）に印 prepay を付ける */
+  function markPrepay() {
+    const yms = [];
+    for (const [ym, doc] of Object.entries(S.months)) {
+      let ch = false;
+      const items = (doc.items || []).map(i => {
+        if (i.prepay || !(i.memo === "繰上げ返済" || /繰上げ返済$/.test(i.name || ""))) return i;
+        ch = true;
+        return { ...i, prepay: true };
+      });
+      if (ch) {
+        S.months[ym] = { items };
+        yms.push(ym);
+      }
+    }
+    return yms;
+  }
   function chainOnce() {
     if (S.chained || !S.db || !S.loaded.m || !S.loaded.a) return;
     S.chained = true;
     const sn = snapOf(Object.keys(S.months));
+    const mp = markPrepay();
+    if (mp.length) saveMonths(mp);
     const up = unpair();
     if (up.yms.length) {
       saveMonths(up.yms);

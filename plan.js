@@ -341,7 +341,8 @@
       date: p.bizDay(`${ym}-${String(day).padStart(2, "0")}`), // 土日・祝日は次の平日
       method: a.method || "振込",
       status: "planned",
-      memo: "繰上げ返済",
+      prepay: true,
+      memo: "",
     };
     const sm = p.putItem(it);
     p.render();
