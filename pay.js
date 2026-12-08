@@ -175,7 +175,8 @@
      借入（a.draws）があるときは days・month とも借りた日で区切る */
   const intModeOf = a => (a && a.intMode) || (a && a.category === "loan" ? "days" : "cycle");
   const segInt = (b, n, rate) => Math.floor((b * n * (rate || 0)) / 100 / 365);
-  function interestFor(bal, rate, date, a, prev) {
+  /* due：延滞した支払の元の期日（あれば、利息はその期日の請求として数える。date は払う日） */
+  function interestFor(bal, rate, date, a, prev, due) {
     const mode = intModeOf(a);
     if (mode === "days") {
       const from = prev ? prev.date : ds(new Date(pd(date).getFullYear(), pd(date).getMonth() - 1, pd(date).getDate()));
@@ -212,21 +213,22 @@
       }
       return sum + (segN ? segInt(segB, segN, rate) : 0);
     }
-    if (mode === "m12" || mode === "stmt") return Math.floor(((bal || 0) * (rate || 0)) / 100 / 12); // 月割（stmt は明細の額を入れる支払い先の見込み）
+    if (mode === "m12" || mode === "stmt") return Math.floor(((bal || 0) * (rate || 0)) / 100 / 12) + (a.intAdj || 0); // 月割（stmt は明細の額を入れる支払い先の見込み）。intAdj は明細の手数料との決まった差
     if (mode === "due") {
-      /* 前の期日（約定日）から今回の期日までの日割。前の支払が延滞だったときは、その元金を払った日まで足す */
-      const ym = ymOf(date),
-        pDue = closeOn(addMonths(ym, -1), a.payDay || DEFAULT_ACC_DAY),
-        tDue = closeOn(ym, a.payDay || DEFAULT_ACC_DAY);
-      const hi = prev && prev.late && prev.principal > 0 && prev.date > pDue && prev.date < tDue ? daysBetween(pDue, prev.date) : 0; // 土日で後ろにずれただけの支払は足さない
-      return Math.floor(((bal * daysBetween(pDue, tDue) + (hi ? prev.principal * hi : 0)) * (rate || 0)) / 100 / 365);
+      /* 前の期日（約定日）から今回の期日までの日割（土日でずれた日では数えない）。
+         期日より遅れて払うときは、払う予定だった元金（毎月の支払額 − 手数料）× 遅れた日数の分を足す（エポスの明細と一致） */
+      const tDue = due || closeOn(ymOf(date), a.payDay || DEFAULT_ACC_DAY),
+        pDue = closeOn(addMonths(ymOf(tDue), -1), a.payDay || DEFAULT_ACC_DAY);
+      const base = Math.floor((bal * daysBetween(pDue, tDue) * (rate || 0)) / 100 / 365);
+      const late = due && date > due && a.payment ? daysBetween(due, date) : 0;
+      return base + (late ? Math.floor((Math.max(0, a.payment - base) * late * (rate || 0)) / 100 / 365) : 0);
     }
     let s, e;
     if (a && a.close > 0) {
-      const c = cycleOf(a, closeOn(addMonths(ymOf(date), -1), a.close));
+      const c = cycleOf(a, closeOn(addMonths(ymOf(due || date), -1), a.close));
       [s, e] = [c.start, c.end];
     } else {
-      const d = pd(date);
+      const d = pd(due || date);
       [s, e] = [ds(new Date(d.getFullYear(), d.getMonth() - 1, 1)), ds(new Date(d.getFullYear(), d.getMonth(), 0))];
     }
     const days = daysBetween(s, e) + 1;
@@ -239,7 +241,7 @@
     const p = allItems()
       .filter(i => i.accountId === accId && i.id !== exceptId && i.date < date && i.status !== "skipped" && (days ? (i.amount || i.paidAmount) > 0 : i.principal > 0))
       .reduce((m, i) => (!m || i.date > m.date ? i : m), null);
-    return p ? { date: p.date, principal: p.principal || 0, interest: p.interest || 0, late: p.kind === "late" } : null;
+    return p ? { date: p.date, principal: p.principal || 0, interest: p.interest || 0 } : null;
   }
   /* 延滞の元の期日（延滞利息は、この日から払う日までの日数で計算する） */
   const dueOf = it => (!it ? null : it.kind === "late" ? it.dueDate || null : it.date);
@@ -309,7 +311,7 @@
       const def = bal + (i.toRevo || 0);
       bal = i.bbSet && i.balanceBefore != null ? i.balanceBefore : def;
       if (bal <= 0) return;
-      const interest = i.interest ?? interestFor(bal, rate, i.date, a, lastAt(i.date));
+      const interest = i.interest ?? interestFor(bal, rate, i.date, a, lastAt(i.date), i.kind === "late" ? i.dueDate : null);
       let pr = i.principal;
       if (pr == null) {
         if (i.kind === "late") return;
@@ -562,7 +564,7 @@
       // 内訳が入っていない支払（取り込んだ履歴など）：支払い先の毎月のリボ支払額までをリボ、残りをそれ以外として扱う
       const bal = bbOf(it) ?? a.balance ?? 0;
       const ym = bmOf(it);
-      i = interestFor(bal, a.rate, it.date, a, prevPayOf(a.id, it.date, it.id));
+      i = interestFor(bal, a.rate, it.date, a, prevPayOf(a.id, it.date, it.id), it.kind === "late" ? it.dueDate : null);
       const reg = a.repayType === "principal" ? stepVal(a, ym, bal) + i : stepVal(a, ym);
       if (o == null) o = Math.max(0, amt - reg);
       const revo = Math.max(0, amt - o);
@@ -1471,8 +1473,10 @@
     const payDt = () => (ctx.payDate ? ctx.payDate() : ctx.date()) || today();
     const autoIn = () => {
       const a = ctx.acc();
-      const d = ctx.date() || today();
-      return debt && a && isDebt(a) && intAuto(a) ? interestFor(balOf(), a.rate, d, a, prevPayOf(a.id, d, ctx.id && ctx.id())) : null;
+      const d = ctx.date() || today(),
+        dd = ctx.due ? ctx.due() : null,
+        due = dd && dd !== d ? dd : null; // 延滞した支払だけ元の期日で数える
+      return debt && a && isDebt(a) && intAuto(a) ? interestFor(balOf(), a.rate, due ? payDt() : d, a, prevPayOf(a.id, d, ctx.id && ctx.id()), due) : null;
     };
     const autoFee = () => {
       const a = ctx.acc(),
@@ -2078,7 +2082,7 @@
       ["返済方式", (REPAY.find(r => r[0] === t) || [])[1] + (amt && t !== "none" ? `（毎月 ${yen(amt)}）` : "")],
       t === "slide" ? ["残高スライド", `残高 ${yen(a.slideStep)} 減るごとに元金 ${yen(a.slideDown)} 減る`] : null,
       t !== "none" && a.rate != null ? ["年利", pctOf(a.rate)] : null,
-      t !== "none" ? ["利息の計算", (INT_MODES.find(m => m[0] === intModeOf(a)) || [])[1]] : null,
+      t !== "none" ? ["利息の計算", (INT_MODES.find(m => m[0] === intModeOf(a)) || [])[1] + (a.intAdj ? `（${a.intAdj > 0 ? "＋" : "−"}${yen(Math.abs(a.intAdj))}）` : "")] : null,
       a.lateRate ? ["遅延損害金", "年" + pctOf(a.lateRate)] : null,
     ].filter(Boolean);
   }
