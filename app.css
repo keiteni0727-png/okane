@@ -642,6 +642,11 @@ body.sel .kb .layout{padding-bottom:190px}
 @media (max-width:899px){
   .pay .adc{grid-template-columns:1fr;gap:4px}
 }
+/* PCの取引履歴は1件1行（ラベル・日付｜残高の推移・内訳｜金額） */
+@media (min-width:900px){
+  .pay .adc-r{grid-template-columns:auto 8.4em minmax(0,1fr) auto;grid-template-areas:"l d m a"}
+  .pay .adc-m{flex-direction:row;flex-wrap:wrap;gap:2px 14px;font-size:var(--fs-s)}
+}
 .pay .xbtn{flex:none}
 /* フォーム */
 .pay .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
