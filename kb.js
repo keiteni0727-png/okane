@@ -292,6 +292,7 @@ function normKS(x) {
     if (/^\d{4}-\d{2}$/.test(f.until)) r.until = f.until;
     o.fixed.push(r);
   });
+  o.nobuy = uniq(x.nobuy).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort(); // 何も買わなかった日
   return o;
 }
 /* 取り消し用に、変更前の明細を控える */

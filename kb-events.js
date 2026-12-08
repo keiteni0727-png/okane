@@ -301,6 +301,13 @@ function clickLedger(t, d) {
     /* 開いている日の＋をもう一度押したら閉じる */
     if (entry.open && entry.mode === "add" && entry.d.date === d.dadd) closeEntry();
     else openEntry(d.dadd);
+  } else if (d.nobuy) {
+    /* 何も買わなかった日の印（押すたびに付ける・外す） */
+    const l = new Set(KS.nobuy || []);
+    l.has(d.nobuy) ? l.delete(d.nobuy) : l.add(d.nobuy);
+    KS.nobuy = [...l].sort();
+    saveKS();
+    render();
   } else if (d.gap) {
     gapOpen.add(d.gap); // まとめた記録のない日を開く（開いたままにする）
     render();

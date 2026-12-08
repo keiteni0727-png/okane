@@ -1278,16 +1278,15 @@ const UI = {};
     b.id = "calc";
     b.setAttribute("role", "group");
     b.setAttribute("aria-label", "電卓");
-    const k = (v, l, c) => `<button type="button" tabindex="-1" class="cky${c ? " " + c : ""}" data-cky="${v}">${l}</button>`;
+    /* 並び：左に数字（3列×4段）、その右に ⌫ C 10% 8%（4段）、右端に ÷ × − + =（5段。= が右下）。20段の格子に置く */
+    const k = (v, l, c, col, row, n) => `<button type="button" tabindex="-1" class="cky${c ? " " + c : ""}" data-cky="${v}" style="grid-area:${row * n + 1}/${col}/span ${n}">${l}</button>`;
+    const nums = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "0", "00", "000"];
     b.innerHTML = `<div class="c-h"><span class="c-lab" id="calcLab"></span><button type="button" tabindex="-1" class="c-nav" data-cnav="-1" aria-label="前の欄">‹</button><button type="button" tabindex="-1" class="c-nav" data-cnav="1" aria-label="次の欄">›</button></div>
       <div class="c-disp"><div class="c-expr" id="calcExpr"></div><div class="c-res" id="calcRes"></div></div>
       <div class="c-keys">${[
-        k("t8", "＋税 8%", "tax"), k("t10", "＋税 10%", "tax"),
-        k("C", "C", "fn"), k("bs", "⌫", "fn"), k("/", "÷", "op"), k("*", "×", "op"),
-        k("7", "7"), k("8", "8"), k("9", "9"), k("-", "−", "op"),
-        k("4", "4"), k("5", "5"), k("6", "6"), k("+", "+", "op"),
-        k("1", "1"), k("2", "2"), k("3", "3"), k("=", "=", "eq"),
-        k("0", "0"), k("00", "00"), k("000", "000"), k("ok", "完了", "go"),
+        ...nums.map((v, i) => k(v, v, "", (i % 3) + 1, Math.floor(i / 3), 5)),
+        k("bs", "⌫", "fn", 4, 0, 5), k("C", "C", "fn", 4, 1, 5), k("t10", "税10%", "tax", 4, 2, 5), k("t8", "税8%", "tax", 4, 3, 5),
+        k("/", "÷", "op", 5, 0, 4), k("*", "×", "op", 5, 1, 4), k("-", "−", "op", 5, 2, 4), k("+", "+", "op", 5, 3, 4), k("=", "=", "eq", 5, 4, 4),
       ].join("")}</div>`;
     /* 押しても欄から離れないように（PCで欄の文字入れが続けられるように） */
     b.addEventListener("mousedown", e => e.preventDefault());
@@ -1321,7 +1320,7 @@ const UI = {};
   function cKey(k) {
     if (!cs.el) return;
     if (k === "ok") {
-      /* data-calcgo の欄は、右下のキーでその画面の保存まで進む（キーの名前も data-calcgo） */
+      /* 確定して閉じる（Enter から。data-calcgo の欄はその画面の保存まで進む） */
       const el = cs.el;
       if (/[+\-*/]/.test(cs.expr)) cKey("=");
       calcClose(true);
@@ -1462,9 +1461,8 @@ const UI = {};
     b.querySelector('[data-cnav="1"]').disabled = l.indexOf(el) >= l.length - 1;
     /* 前・次の欄がないときは、上の「金額 ‹ ›」の行を出さない */
     b.classList.toggle("one", l.length <= 1 || !!el.closest("[data-calckeep]")); // 明細の入力欄の中は前・次の行を出さない
-    /* data-calcgo の欄：右下のキーをその画面の操作名に、式は欄の側に出すので電卓の表示はしまう */
+    /* data-calcgo の欄：式は欄の側に出すので電卓の表示はしまう（Enter でその画面の保存まで進む） */
     b.classList.toggle("lite", !!el.dataset.calcgo);
-    b.querySelector('[data-cky="ok"]').textContent = el.dataset.calcgo || "完了";
     cPaint();
     cPlace();
   }
@@ -1578,7 +1576,7 @@ const UI = {};
       else if (k === "Delete") c = "C";
       else if (k === "=") c = "=";
       else if (k === "Enter") {
-        /* 確定して閉じる（Enterで保存する画面は、そのまま保存まで進む。data-calcgo の欄は右下のキーと同じ） */
+        /* 確定して閉じる（Enterで保存する画面は、そのまま保存まで進む。data-calcgo の欄も同じ） */
         e.preventDefault();
         if (cs.el.dataset.calcgo) return cKey("ok");
         if (/[+\-*/]/.test(cs.expr)) cKey("=");

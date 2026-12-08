@@ -232,6 +232,7 @@ function renderList(mi) {
   const td = today();
   let html = "";
   /* 記録のない日が2日以上続くところは1行にまとめる（押すと開く。今日と入力中の日はまとめない） */
+  const nobuy = new Set(KS.nobuy || []); // 買い物なしの日（まとめない）
   let gap = [];
   const flush = () => {
     const g = gap;
@@ -246,7 +247,7 @@ function renderList(mi) {
     const l = by[d] || [],
       w = dow(d),
       fold = l.length && dayFold.has(d) && adding !== d;
-    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${d === td ? " today" : ""}"><button type="button" class="dtog" data-dfold="${d}"${l.length ? ` aria-expanded="${!fold}"` : ""}>${l.length ? FOLD_IC : '<i class="fic-sp"></i>'}<span class="dd">${d.slice(5).replace("-", "/")} <small>（${"日月火水木金土"[w]}）</small>${d === td ? '<em class="tdy">今日</em>' : ""}</span>${l.length ? `<span class="dn">${l.length}件</span>` : ""}</button><span class="dsum">${l.length ? yen(sumOf(l)) : "0件"}</span><button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
+    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${d === td ? " today" : ""}"><button type="button" class="dtog" data-dfold="${d}"${l.length ? ` aria-expanded="${!fold}"` : ""}>${l.length ? FOLD_IC : '<i class="fic-sp"></i>'}<span class="dd">${d.slice(5).replace("-", "/")} <small>（${"日月火水木金土"[w]}）</small>${d === td ? '<em class="tdy">今日</em>' : ""}</span>${l.length ? `<span class="dn">${l.length}件</span>` : ""}</button>${l.length ? `<span class="dsum">${yen(sumOf(l))}</span>` : `<button type="button" class="u-chip sm nobuy${nobuy.has(d) ? " on" : ""}" data-nobuy="${d}" aria-pressed="${nobuy.has(d)}">買い物なし</button>`}<button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
     if (adding === d) html += entryHTML();
     if (fold) return;
     /* 同じレシートを分けた明細（rid が同じ）は、1枚のレシートとしてまとめる */
@@ -267,7 +268,7 @@ function renderList(mi) {
     });
   };
   [...days].sort().reverse().forEach(d => {
-    if (!fon && !(by[d] || []).length && d !== td && d !== adding) return gap.push(d);
+    if (!fon && !(by[d] || []).length && d !== td && d !== adding && !nobuy.has(d)) return gap.push(d);
     flush();
     dayRow(d);
   });
@@ -280,7 +281,7 @@ function itemHTML(i, rc) {
   const inRc = rc != null,
     memo = i.memo && i.memo !== i.category && i.memo !== i.sub && (!inRc || i.memo !== rc),
     cl = catLabel(i.category, i.sub);
-  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}</b><span class="i-s"><span class="chip" style="${hs(i.category)}">${esc(cl)}</span>${inRc ? "" : `<span class="chip" style="${hs(i.method)}">${esc(metLabel(i.method, i.msub))}</span>`}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
+  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${ico(i.category)}<div class="itm3"><div class="i-tl"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}</b><span class="chip" style="${hs(i.category)}" title="${esc(cl)}">${esc(memo ? i.sub || i.category : i.category)}</span></div><span class="i-s">${inRc ? "" : `<span class="chip" style="${hs(i.method)}">${esc(metLabel(i.method, i.msub))}</span>`}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
 }
 function fillMemos() {
   $("memos").innerHTML = recentMemos("", MEMO_LIST)

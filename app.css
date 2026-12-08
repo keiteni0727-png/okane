@@ -1030,7 +1030,7 @@ html.fshopen,html.fshopen body{overflow:hidden}
 #calc{position:fixed;z-index:88;background:var(--u-surface);color:var(--u-ink);font:var(--fs-l)/1.4 var(--u-f);user-select:none;-webkit-user-select:none}
 #calc[hidden]{display:none}
 #calc.sheet-m{left:0;right:0;bottom:0;border-top:1px solid var(--u-line);border-radius:var(--r-l) var(--r-l) 0 0;box-shadow:0 -8px 28px rgba(16,24,40,.2);padding:8px max(10px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
-#calc.pop-m{width:264px;max-height:calc(100vh - 16px);overflow:auto;border:1px solid var(--u-line);border-radius:var(--r-l);box-shadow:0 12px 32px rgba(16,24,40,.22);padding:8px}
+#calc.pop-m{width:280px;max-height:calc(100vh - 16px);overflow:auto;border:1px solid var(--u-line);border-radius:var(--r-l);box-shadow:0 12px 32px rgba(16,24,40,.22);padding:8px}
 #calc .c-h{display:flex;align-items:center;gap:6px;padding:2px 2px 6px}
 #calc .c-lab{flex:1;min-width:0;font-size:var(--fs-m);font-weight:700;color:var(--u-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #calc .c-nav{width:38px;height:32px;border:1px solid var(--u-line);background:var(--u-surface);border-radius:var(--r-m);font:inherit;font-size:var(--fs-xl);line-height:1;color:var(--u-ink);padding:0;cursor:pointer}
@@ -1039,13 +1039,12 @@ html.fshopen,html.fshopen body{overflow:hidden}
 #calc .c-expr{font-family:var(--u-num);font-size:var(--fs-xl);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 #calc .c-res{font-family:var(--u-num);font-size:var(--fs-m);font-weight:600;color:var(--u-acct);min-height:17px}
 #calc .c-res:empty{display:none}
-#calc .c-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:6px}
-#calc .cky{height:40px;border:0;border-radius:var(--r-m);background:var(--u-chip);color:var(--u-ink);font-family:var(--u-num);font-size:var(--fs-xl);font-weight:600;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#calc .c-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1.15fr)) repeat(2,minmax(0,1fr));grid-template-rows:repeat(20,minmax(0,1fr));height:228px;gap:0 6px;margin-top:6px}
+#calc .cky{margin:3px 0;border:0;border-radius:var(--r-m);background:var(--u-chip);color:var(--u-ink);font-family:var(--u-num);font-size:var(--fs-xl);font-weight:600;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
 #calc .cky:active{filter:brightness(.9);transform:scale(.97)}
 #calc .cky.fn{background:var(--u-soft);color:var(--u-sub);font-size:var(--fs-xl)}
 #calc .cky.op,#calc .cky.eq{background:var(--u-accent2);color:var(--u-acct);font-size:var(--fs-xl)}
-#calc .cky.tax{grid-column:span 2;height:32px;background:var(--u-soft);color:var(--u-acct);font-family:var(--u-f);font-size:var(--fs-base);font-weight:700}
-#calc .cky.go{background:var(--u-accent);color:var(--u-on);font-family:var(--u-f);font-size:var(--fs-l);font-weight:700}
+#calc .cky.tax{background:var(--u-soft);color:var(--u-acct);font-family:var(--u-f);font-size:var(--fs-s);font-weight:700;white-space:nowrap;letter-spacing:-.02em}
 /* 前・次の欄がないときは上の行（金額 ‹ ›）を出さない。data-calcgo の欄（家計簿の入力）は式を欄の側に出すので表示もしまう */
 #calc.one .c-h{display:none}
 #calc.lite .c-disp{display:none}
@@ -1053,10 +1052,11 @@ html.fshopen,html.fshopen body{overflow:hidden}
 #calc.pop-m .c-h{display:none}
 #calc.pop-m .c-disp{min-height:48px}
 #calc.pop-m .c-expr{font-size:var(--fs-xl)}
-#calc.pop-m .cky{height:38px;font-size:var(--fs-l);border-radius:var(--r-m)}
-#calc.pop-m .cky.go{font-size:var(--fs-base)}
+#calc.pop-m .c-keys{height:200px}
+#calc.pop-m .cky{font-size:var(--fs-l)}
+#calc.pop-m .cky.tax{font-size:var(--fs-xs)}
 /* モニター：zoom を使うと位置がずれて画面の外に出るので、大きさだけ変える */
-@media (min-width:1600px){#calc.pop-m{width:296px}#calc.pop-m .cky{height:42px;font-size:var(--fs-xl)}#calc.pop-m .c-expr{font-size:var(--fs-xl)}}
+@media (min-width:1600px){#calc.pop-m{width:300px}#calc.pop-m .c-keys{height:220px}#calc.pop-m .cky:not(.tax){font-size:var(--fs-xl)}#calc.pop-m .c-expr{font-size:var(--fs-xl)}}
 input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--u-accent) 35%,transparent)!important}
 @media (max-width:899px){
   html.calcopen{--sheetcut:var(--calch,360px)}
@@ -1105,7 +1105,8 @@ input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-m
 .kb #list .day .dadd::after{content:"";position:absolute;inset:-6px 0}
 .kb #list .day.empty{background:transparent}
 .kb #list .day.empty .dd{color:var(--u-sub);font-weight:600}
-.kb #list .day.empty .dsum{opacity:.5}
+.kb #list .day .nobuy{flex:none;height:24px;padding:0 10px;font-size:var(--fs-xs);background:none;border-color:var(--u-line);color:var(--u-sub)}
+.kb #list .day .nobuy.on{background:var(--u-accent2);border-color:transparent;color:var(--u-acct)}
 .kb #list .day.today .dadd{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-on)}
 .kb #list .day+.day{border-top:0}
 .kb #list .day:first-child{margin-top:0}
@@ -1274,7 +1275,6 @@ body{background:var(--u-bg);--u-toast-b:24px}
 .kb #list .day .dn{font-size:var(--fs-xs)}
 .kb #list .day .dsum{font-size:var(--fs-s);color:var(--u-ink)}
 .kb #list .day.empty{min-height:26px;color:var(--u-sub)}
-.kb #list .day.empty .dsum{color:var(--u-strong)}
 .kb #list .day+.day{margin-top:0}
 /* 1件の行 */
 .kb #list .it{padding:5px 0;gap:10px;border-bottom:1px solid var(--u-soft);min-height:40px}
@@ -1475,10 +1475,10 @@ body[data-tab="list"] .kb #list .day .tdy{background:var(--u-accent)}
 .kb #list .ie-hd{display:flex;align-items:center;gap:8px;margin:-2px -4px -2px 2px}
 .kb #list .ie-hd b{flex:1;min-width:0;font-size:var(--fs-s);color:var(--u-sub)}
 /* 金額・分類・支払い方法・メモ（・日付）：どれも同じ高さ。スマホは2列、PCは1段 */
-.kb #list .ie-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"amt ms" "cs memo";gap:6px}
-.kb #list .ie-ed .ie-main{grid-template-areas:"amt ms" "cs memo" "date date"}
-.kb #list .ie-spl .ie-main{grid-template-areas:"amt ms" "memo memo"}
-.kb #list .ie-spl.ie-ed .ie-main{grid-template-areas:"amt ms" "memo date"}
+.kb #list .ie-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"amt amt" "cs ms" "memo memo";gap:6px}
+.kb #list .ie-ed .ie-main{grid-template-areas:"amt amt" "cs ms" "memo date"}
+.kb #list .ie-spl .ie-main{grid-template-areas:"amt amt" "ms ms" "memo memo"}
+.kb #list .ie-spl.ie-ed .ie-main{grid-template-areas:"amt amt" "ms ms" "memo date"}
 .kb #list .ie-amt{grid-area:amt}
 .kb #list .ie-cs{grid-area:cs}
 .kb #list .ie-ms{grid-area:ms}
@@ -1490,14 +1490,15 @@ body[data-tab="list"] .kb #list .day .tdy{background:var(--u-accent)}
 .kb #list .ie-sg span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kb #list .ie-sg small{flex:none;font-size:var(--fs-xs);color:var(--u-sub)}
 .kb #list .ie-sg.on,.kb #list .ie-sg:hover{background:var(--u-chip)}
-.kb #list .ie-date{grid-area:date}
-.kb #list .ie-in{width:100%;min-width:0;height:var(--h-in);box-sizing:border-box;padding:0 10px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:var(--fs-base)}
+.kb #list .ie-date{grid-area:date;padding:0 6px}
+.kb #list .ie-in{width:100%;min-width:0;height:var(--h-in);box-sizing:border-box;padding:0 8px;border:1px solid var(--u-line);border-radius:var(--r-m);background:var(--u-surface);color:var(--u-ink);font:inherit;font-size:var(--fs-s)}
 .kb #list .ie-in:focus{border-color:var(--u-accent);outline:0}
+.kb #list select.ie-in{-webkit-appearance:none;appearance:none;padding-right:20px;text-overflow:ellipsis;background:var(--u-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 7px center}
 @media (min-width:900px){
-  .kb #list .ie-main{grid-template-columns:140px minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);grid-template-areas:"amt ms cs memo"}
-  .kb #list .ie-ed .ie-main{grid-template-columns:140px minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) 140px;grid-template-areas:"amt ms cs memo date"}
-  .kb #list .ie-spl .ie-main{grid-template-columns:140px minmax(0,1fr) minmax(0,1.6fr);grid-template-areas:"amt ms memo"}
-  .kb #list .ie-spl.ie-ed .ie-main{grid-template-columns:140px minmax(0,1fr) minmax(0,1.6fr) 140px;grid-template-areas:"amt ms memo date"}
+  .kb #list .ie-main{grid-template-columns:120px minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"amt cs ms memo"}
+  .kb #list .ie-ed .ie-main{grid-template-columns:110px minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.8fr) 120px;grid-template-areas:"amt cs ms memo date"}
+  .kb #list .ie-spl .ie-main{grid-template-columns:130px minmax(0,1fr) minmax(0,1.4fr);grid-template-areas:"amt ms memo"}
+  .kb #list .ie-spl.ie-ed .ie-main{grid-template-columns:110px minmax(0,1fr) minmax(0,1.4fr) 120px;grid-template-areas:"amt ms memo date"}
 }
 /* 下の行：分ける・画像 ｜ 削除・保存（PC は電卓が左下に出るので全部右に寄せる） */
 .kb #list .ie-ft{display:flex;align-items:center;gap:6px}
@@ -1542,10 +1543,15 @@ body[data-tab="list"] .kb #list .day.today .dd{color:var(--u-acct)}
 .kb .itm3{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .kb .itm3 .i-t{font-size:var(--fs-base);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kb .itm3 .i-s{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:var(--fs-xs);color:var(--u-sub);min-width:0;white-space:nowrap}
-.kb .itm3 .i-s .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.kb .itm3 .i-s:empty{display:none}
+.kb .itm3 .i-tl{display:flex;align-items:center;gap:6px;min-width:0}
+.kb .itm3 .i-tl .i-t{flex:0 1 auto;min-width:0}
+.kb .itm3 .i-tl .chip{flex:0 1 auto;min-width:3em}
+.kb .itm3 .chip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb .itm3 .i-s .chip{max-width:100%}
 @media (min-width:900px){
   .kb .itm3{flex-direction:row;align-items:center;gap:14px}
-  .kb .itm3 .i-t{flex:1;min-width:0}
+  .kb .itm3>.i-t,.kb .itm3 .i-tl{flex:1;min-width:0}
   .kb .itm3 .i-s{flex:none;flex-wrap:nowrap;max-width:60%}
 }
 
@@ -1612,7 +1618,7 @@ body[data-tab="list"] .kb #list .day.today .dd{color:var(--u-acct)}
    2026-11-26 実機（iPhone）で見つかった点：ホーム・家計簿
    ====================================================================== */
 /* 入力欄・プルダウンの文字が大きすぎる → 本文と同じ大きさに */
-body[data-tab="list"] .kb input,body[data-tab="list"] .kb select,body[data-tab="graph"] .kb select,body[data-tab="budget"] .kb select{font-size:var(--fs-base)!important}
+body[data-tab="list"] .kb input,body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb select{font-size:var(--fs-base)}
 /* 家計簿：日付の行を色の帯にして、明細と区切る */
 body[data-tab="list"] .kb #list .day{background:var(--u-chip);border-top:0}
 body[data-tab="list"] .kb #list .day+.it{border-top:0}
@@ -2349,7 +2355,7 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 
 .kb #list #ieSplit:empty{display:none}
 /* 内訳：1行に 分類・金額・✕。自分で打っていない最後の行に、合計との差が自動で入る */
-.kb #list .ie-split{display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:var(--r-m);background:var(--u-chip)}
+.kb #list .ie-split{display:flex;flex-direction:column;gap:6px;padding:8px 0 0 10px;margin-top:2px;border-left:3px solid var(--u-accent2)}
 .kb #list .ie-sl{display:grid;grid-template-columns:minmax(0,1fr) 7em var(--h-s);gap:6px;align-items:center}
 @media (min-width:900px){.kb #list .ie-sl{grid-template-columns:minmax(0,18em) 8em var(--h-s)}}
 .kb #list .ie-sla{display:flex;align-items:center;gap:2px;height:var(--h-in);border:1px solid var(--u-line);border-radius:var(--r-m);padding:0 8px;background:var(--u-surface);box-sizing:border-box}
