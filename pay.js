@@ -1133,19 +1133,36 @@
       </div>
       <div class="adc-main"><h4 class="adh">取引履歴</h4>${body}</div>
     </div>`;
+    if ($("r-rva")) $("r-rva").addEventListener("input", rvSum);
+    if ($("r-pid"))
+      $("r-pid").addEventListener("change", () => {
+        S.ad.rsel = $("r-pid").value;
+        renderAcc();
+      });
   }
   /* 取引履歴：年ごとに折りたためる1件1行（日付｜残高の推移・内訳｜金額）。ローンは借入（a.draws）も並べ、返済・借入のラベルと絞り込み（S.ad.f）を出す */
   const PLAN_END = "2027-12-31";
   function accHistHTML(paid, acc, plans = []) {
-    const loan = !!acc && acc.category === "loan";
-    const f = (loan && S.ad && S.ad.f) || "all";
-    const amt = i => (i.draw ? 0 : i.plan ? i.payment + (acc.extra || 0) : i.status === "skipped" ? 0 : (i.paidAmount ?? i.amount) || 0);
+    const loan = !!acc && acc.category === "loan",
+      card = !!acc && acc.category === "card";
+    const f = ((loan || card) && S.ad && S.ad.f) || "all";
+    const amt = i => (i.draw || i.rvo ? 0 : i.plan ? i.payment + (acc.extra || 0) : i.status === "skipped" ? 0 : (i.paidAmount ?? i.amount) || 0);
     const n0 = v => Math.round(v).toLocaleString("ja-JP");
     const md2 = s => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "");
-    const dOf = i => (i.draw ? i.date : i.paidDate || i.date);
-    const dr = loan ? drawsOf(acc).map(x => ({ ...x, draw: true })) : [];
-    const list = [...(f === "draw" ? [] : [...plans, ...paid]), ...(f === "pay" ? [] : dr)].sort((x, y) => (dOf(y) < dOf(x) ? -1 : dOf(y) > dOf(x) ? 1 : x.draw ? 1 : -1));
-    const tl = k => (k === "plan" ? `<i class="tx-l pln">予定</i>` : `<i class="tx-l ${k === "draw" ? "drw" : "rep"}">${k === "draw" ? "借入" : "返済"}</i>`);
+    const dOf = i => (i.draw || i.rvo ? i.date : i.paidDate || i.date);
+    /* カード：リボに回した額は、その支払の日に「リボ」の行で出す（支払の toRevo） */
+    const rv = card
+      ? allItems()
+          .filter(i => i.accountId === acc.id && i.date >= minDate() && i.status !== "skipped" && (i.toRevo || 0) > 0)
+          .map(i => {
+            const b = i.balanceBefore ?? plans.find(x => x.id === i.id)?.before;
+            return { rvo: true, id: `r-${i.id}`, pid: i.id, date: i.paidDate || i.date, amount: i.toRevo, before: b == null ? null : b - i.toRevo };
+          })
+      : [];
+    const dr = loan ? drawsOf(acc).map(x => ({ ...x, draw: true })) : rv;
+    const side = loan ? "draw" : "rvo";
+    const list = [...(f === side ? [] : [...plans, ...paid]), ...(f === "pay" ? [] : dr)].sort((x, y) => (dOf(y) < dOf(x) ? -1 : dOf(y) > dOf(x) ? 1 : x.draw || x.rvo ? 1 : -1));
+    const tl = k => (k === "plan" ? `<i class="tx-l pln">予定</i>` : k === "rvo" ? `<i class="tx-l drw">リボ</i>` : `<i class="tx-l ${k === "draw" ? "drw" : "rep"}">${k === "draw" ? "借入" : "返済"}</i>`);
     const planRow = x => `<button type="button" class="adc-r plan" data-edit="${esc(x.id)}">
         ${tl("plan")}<span class="adc-d num">${x.late ? `<i class="adc-late">延</i>` : ""}${md2(x.date)}</span>
         <span class="adc-m num"><span>残高 ${n0(x.before)} → <b>${n0(x.after)}</b></span><span>${[x.principal ? `元金 ${n0(x.principal)}` : "", x.interest ? `利息 ${n0(x.interest)}` : ""].filter(Boolean).map(v => `<span class="nw">${v}</span>`).join("・")}</span></span>
@@ -1153,8 +1170,18 @@
       </button>`;
     const head = loan
       ? `<div class="tx-bar"><div class="u-seg" role="group" aria-label="絞り込み">${[["all", "すべて"], ["pay", "返済"], ["draw", "借入"]].map(([k, l]) => `<button type="button" data-txf="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div><button type="button" class="u-btn sm" data-drawadd="1">＋ 借入</button></div>${S.ad && S.ad.form === "new" ? drawForm(null) : ""}`
-      : "";
-    if (!list.length) return `${head}<div class="empty">${f === "draw" ? "借入の記録はまだありません" : "支払いの履歴はまだありません"}</div>`;
+      : card
+        ? `<div class="tx-bar"><div class="u-seg" role="group" aria-label="絞り込み">${[["all", "すべて"], ["pay", "返済"], ["rvo", "リボ"]].map(([k, l]) => `<button type="button" data-txf="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div><button type="button" class="u-btn sm" data-rvadd="1">＋ リボ</button></div>${S.ad && S.ad.form === "rnew" ? revoForm(acc, null, plans) : ""}`
+        : "";
+    if (!list.length) return `${head}<div class="empty">${f === "draw" ? "借入の記録はまだありません" : f === "rvo" ? "リボに回した記録はまだありません" : "支払いの履歴はまだありません"}</div>`;
+    const rvoRow = x => {
+      if (S.ad && S.ad.form === x.id) return revoForm(acc, x.pid, plans);
+      return `<button type="button" class="adc-r draw" data-rvedit="${esc(x.id)}">
+        ${tl("rvo")}<span class="adc-d num">${md2(x.date)}</span>
+        <span class="adc-m num">${x.before != null ? `<span>残高 ${n0(x.before)} → <b>${n0(x.before + x.amount)}</b></span>` : ""}</span>
+        <span class="adc-a num">＋${yen(x.amount)}</span>
+      </button>`;
+    };
     const drawRow = x => {
       if (S.ad && S.ad.form === x.id) return drawForm(x);
       const b = drawBal(acc, x);
@@ -1165,6 +1192,7 @@
       </button>`;
     };
     const rowOf = i => {
+      if (i.rvo) return rvoRow(i);
       if (i.draw) return drawRow(i);
       if (i.plan) return planRow(i);
       const d = i.paidDate || i.date;
@@ -1184,11 +1212,11 @@
       if (y !== yr) {
         yr = y;
         const ys = list.filter(x => dOf(x).startsWith(y));
-        const np = ys.filter(x => !x.draw && !x.plan),
-          nd = ys.filter(x => x.draw),
+        const np = ys.filter(x => !x.draw && !x.rvo && !x.plan),
+          nd = ys.filter(x => x.draw || x.rvo),
           nl = ys.filter(x => x.plan);
         const fk = `hist:${acc ? acc.id : ""}:${y}`;
-        const sum = [nl.length ? `予定 ${nl.length}件・${yen(nl.reduce((t, x) => t + amt(x), 0))}` : "", np.length ? `返済 ${np.length}件・${yen(np.reduce((t, x) => t + amt(x), 0))}` : "", nd.length ? `借入 ${nd.length}件・${yen(nd.reduce((t, x) => t + (x.amount || 0), 0))}` : ""].filter(Boolean).join("／");
+        const sum = [nl.length ? `予定 ${nl.length}件・${yen(nl.reduce((t, x) => t + amt(x), 0))}` : "", np.length ? `返済 ${np.length}件・${yen(np.reduce((t, x) => t + amt(x), 0))}` : "", nd.length ? `${loan ? "借入" : "リボ"} ${nd.length}件・${yen(nd.reduce((t, x) => t + (x.amount || 0), 0))}` : ""].filter(Boolean).join("／");
         h += `<div class="adc-y" data-f2="${fk}" role="button" tabindex="0" aria-expanded="${!isF(fk)}">${FIC(isF(fk))}<b>${y}年</b><span class="num">${sum}</span></div>`;
       }
       if (!isF(`hist:${acc ? acc.id : ""}:${yr}`)) h += rowOf(i);
@@ -1197,6 +1225,61 @@
   }
   /* 借入の入力欄（x なしは新しく記録。あれば直す・削除） */
   const drawForm = x => `<div class="tx-form"><input type="date" id="d-date" value="${x ? x.date : today()}" max="${today()}" aria-label="借りた日"><input type="number" id="d-amt" inputmode="numeric" placeholder="借りた金額" aria-label="借りた金額" value="${x ? x.amount : ""}"><div class="tx-fb">${x ? `<button type="button" class="u-btn sm danger" data-ddel="${esc(x.id)}">削除</button>` : ""}<button type="button" class="u-btn sm txt" data-dcancel="1">やめる</button><button type="button" class="u-btn sm pri" data-dsave="${x ? esc(x.id) : "new"}">${x ? "保存" : "記録"}</button></div></div>`;
+  /* リボに回す欄（取引履歴の中）：pid の支払の締めの期間に使った明細ごとに当月／リボ、金額で回す額。pid なしは支払を選ぶ */
+  function revoForm(acc, pid, plans) {
+    let sel = pid || (S.ad && S.ad.rsel);
+    let opts = "";
+    if (!pid) {
+      const saved = allItems().filter(i => i.accountId === acc.id && i.date >= minDate() && i.status !== "skipped");
+      const virt = plans.filter(x => !saved.some(i => i.id === x.id)).map(x => ({ id: x.id, date: x.date, status: "planned" }));
+      const l = [...saved, ...virt].sort((x, y) => (x.date < y.date ? 1 : -1));
+      if (!sel || !l.some(i => i.id === sel)) sel = (l.filter(i => i.status === "planned").pop() || l[0] || {}).id;
+      opts = `<select id="r-pid" aria-label="どの支払で回すか">${l.map(i => `<option value="${esc(i.id)}"${i.id === sel ? " selected" : ""}>${md(i.paidDate || i.date)}の支払${i.status === "paid" ? "（支払済）" : ""}</option>`).join("")}</select>`;
+    }
+    const f = sel && findItem(sel);
+    const r = f ? revoInfo(f.it, acc) : null;
+    const v = r ? (r.k ? r.k.list : []).reduce((t, x) => t + (r.ids.has(x.id) ? x.amount : 0), 0) + (r.amt || 0) : 0;
+    return `<div class="tx-form rvf">${opts}${r ? revoBox("r", r) : `<div class="empty">支払がありません</div>`}<div class="tx-fb"><span class="rvt">リボに回す <b class="num" id="r-rvsum">${yen(v)}</b></span><button type="button" class="u-btn sm txt" data-dcancel="1">やめる</button>${r ? `<button type="button" class="u-btn sm pri" data-rvsave="${esc(sel)}">保存</button>` : ""}</div></div>`;
+  }
+  const rvPick = () => {
+    const box = $("r-rvbox");
+    if (!box) return null;
+    const ids = [...box.querySelectorAll('[data-rvon="1"][aria-pressed="true"]')].map(b => b.dataset.rvid);
+    const amt = Math.max(0, Math.round(Number($("r-rva").value) || 0));
+    const v = [...box.querySelectorAll('[data-rvon="1"][aria-pressed="true"]')].reduce((t, b) => t + Number(b.dataset.amt), 0) + amt;
+    return { ids, amt, v };
+  };
+  const rvSum = () => {
+    const p = rvPick();
+    if (p && $("r-rvsum")) $("r-rvsum").textContent = yen(p.v);
+  };
+  /* リボに回す額を支払に保存する。仮の支払は変わった分だけ当月利用分と支払総額を動かす（確定・支払済は払った額のまま）。残高はつなぎ直す */
+  async function saveRevo(pid) {
+    const p = rvPick(),
+      f = findItem(pid);
+    if (!p || !f) return;
+    const raw = f.i >= 0 ? S.months[f.ym].items[f.i] : f.it;
+    const it = f.it; // 仮の支払は家計簿の当月利用分が入った写し
+    const id = it.accountId;
+    const sn = snapOf([f.ym, ...allItems().filter(i => i.accountId === id).map(i => i._m)], [id]);
+    const n = { ...raw, revoIds: p.ids, revoAmt: p.amt, toRevo: p.v };
+    delete n._m;
+    if (it.status === "planned" && !it.fixed) {
+      const d = p.v - (it.toRevo || 0),
+        oth = it.other || 0,
+        no = Math.max(0, oth - d),
+        dd = oth - no;
+      Object.assign(n, { other: no, amount: Math.max(0, (it.amount || 0) - dd) });
+      if (it.otherUse != null) n.otherUse = Math.max(0, it.otherUse - dd);
+    }
+    const ym = putItem(n);
+    S.ad.form = false;
+    const r = rechain(id);
+    render();
+    if (S.ad && $("adBody")) renderAcc();
+    toast(`${md(it.paidDate || it.date)}の支払で ${yen(p.v)} をリボに回しました`, sn);
+    await Promise.all([saveMonths([...new Set([ym, ...r.yms])]), r.acc ? saveAcc(id) : null]);
+  }
   /* 借りる前の残高：前の支払の「支払前残高 − 元金」＋その後この借入までに借りた額（前の支払がなければ、最初の支払の支払前残高から引いて出す） */
   function drawBal(acc, x) {
     const sd = drawsOf(acc)
@@ -1337,7 +1420,7 @@
       use = Math.max(0, (x.other || 0) - rent);
     }
     /* 家計簿の支払い方法をこの支払い先につないでいれば、その支払日に払う分（締めまでに使った額） */
-    return { debt: true, toRevo: it.toRevo || 0, revo: revoInfo(it, a), revoOk: a.category === "card", useK: a.category === "card", revoK: a.category === "card" || a.category === "cardx", balanceBefore: bbOf(it), total, other: x.other, rentK, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, ...late };
+    return { debt: true, toRevo: it.toRevo || 0, revoOk: a.category === "card", useK: a.category === "card", revoK: a.category === "card" || a.category === "cardx", balanceBefore: bbOf(it), total, other: x.other, rentK, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, ...late };
   }
   /* リボに回す額の決め方：締めの期間に使った明細（家計簿）のうちリボにしたもの（revoIds）＋金額で回す額（revoAmt）。
      どちらも持たない前の支払は、保存してある toRevo を金額で回した額とみなす */
@@ -1475,9 +1558,9 @@
       row("−", "元金", res("-prv")),
       row("＝", "支払後", res("-aft", "ok")),
     ]);
-    return `<div class="eqs">${pay}${bal}</div>${m.revo ? revoBox(P, m.revo) : ""}`;
+    return `<div class="eqs">${pay}${bal}</div>`;
   }
-  /* リボに回す：締めの期間に使った明細ごとに当月払い／リボ、金額で回す額 */
+  /* リボに回す欄の中身（取引履歴の revoForm）：締めの期間に使った明細ごとに当月／リボ、金額で回す額 */
   function revoBox(P, r) {
     const rows = (r.k ? r.k.list : [])
       .map(x => {
@@ -1485,7 +1568,7 @@
         return `<div class="rvr"><span class="rvd num">${md(x.date)}</span><span class="rvm">${esc(x.memo)}</span><b class="rva num">${yen(x.amount)}</b><div class="u-seg rvs" role="group" aria-label="${esc(x.memo)}">${[["0", "当月"], ["1", "リボ"]].map(([v, l]) => `<button type="button" data-rvid="${esc(x.id)}" data-rvon="${v}" data-amt="${x.amount}" aria-pressed="${(v === "1") === on}">${l}</button>`).join("")}</div></div>`;
       })
       .join("");
-    return `<div class="rvbox" id="${P}-rvbox"><h5>リボに回す${r.k ? `<small class="num">${md(r.k.s)}〜${md(r.k.e)}に使った分</small>` : ""}</h5>${rows ? `<div class="rvl">${rows}</div>` : ""}<label class="rvr rvx"><span class="rvm">金額で回す</span><input type="number" id="${P}-rva" inputmode="numeric" placeholder="0" value="${r.amt || ""}"></label></div>`;
+    return `<div class="rvbox" id="${P}-rvbox">${r.k ? `<h5 class="num">${md(r.k.s)}〜${md(r.k.e)}に使った分</h5>` : ""}${rows ? `<div class="rvl">${rows}</div>` : ""}<label class="rvr rvx"><span class="rvm">金額で回す</span><input type="number" id="${P}-rva" inputmode="numeric" placeholder="0" value="${r.amt || ""}"></label></div>`;
   }
   /* ctx: acc / date（利息の基準日）/ bal / onChange / dateEl、延滞分は due（元の期日）/ payDate / payDateEl */
   /* 金額の欄は勝手に書き換えない。開いたときに空の利息・延滞利息だけ自動計算の額を入れる。
@@ -1581,37 +1664,12 @@
     if (debt && $(P + "-in").value === "" && autoIn() != null) $(P + "-in").value = autoIn();
     if (feeEl && feeEl.value === "" && autoFee() != null) feeEl.value = autoFee();
     ["-tot", "-pr", "-in", "-oth", "-rent", "-amt", "-fee"].forEach(k => $(P + k) && $(P + k).addEventListener("input", ps));
-    /* リボに回す：選んだ明細＋金額で回す額。変わった分だけ当月利用分と支払総額を動かす */
-    const rvCalc = () => {
-      const box = $(P + "-rvbox");
-      if (!box || !$(P + "-rv")) return;
-      const v = [...box.querySelectorAll('[data-rvon="1"][aria-pressed="true"]')].reduce((t, b) => t + Number(b.dataset.amt), 0) + num("-rva");
-      const d = v - rvOf();
-      $(P + "-rv").dataset.v = v;
-      const oth = $(P + "-oth");
-      if (d && oth && !oth.closest(".vr").hidden) {
-        const nv = Math.max(0, num("-oth") - d),
-          dd = num("-oth") - nv;
-        oth.value = nv;
-        if ($(P + "-tot").value !== "") $(P + "-tot").value = Math.max(0, num("-tot") - dd);
-      }
-      ps();
-    };
-    if ($(P + "-rvbox")) {
-      $(P + "-rvbox").addEventListener("click", e => {
-        const b = e.target.closest("[data-rvid]");
-        if (!b) return;
-        $(P + "-rvbox").querySelectorAll(`[data-rvid="${CSS.escape(b.dataset.rvid)}"]`).forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-        rvCalc();
-      });
-      $(P + "-rva").addEventListener("input", rvCalc);
-    }
     ctx.dateEl && ctx.dateEl.addEventListener("change", ps);
     ctx.payDateEl && ctx.payDateEl.addEventListener("change", ps);
     ps();
   }
   /* 金額の欄：入力していないときは「16,000」のように3けた区切りで見せる（欄は数字のまま。電卓もそのまま使える） */
-  const FMT_KEYS = ["-tot", "-pr", "-in", "-oth", "-rent", "-fee", "-amt", "-rva"];
+  const FMT_KEYS = ["-tot", "-pr", "-in", "-oth", "-rent", "-fee", "-amt"];
   /* 金額の欄にカンマ区切りを重ねて出す（支払のシートと支払い先の設定） */
   const fmtKeys = P => (P === "a" ? ["-bal", "-lim", "-pp", "-ss", "-sd", "-pay", "-extra", "-cfee"] : P === "c" ? ["-amt", "-fee"] : FMT_KEYS);
   function fmtWire(P) {
@@ -1657,7 +1715,7 @@
         tot = numOrNull($(P + "-tot").value),
         rv = Number($(P + "-rv")?.dataset.v) || 0;
       
-      return { amount: tot ?? principal + interest + other + fee, balanceBefore: $(P + "-bb") ? ($(P + "-bb").dataset.v === "" ? null : Number($(P + "-bb").dataset.v) + rv) : undefined, other, ...($(P + "-rent") ? { otherRent: rent, otherUse: use } : {}), ...($(P + "-rv") ? { toRevo: rv } : {}), ...($(P + "-rvbox") ? { revoIds: [...$(P + "-rvbox").querySelectorAll('[data-rvon="1"][aria-pressed="true"]')].map(b => b.dataset.rvid), revoAmt: Number($(P + "-rva").value) || 0 } : {}), interest, principal, ...fx };
+      return { amount: tot ?? principal + interest + other + fee, balanceBefore: $(P + "-bb") ? ($(P + "-bb").dataset.v === "" ? null : Number($(P + "-bb").dataset.v) + rv) : undefined, other, ...($(P + "-rent") ? { otherRent: rent, otherUse: use } : {}), ...($(P + "-rv") ? { toRevo: rv } : {}), interest, principal, ...fx };
     }
     return { amount: (numOrNull($(P + "-amt").value) || 0) + fee, ...fx };
   }
@@ -1930,7 +1988,7 @@
       if (f && !ctx.moneyDirty && !all) return {};
       const mv = moneyRead("e");
       return isDebt(a)
-        ? { amount: mv.amount, principal: mv.principal, interest: mv.interest, other: mv.other, otherRent: mv.otherRent, otherUse: mv.otherUse, toRevo: mv.toRevo || 0, ...(mv.revoIds ? { revoIds: mv.revoIds, revoAmt: mv.revoAmt } : {}), balanceBefore: mv.balanceBefore ?? it.balanceBefore ?? null, ...lateOf(mv) }
+        ? { amount: mv.amount, principal: mv.principal, interest: mv.interest, other: mv.other, otherRent: mv.otherRent, otherUse: mv.otherUse, toRevo: mv.toRevo ?? it.toRevo ?? 0, balanceBefore: mv.balanceBefore ?? it.balanceBefore ?? null, ...lateOf(mv) }
         : { amount: mv.amount, principal: null, interest: null, other: null, ...lateOf(mv) };
     };
     const n = {
@@ -2529,6 +2587,18 @@
     } else if (d.drawadd && S.ad) {
       S.ad.form = S.ad.form === "new" ? false : "new";
       renderAcc();
+    } else if (d.rvadd && S.ad) {
+      S.ad.form = S.ad.form === "rnew" ? false : "rnew";
+      S.ad.rsel = null;
+      renderAcc();
+    } else if (d.rvedit && S.ad) {
+      S.ad.form = d.rvedit;
+      renderAcc();
+    } else if (d.rvid && t.closest(".rvf")) {
+      t.closest(".rvf").querySelectorAll(`[data-rvid="${CSS.escape(d.rvid)}"]`).forEach(x => x.setAttribute("aria-pressed", String(x === t)));
+      rvSum();
+    } else if (d.rvsave && S.ad) {
+      saveRevo(d.rvsave);
     } else if (d.dedit && S.ad) {
       S.ad.form = d.dedit;
       renderAcc();

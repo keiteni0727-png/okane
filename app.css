@@ -2586,9 +2586,12 @@ body.sel{--u-toast-b:150px}
 .pay .vres.ok{color:var(--u-ok)}
 .pay .eq .diffbox{margin-top:10px}
 .pay #e-money .after{margin-top:12px}
-.pay .rvbox{margin-top:12px;background:var(--u-soft);border-radius:var(--r-l);padding:12px}
-.pay .rvbox h5{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
-.pay .rvbox h5 small{font-size:var(--fs-xs);font-weight:600}
+.pay .rvbox{flex:1 1 100%;min-width:0}
+.pay .rvf>select{flex:1 1 100%;height:var(--h-s)}
+.pay .rvf>.tx-fb{flex:1 1 100%;align-items:center}
+.pay .rvt{margin-right:auto;font-size:var(--fs-s);color:var(--u-sub)}
+.pay .rvt b{font-size:var(--fs-base);color:var(--u-accent)}
+.pay .rvbox h5{margin:0 0 4px;font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
 .pay .rvl{display:flex;flex-direction:column;max-height:16em;overflow:auto;margin-bottom:6px}
 .pay .rvr{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto 7.6em;align-items:center;gap:8px;min-height:var(--h-in);border-bottom:1px solid var(--u-line)}
 .pay .rvd{font-size:var(--fs-s);color:var(--u-sub)}
