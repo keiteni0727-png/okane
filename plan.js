@@ -229,7 +229,8 @@
     if (months.length < 2) return `<div class="empty">返済中の支払い先はありません</div>`;
     const sb = sum(base),
       sn = sum(now);
-    const W = 640, H = 220, L = 56, R = 12, T = 12, B = 26;
+    /* スマホは横幅を詰めて描く（縮めて表示すると目盛りの文字が小さくなりすぎるため） */
+    const W = innerWidth < 640 ? 360 : 640, H = 220, L = 48, R = 12, T = 12, B = 26;
     const max = Math.max(...Object.values(sb), ...Object.values(sn), 1);
     const x = i => L + ((W - L - R) * i) / (months.length - 1);
     const y = v => T + (H - T - B) * (1 - v / max);
@@ -239,7 +240,7 @@
     const ends = now.cols.filter(c => c.end).map(c => [c, months.indexOf(c.end)]).filter(([, i]) => i >= 0);
     return `<svg class="pv-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="借金の残高の減り方">
       ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="g"/><text x="${L - 6}" y="${y(v) + 4}" class="ty">${man(v)}</text>`).join("")}
-      ${yrs.map(([ym, i]) => `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" class="g v"/><text x="${x(i) + 3}" y="${H - 8}" class="tx">${ym.slice(0, 4)}</text>`).join("")}
+      ${yrs.map(([ym, i]) => `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" class="g v"/>${x(i) + 32 > W ? "" : `<text x="${x(i) + 3}" y="${H - 8}" class="tx">${ym.slice(0, 4)}</text>`}`).join("")}
       <path d="${path(sn)}L${x(months.length - 1)},${y(0)}L${x(0)},${y(0)}Z" class="ar"/>
       ${has ? `<path d="${path(sb)}" class="ln base"/>` : ""}
       <path d="${path(sn)}" class="ln now"/>

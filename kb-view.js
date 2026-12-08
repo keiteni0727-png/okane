@@ -477,7 +477,7 @@ function dailyHTML(g) {
   const labels = dv
     .map((v, k) => `<div>${[0, 5, 10, 15, 20, 25, dim - 1].includes(k) ? md(FIN.dateAt(view.month, k)) : ""}</div>`)
     .join("");
-  return `<div class="gh">日別の支出<small>棒をタップでその日の明細</small></div><div class="chart daily">${bars}</div><div class="xlab">${labels}</div>`;
+  return `<div class="gh">日別の支出</div><div class="chart daily">${bars}</div><div class="xlab">${labels}</div>`;
 }
 /* 右：期間を選んだときは月別推移（項目で積み上げ） */
 function monthlyHTML(g) {
@@ -527,8 +527,8 @@ function monthlyHTML(g) {
 }
 /* 棒を選んだときの、その月・日の明細 */
 function graphDetailHTML(g) {
-  const { base, sel, cur } = g;
-  if (!graph.m) return `<div class="mu mt8">棒をタップすると、その${cur ? "日" : "月度"}の明細を表示します</div>`;
+  const { base, sel } = g;
+  if (!graph.m) return "";
   const det = base
     .filter(i => (graph.m.length === 10 ? i.date === graph.m : inPeriod(i.date, graph.m)))
     .sort((a, b) => b.date.localeCompare(a.date));

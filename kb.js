@@ -71,11 +71,6 @@ function dstr(d, b) {
 }
 const dow = d => new Date(d + "T00:00:00").getDay();
 const short = v => (v >= 10000 ? (v / 10000).toFixed(v >= 100000 ? 0 : 1) + "万" : yen(v));
-const norm = s =>
-  String(s || "")
-    .normalize("NFKC")
-    .replace(/\s+/g, "")
-    .toLowerCase();
 const nn = v => (v === "" || v == null || isNaN(Number(v)) ? null : Math.round(Number(v)));
 const cj = v =>
   JSON.stringify(v, (k, x) =>

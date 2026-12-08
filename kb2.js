@@ -297,7 +297,7 @@ function expHTML() {
   }</div>
   <div class="setsec">形式</div>
   <div class="setgrp">${rd("kxfmt", "json", e.fmt, "JSON（全部入り）")}${rd("kxfmt", "csv", e.fmt, "CSV（明細だけ。表計算ソフトで開く用）")}</div>
-  <div class="row mt8"><button type="button" class="u-btn pri grow" data-kxgo="1">okane-kakeibo-${today()}.${e.fmt} を書き出す</button></div>`;
+  <div class="row mt8"><button type="button" class="u-btn pri grow" data-kxgo="1">${e.fmt === "csv" ? "CSV" : "JSON"}で書き出す</button></div>`;
 }
 function expData() {
   const e = kx.exp,
