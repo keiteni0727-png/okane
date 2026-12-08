@@ -518,6 +518,12 @@ Object.assign(FIN.kb, {
   ready: () => live || !!window.kbNoCloud,
   useFor: (acc, s, e) => sumOf(items.filter(i => i.date >= s && i.date <= e && linkOf(i) === acc)),
   linksOf: acc => linksOf(acc),
+  /* その期間に使った明細（支払の編集で、明細ごとに当月払い／リボを選ぶ） */
+  useList: (acc, s, e) =>
+    items
+      .filter(i => i.date >= s && i.date <= e && linkOf(i) === acc)
+      .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))
+      .map(i => ({ id: i.id, date: i.date, amount: i.amount, memo: i.memo || catLabel(i.category, i.sub) })),
 });
 
 /* ===================== 起動 ===================== */
