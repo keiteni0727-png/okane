@@ -616,7 +616,8 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .tx-l{font-style:normal;font-size:var(--fs-xs);font-weight:700;border-radius:4px;padding:1px 5px;margin-right:4px}
 .pay .tx-l.rep{color:var(--u-ok);background:color-mix(in srgb,var(--u-ok) 12%,transparent)}
 .pay .tx-l.drw{color:var(--u-accent);background:color-mix(in srgb,var(--u-accent) 12%,transparent)}
-.pay .adc-r.draw .adc-a{color:var(--u-accent)}
+.pay .adc-r.draw .adc-a,.pay .adc-r.draw .adc-m b{color:var(--u-accent)}
+.pay .adc-r:not(.draw):not(.skip) .adc-m b{color:var(--u-ok)}
 .pay .tx-fb{display:flex;gap:8px;margin-left:auto}
 .pay .imp-p{margin:4px 0 0;font-size:var(--fs-s);color:var(--u-sub)}
 .pay .imp-l{list-style:none;margin:8px 0;padding:0}
