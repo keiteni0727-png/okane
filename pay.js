@@ -2,8 +2,7 @@
   家計簿の画面（kb.js）とは FIN（fin.js）を通してやりとりする。ここで決めた名前は外に出ない */
 (() => {
   /* ===================== 定数 ===================== */
-  /* 支払い先の区分（大分類）。l＝正式名、s＝一覧の短い名前、col＝「お金の流れ」の列・色（card / loan / other / personal）
-    other は前の版の「その他」（読み込んだときに post へ移す。選ぶ候補には出さない） */
+  /* 支払い先の区分（大分類）。l＝正式名、s＝一覧の短い名前、col＝「お金の流れ」の列・色（card / loan / other / personal） */
   const CAT = {
     card: { l: "カード（利用中）", s: "カード", col: "card" },
     cardx: { l: "カード（返済のみ）", s: "カード", col: "card" },
@@ -11,10 +10,9 @@
     loan: { l: "ローン", s: "ローン", col: "loan" },
     regular: { l: "奨学金・定額", s: "定額", col: "other" },
     personal: { l: "個人", s: "個人", col: "personal" },
-    other: { l: "その他", s: "その他", col: "other" },
   };
   const CAT_SEL = ["card", "cardx", "post", "loan", "regular", "personal"]; // 選ぶ候補・一覧の並び
-  const colKey = c => (CAT[c] || CAT.other).col;
+  const colKey = c => (CAT[c] || CAT.post).col;
   const COLS = ["card", "loan", "other"];
   const COL_L = { card: "カード", loan: "ローン", other: "後払い・定額など" };
   const MGMT_START = "2026-10-01"; // この日以降の支払から管理
@@ -128,11 +126,10 @@
     }
     return null;
   }
-  /* 支払いの区分は、支払い先の今の区分（支払い先を変えたら支払いも合わせる）。支払い先のない支払いは自分の区分 */
-  /* 支払の区分：支払い先の区分。支払い先がなければ支払の区分（前の版の other は後払い・チャージ） */
+  /* 支払の区分：支払い先の今の区分（支払い先を変えたら支払いも合わせる）。支払い先がなければ支払の区分（知らない区分は後払い・チャージ） */
   const catOf = it => {
-    const c = S.accounts[it.accountId]?.category || it.category || "post";
-    return c === "other" ? "post" : c;
+    const c = S.accounts[it.accountId]?.category || it.category;
+    return CAT[c] ? c : "post";
   };
   const colOf = it => {
     const k = colKey(catOf(it));
@@ -504,7 +501,7 @@
         if (d < 0) p = Math.max(0, p + d);
       }
     } else {
-      // 内訳が入っていない支払（Notionから取り込んだ延滞分など）：支払い先の毎月のリボ支払額までをリボ、残りをそれ以外として扱う
+      // 内訳が入っていない支払（取り込んだ履歴など）：支払い先の毎月のリボ支払額までをリボ、残りをそれ以外として扱う
       const bal = bbOf(it) ?? a.balance ?? 0;
       const ym = bmOf(it);
       i = interestFor(bal, a.rate, it.date);
@@ -2422,8 +2419,6 @@
       render();
     },
     months: () => Object.keys(S.months), // 月度の選択肢に入れる月
-    /* Notionからの取り込み（pay-import.js）で使う */
-    imp: { S, accList, allItems, putItem, saveMonths, saveAcc, chainSave, unpair, snapOf, render, uid, CAT, toast },
     /* 計画（plan.js）で使う */
     fold: { isF, togF, FIC },
     plan: { S, accList, schedule, saveCfg, nextStart, interestFor, incomeOf, CAT, toast, putItem, saveMonth, uid, render, isDebt, bizDay },
@@ -2472,13 +2467,6 @@
         S.accounts = o;
         if (up) S.loaded.a = true;
         if (!S.loaded.a) return render();
-        /* 前の版の区分「その他」は「後払い・チャージ」へ（1回だけ。奨学金などは設定の支払い先で「奨学金・定額」に変える） */
-        Object.keys(o).forEach(id => {
-          if (o[id].category === "other") {
-            o[id] = { ...o[id], category: "post" };
-            saveAcc(id);
-          }
-        });
         render();
         syncUse();
         chainOnce();

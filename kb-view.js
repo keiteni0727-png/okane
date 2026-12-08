@@ -5,8 +5,7 @@ function setTab(t, fromPop) {
   if (t === "kb") t = KBV.includes(lsRaw(KKB)) ? lsRaw(KKB) : "list"; // 家計簿は前回の画面を開く
   if (t === "pay") t = PAYV.includes(lsRaw(KPAY)) ? lsRaw(KPAY) : "home"; // 支払いは前回の画面（支払い・返済・計画）を開く
   /* 下のメニューは「家計簿」と「支払い」の2つ。ホームと食費の画面はなくした */
-  if (t === "dash" || t === "food") t = "list";
-  if (t === "an") t = AN.includes(lsRaw(KAN)) ? lsRaw(KAN) : "graph"; // 旧「分析」からの移行
+  if (t === "dash" || t === "food" || t === "an") t = "list";
   if (t === "rules") {
     openRules();
     return;
@@ -27,7 +26,6 @@ function setTab(t, fromPop) {
   if (t !== "rules") lsSet(KTAB, t, true);
   if (KBV.includes(t)) lsSet(KKB, t, true);
   if (PAYV.includes(t)) lsSet(KPAY, t, true);
-  if (AN.includes(t)) lsSet(KAN, t, true);
   const wasPay = prevPay;
   prevPay = PAYT.includes(t);
   if (prevPay && !wasPay && FIN.pay.enter) FIN.pay.enter();
@@ -599,14 +597,13 @@ const SET_IC = {
   gen: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v4M10 15h4"/>',
   save: '<path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/><path d="m9.5 13.5 2 2 3.5-4"/>',
   out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>',
-  imp: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>',
   exp: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 17v3h16v-3"/>',
 };
 const setIc = k => `<svg class="seti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SET_IC[k]}</svg>`;
 const SET_CV = `<svg class="setcv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
-const SET_PG = { home: "設定", cats: "分類", mets: "支払い方法", fix: "固定費", sub: "中分類", kexp: "家計簿の書き出し", inc: "収入と給料日", pacc: "支払い先", paym: "支払い方法", gen: "支払予定の作成", imp: "Notionから取り込む", exp: "分析用に書き出す" };
+const SET_PG = { home: "設定", cats: "分類", mets: "支払い方法", fix: "固定費", sub: "中分類", kexp: "家計簿の書き出し", inc: "収入と給料日", pacc: "支払い先", paym: "支払い方法", gen: "支払予定の作成", exp: "分析用に書き出す" };
 const SET_EDIT = { cats: "master", mets: "master", paym: "paym" };
-const PAY_PG = ["inc", "pacc", "paym", "gen", "imp", "exp"];
+const PAY_PG = ["inc", "pacc", "paym", "gen", "exp"];
 /* 設定の一覧（家計簿の設定・支払い管理の設定・共通） */
 function renderSetHome() {
   const th = U.theme();
@@ -616,7 +613,7 @@ function renderSetHome() {
   $("st-home").innerHTML = `<div class="setsec">家計簿の設定</div>
     <div class="setgrp">${row("cats", "分類", CATS.length)}${row("mets", "支払い方法", METHODS.length)}${row("fix", "固定費", typeof fixSummary === "function" ? fixSummary() : "")}${row("kexp", "家計簿の書き出し", "設定と明細を1つのファイルに")}</div>
     <div class="setsec">支払い・返済の設定</div>
-    <div class="setgrp">${row("inc", "収入と給料日", `${cfg.income ? yen(cfg.income) + "・" : ""}${FIN.paydayNum()}日`)}${row("pacc", "支払い先", (FIN.pay.accCount && FIN.pay.accCount()) || 0)}${row("paym", "支払い方法", (cfg.methods || []).length)}${row("gen", "支払予定の作成", "定額の支払")}${row("imp", "Notionから取り込む", "支払いの履歴")}${row("exp", "分析用に書き出す", "支払い・家計簿")}</div>
+    <div class="setgrp">${row("inc", "収入と給料日", `${cfg.income ? yen(cfg.income) + "・" : ""}${FIN.paydayNum()}日`)}${row("pacc", "支払い先", (FIN.pay.accCount && FIN.pay.accCount()) || 0)}${row("paym", "支払い方法", (cfg.methods || []).length)}${row("gen", "支払予定の作成", "定額の支払")}${row("exp", "分析用に書き出す", "支払い・家計簿")}</div>
     <div class="setsec">共通</div>
     <div class="setgrp"><div class="setrow static">${setIc("theme")}<span class="setl">テーマ</span><div class="seg thseg" role="group" aria-label="テーマ">${[["auto", "自動"], ["light", "ライト"], ["dark", "ダーク"]].map(([v, l]) => `<button type="button" data-theme="${v}"${th === v ? ' aria-current="page"' : ""}>${l}</button>`).join("")}</div></div>
     <div class="setrow static">${setIc("save")}<span class="setl">保存と同期</span><span class="setv"><span class="${sv ? sv.className : "savest"}">${sv ? esc(sv.textContent) : ""}</span></span></div><button type="button" class="setrow danger" data-logout="1">${setIc("out")}<span class="setl">ログアウト</span></button></div>`;
@@ -645,7 +642,6 @@ function renderSettings() {
     renderMaster();
   }
   if (PAY_PG.includes(pg) && FIN.pay.renderSettings) FIN.pay.renderSettings();
-  if (pg === "imp" && FIN.payImport) FIN.payImport.render();
 }
 /* 設定のその項目を開いているか（支払いの設定を描き直すかどうか） */
 const settingsOpen = tab => !$("rulepanel").hidden && (tab === "pay" ? PAY_PG.includes(setting.tab) : setting.tab === tab);

@@ -3,9 +3,8 @@
     明細は category（大分類）と sub（中分類。なしも可）
   ・固定費：家賃・携帯などを登録すると、その日に明細へ自動で入る。毎回変わるもの（電気・ガス）は前回の額で「仮」として入り、届いたら直す
   ・家計簿の書き出し：分類・支払い方法・固定費・明細を1つのファイル（JSON / CSV）に
-  ・移行：前の分類（食費・外食・コンビニ・スーパーなど）を大分類・中分類に移す（1回だけ。KS.v = 2）
-  画面は設定（歯車）の中。データは kb.js の KS（家計簿の設定。マスタとは別の文書）と items（明細）。
-  KS の印（look）・種類（kinds, mkind）は前の版の名残で、今は使わない */
+  ・はじめて使うときは、大分類・中分類をたたき台（KB_TREE）の形にする（1回だけ。KS.v = 2）
+  画面は設定（歯車）の中。データは kb.js の KS（家計簿の設定。マスタとは別の文書）と items（明細）。 */
 
 /* ===================== 大分類と中分類のたたき台 ===================== */
 /* [大分類, アイコン, [中分類…]] */
@@ -26,138 +25,14 @@ const KB_TREE = [
   ["特別な支出", "🎁", ["家具・家電", "その他特別な支出"]],
   ["その他", "…", ["雑費"]],
 ];
-/* 中分類をメモから当てる言葉（移行のときに使う） */
-const KB_KW = {
-  外食: "定食,ランチ,ディナー,レストラン,ラーメン,牛丼,焼肉,寿司,ファミレス,弁当,おにぎり,マック,マクドナルド,ケンタッキー,モス,すき家,吉野家,松屋,サイゼ,ガスト",
-  カフェ: "カフェ,スタバ,スターバックス,ドトール,タリーズ,コメダ,喫茶,珈琲",
-  配達: "ウーバー,uber,出前,デリバリー,wolt,menu",
-  "おやつ・飲み物": "お菓子,菓子,チョコ,ポテチ,アイス,ジュース,スナック,グミ,クッキー,ビール,酒,ドリンク,コーラ",
-  タバコ: "タバコ,たばこ,煙草,アイコス,iqos,ploom,プルーム",
-  ドラッグストア: "ドラッグ,マツキヨ,マツモトキヨシ,ウエルシア,スギ薬局,ツルハ,サンドラッグ,ココカラ",
-  飲み会: "飲み会,居酒屋,飲み代",
-  プレゼント: "プレゼント,ギフト,お祝い",
-  冠婚葬祭: "結婚,ご祝儀,香典,葬",
-  "映画・音楽・ゲーム": "映画,ゲーム,音楽,カラオケ,ライブ,dvd",
-  本: "漫画,マンガ,書籍,雑誌",
-  旅行: "旅行,ホテル,旅館",
-  スポーツ: "スポーツ,ゴルフ,ボウリング",
-  衣服: "服,シャツ,パンツ,ズボン,靴,ユニクロ,しまむら,下着,コート",
-  美容院: "美容院,カット,ヘア,床屋,理髪",
-  化粧品: "化粧,コスメ,ファンデ,リップ",
-  クリーニング: "クリーニング",
-  病院: "病院,クリニック,医院,歯科,診察",
-  薬: "薬,目薬,湿布,サプリ",
-  フィットネス: "ジム,フィットネス",
-  電車: "電車,jr,地下鉄,suica,pasmo,icoca,新幹線,定期",
-  バス: "バス",
-  タクシー: "タクシー",
-  家賃: "家賃,管理費,共益費",
-  電気代: "電気",
-  ガス代: "ガス",
-  水道代: "水道",
-  携帯電話: "携帯,スマホ,ドコモ,docomo,ahamo,povo,ソフトバンク,ワイモバイル,楽天モバイル,linemo",
-  インターネット: "ネット,光回線,wifi,wi-fi,プロバイダ",
-  サブスク: "netflix,ネトフリ,プライム,hulu,u-next,disney,spotify,youtube,icloud,chatgpt,claude,abema,dazn,サブスク",
-  宅配便: "宅配,ヤマト,佐川,ゆうパック,郵便",
-  "家具・家電": "家具,家電,ニトリ,イケア,ikea",
-};
-/* 前の分類の名前 → [大分類, はじめの中分類, メモから当てるときに見る中分類（ほかの大分類のものは「大分類/中分類」）] */
-const KB_OLD = [
-  [["食費", "食料品", "スーパー", "食材"], "食費", "食料品", ["外食", "カフェ", "配達", "おやつ・飲み物"]],
-  [["外食"], "食費", "外食", ["カフェ", "配達", "交際費/飲み会"]],
-  [["コンビニ"], "食費", "その他食費", ["日用品/タバコ", "おやつ・飲み物", "カフェ", "外食"]],
-  [["カフェ"], "食費", "カフェ", []],
-  [["配達", "デリバリー", "出前", "ウーバー"], "食費", "配達", []],
-  [["おやつ", "お菓子", "間食", "おやつ・飲み物"], "食費", "おやつ・飲み物", []],
-  [["日用品"], "日用品", "日用品", ["ドラッグストア", "タバコ"]],
-  [["ドラッグストア"], "日用品", "ドラッグストア", []],
-  [["タバコ", "たばこ", "煙草"], "日用品", "タバコ", []],
-  [["交際費", "交際"], "交際費", "その他交際費", ["飲み会", "プレゼント", "冠婚葬祭"]],
-  [["飲み会"], "交際費", "飲み会", []],
-  [["娯楽・交際", "娯楽", "趣味", "趣味・娯楽", "遊び"], "趣味・娯楽", "その他趣味・娯楽", ["交際費/飲み会", "交際費/プレゼント", "交際費/冠婚葬祭", "映画・音楽・ゲーム", "本", "旅行", "スポーツ"]],
-  [["美容・衣服", "美容/衣服", "衣服・美容", "美容", "衣服", "服"], "衣服・美容", "その他衣服・美容", ["美容院", "化粧品", "クリーニング", "衣服"]],
-  [["医療費", "健康・医療", "医療", "病院"], "健康・医療", "病院", ["薬", "フィットネス"]],
-  [["交通費", "交通"], "交通費", "その他交通費", ["電車", "バス", "タクシー"]],
-  [["住まい", "住宅", "住居"], "住宅", "その他住宅", ["家賃", "特別な支出/家具・家電"]],
-  [["家賃"], "住宅", "家賃", []],
-  [["光熱費", "水道・光熱費", "水道光熱費"], "水道・光熱費", "", ["電気代", "ガス代", "水道代"]],
-  [["電気代", "電気"], "水道・光熱費", "電気代", []],
-  [["ガス代", "ガス"], "水道・光熱費", "ガス代", []],
-  [["水道代", "水道"], "水道・光熱費", "水道代", []],
-  [["通信費", "通信"], "通信費", "", ["携帯電話", "インターネット", "サブスク", "宅配便"]],
-  [["サブスク"], "通信費", "サブスク", []],
-  [["教養・教育", "教育", "書籍", "習いごと"], "教養・教育", "", ["書籍", "習いごと"]],
-  [["保険"], "保険", "", []],
-  [["税・社会保障", "税金", "税"], "税・社会保障", "", []],
-  [["特別な支出", "家具・家電"], "特別な支出", "", ["家具・家電"]],
-  [["その他", "雑費"], "その他", "", []],
-];
-const kbOldOf = c => KB_OLD.find(o => o[0].includes(c));
-/* メモから中分類を当てる（cands は「中分類」か「大分類/中分類」）。当たらなければ null */
-function kbGuess(cat, memo, cands) {
-  const m = norm(memo);
-  if (!m) return null;
-  for (const c of cands) {
-    const [cc, ss] = c.includes("/") ? c.split("/") : [cat, c];
-    const kw = (KB_KW[ss] || "").split(",").map(norm).filter(Boolean);
-    if (kw.some(k => m.includes(k))) return [cc, ss];
-  }
-  return null;
-}
-/* 前の分類 → [大分類, 中分類]。知らない分類は null（そのまま大分類として残す） */
-function kbMapOld(c, memo) {
-  const o = kbOldOf(c);
-  if (!o) return null;
-  return kbGuess(o[1], memo, o[3]) || [o[1], o[2]];
-}
-
-/* ===================== 移行（前の分類を大分類・中分類に） ===================== */
-function kbMigrate() {
+/* ===================== はじめての分類（KS.v が 2 より前のとき1回だけ） =====================
+   大分類・中分類をたたき台の形にする。今ある大分類（アイコン・色・予算）はそのまま残す */
+function kbSeed() {
   if (!KS || KS.v >= 2) return false;
-  const oldCats = MASTER.cats.slice();
-  /* もう新しい分け方になっている明細（ほかの端末で移したあと）はそのまま */
-  const ok = (c, s) => s && KB_TREE.some(t => t[0] === c && t[2].includes(s));
-  const map = (c, s, memo) => (ok(c, s) ? [c, s] : kbMapOld(c, memo) || [c, ""]);
-  /* 明細 */
-  items = items.map(i => {
-    const [c, s] = map(i.category, i.sub, i.memo);
-    const x = { ...i, category: c };
-    if (s) x.sub = s;
-    else delete x.sub;
-    return x;
-  });
-  /* ルール：条件の分類は大分類に、変える先は大分類・中分類に */
-  const toC = c => (c ? map(c, "", "")[0] : c);
-  rules = rules.map(r => {
-    const x = JSON.parse(JSON.stringify(r));
-    if (x.cat) x.cat = toC(x.cat);
-    if (x.from) x.from = toC(x.from);
-    if (x.to) [x.to, x.toSub] = map(x.to, "", "");
-    if (x.set && x.set.category) [x.set.category, x.set.sub] = map(x.set.category, "", x.kw || "");
-    return x;
-  });
-  /* 固定費 */
-  KS.fixed.forEach(f => f.cat && ([f.cat, f.sub] = map(f.cat, f.sub, f.n)));
-  /* 大分類の並び：たたき台の順 → 知らない分類 → その他。アイコン・色・予算は前の分類から引きつぐ（予算は足す） */
-  const tree = KB_TREE.map(t => t[0]);
-  const out = KB_TREE.map(([n, e]) => {
-    const same = oldCats.find(x => x.n === n);
-    const o = same ? { ...same } : { ...mkE(n), e };
-    delete o.b;
-    return o;
-  });
-  const rest = [];
-  oldCats.forEach(x => {
-    const to = kbOldOf(x.n) ? kbOldOf(x.n)[1] : tree.includes(x.n) ? x.n : null;
-    if (!to) return rest.push({ ...x });
-    const t = out.find(y => y.n === to);
-    if (x.b) t.b = (t.b || 0) + x.b;
-  });
-  const oth = out.pop();
-  MASTER.cats = [...out, ...rest, oth];
-  KS.subs = {};
-  KB_TREE.forEach(([n, , ss]) => (KS.subs[n] = ss.slice()));
-  rest.forEach(x => (KS.subs[x.n] = []));
+  const old = MASTER.cats.slice(),
+    tree = KB_TREE.map(t => t[0]);
+  MASTER.cats = [...KB_TREE.map(([n, e]) => old.find(x => x.n === n) || { ...mkE(n), e }), ...old.filter(x => !tree.includes(x.n) && !CH.hasOwnProperty(x.n))];
+  KB_TREE.forEach(([n, , ss]) => (KS.subs[n] = KS.subs[n] && KS.subs[n].length ? KS.subs[n] : ss.slice()));
   applyMaster();
   KS.v = 2;
   kbSaveAll();
@@ -183,22 +58,20 @@ function kbRenameRef(kind, old, nn) {
     });
   saveKS();
 }
-/* 明細・マスタ・ルール・家計簿の設定をまとめて保存（送るのは変わったところだけ） */
+/* 明細・マスタ・家計簿の設定をまとめて保存（送るのは変わったところだけ） */
 function kbSaveAll() {
   saveMasterLocal();
-  saveRulesLocal();
   saveKSLocal();
   save();
 }
 /* 設定で消す前の控え。返す関数を呼ぶと、明細・マスタ・家計簿の設定をその時に戻す（「元に戻す」用） */
 function kbKeep() {
-  const b = { items, j: JSON.stringify({ KS, MASTER, rules }) };
+  const b = { items, j: JSON.stringify({ KS, MASTER }) };
   return () => {
     const o = JSON.parse(b.j);
     items = b.items;
     KS = o.KS;
     MASTER = o.MASTER;
-    rules = o.rules;
     applyMaster();
     kbSaveAll();
     saveKS();
@@ -266,9 +139,9 @@ function fixedStart(f, past) {
   else f.last = fixedDate(cur, f.day) <= td ? cur : prev;
 }
 const kariItems = () => items.filter(i => i.kari).sort((a, b) => (a.date < b.date ? -1 : 1));
-/* クラウドから読み込んだあと（kb.js の onRemote）：移行と自動入力 */
+/* クラウドから読み込んだあと（kb.js の onRemote）：はじめての分類と固定費の自動入力 */
 function kbAfterSync() {
-  const a = kbMigrate(),
+  const a = kbSeed(),
     b = fixedRun();
   if (a || b) render();
 }
@@ -430,7 +303,7 @@ function expData() {
   const e = kx.exp,
     out = { app: "おかね手帳", kind: "家計簿の書き出し", v: 2, at: new Date().toISOString(), payday: FIN.paydayNum(), period: { now: thisPeriod(), range: FIN.periodRange(thisPeriod()) } };
   if (e.secs.cats) out.categories = MASTER.cats.map(x => ({ name: x.n, icon: x.e, budget: x.b || null, subs: subsOf(x.n) }));
-  if (e.secs.mets) out.methods = MASTER.mets.map(x => ({ name: x.n, icon: x.e, card: x.card || null, subs: msubsOf(x.n) }));
+  if (e.secs.mets) out.methods = MASTER.mets.map(x => ({ name: x.n, icon: x.e, subs: msubsOf(x.n) }));
   if (e.secs.fixed) out.fixed = KS.fixed.map(f => ({ id: f.id, name: f.n, amount: f.a, varies: f.vary, category: f.cat, sub: f.sub || null, method: f.met, methodSub: f.msub || null, day: f.day, memo: f.memo, last: f.last || null, until: f.until || null }));
   if (e.secs.items) {
     out.itemsPeriod = e.per === "all" ? "all" : e.per === "cur" ? thisPeriod() : e.pm;
@@ -596,7 +469,7 @@ function subHTML() {
   ${conf}
   <div class="madd setadd"><input type="text" id="kxsadd" placeholder="新しい中分類の名前" aria-label="新しい中分類の名前" autocomplete="off"><button type="button" class="u-btn" data-kxsaddb="1">＋ 追加</button></div>`;
 }
-/* 明細・ルール・固定費の中分類を付け替える（to が "" なら中分類なし） */
+/* 明細・固定費の中分類を付け替える（to が "" なら中分類なし） */
 function subMoveRefs(c, old, to) {
   const K = sk();
   let k = 0;
@@ -607,13 +480,6 @@ function subMoveRefs(c, old, to) {
     if (!to) delete x[K.is];
     return x;
   });
-  if (kx.subK === "cats")
-    rules = rules.map(r => {
-      const x = JSON.parse(JSON.stringify(r));
-      if (x.set && x.set.category === c && x.set.sub === old) x.set.sub = to;
-      if (x.to === c && x.toSub === old) x.toSub = to;
-      return x;
-    });
   KS.fixed.forEach(f => f[K.fk] === c && f[K.fs] === old && (f[K.fs] = to));
   if (kx.subK === "mets" && KS.mlink) {
     const a = mlKey(c, old), b = mlKey(c, to);
@@ -732,5 +598,5 @@ document.addEventListener("keydown", e => {
   } else if (e.target.dataset && e.target.dataset.kxsn !== undefined) e.target.blur();
 });
 
-/* クラウドに接続できなかったとき（kb.js の initSync）は、ここで移行・自動入力する */
+/* クラウドに接続できなかったとき（kb.js の initSync）は、ここで自動入力する */
 if (window.kbNoCloud) kbAfterSync();

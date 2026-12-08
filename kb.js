@@ -9,14 +9,11 @@ const CHS = {};
 /* ---------- 端末内の保存キー（localStorage） ---------- */
 const KEY = "kakeibo.v1", // 明細
   KEY_BAK = KEY + ".bak"; // 明細の予備（明細が空になったときに使う）
-const KR = "kakeibo.rules.v1"; // 分類ルール
 const KMS = "kakeibo.master.v1"; // マスタ
 const KKS = "kakeibo.kbset.v1"; // 家計簿の設定（小分類・分類の印・支払い方法の種類・固定費）
 const KB = "kakeibo.backup.v1"; // 取り消し用の直前の状態
 const KNOWN = "kakeibo.known.v2"; // クラウドにあると分かっている月（他の端末で消された月を見分ける）
 const KTAB = "kakeibo.tab"; // 最後に開いた画面（文字列のまま保存）
-const KAN = "okane.an"; // 旧「分析」の中で最後に開いた画面（移行用）
-const AN = ["graph", "balance"]; // 旧「分析」にまとめていた画面（移行用）
 const KBV = ["list", "budget", "graph"]; // 家計簿の画面
 const PAYV = ["home", "balance", "plan"]; // 支払い管理の画面（支払い・返済）
 const PAYT = ["dash", "home", "balance", "plan"]; // 支払いのデータ（pay.js）で描く画面：ホーム・支払い・返済
@@ -167,10 +164,9 @@ function bcol(n) {
 /* ===================== 状態 ===================== */
 /* データ（クラウドと端末に保存するもの） */
 let items = []; // 明細 {id, date, amount, category, sub?, method, msub?（支払い方法の中分類）, memo, ruled?, use?（食費のいつの分）, rid?（同じレシートを分けた明細に共通の印）, img?（レシート画像の id。中身は rcimg/<id>）}
-let rules = []; // 分類ルール（自動分類はなくした。前に作ったものはクラウドにそのまま残す）
 let MASTER = null; // 分類・支払い方法のマスタ {cats:[{n,e,h,s?}], mets:[...]}
 /* 家計簿の設定（kb2.js）。マスタとは別の文書にする（前の版のアプリがマスタを書き直しても消えないように）
-   {v: 移行の版, subs:{大分類:[小分類]}, msubs:{支払い方法の大分類:[中分類]}, mlink:{"支払い方法|中分類":支払い先ID}, look:{大分類:{k:印の1文字, c:色の番号}}, kinds:[種類], mkind:{支払い方法:種類}, fixed:[固定費]} */
+   {v: 移行の版, subs:{大分類:[小分類]}, msubs:{支払い方法の大分類:[中分類]}, mlink:{"支払い方法|中分類":支払い先ID}, fixed:[固定費]} */
 let KS = null;
 let restored = 0; // 起動時に予備から復元した件数
 
@@ -201,7 +197,7 @@ function saveDayFold() {
 const graph = { by: "category", per: "3", sel: "", m: "" }; // 集計の単位・期間・絞り込んだ項目・選んだ月/日
 /* 設定 */
 const setting = {
-  tab: "home", // 設定の画面 home（一覧）/ cats / mets / fix / sub / kexp / inc / paym / gen / imp / exp
+  tab: "home", // 設定の画面 home（一覧）/ cats / mets / fix / sub / kexp / inc / paym / gen / exp
   kind: "cats", // マスタの種類 cats / mets
   merge: null, // マスタの統合の確認 {kind, old, nn}
   edit: { master: false, paym: false }, // 右上の「編集」を押しているか（行ごとの変更・削除を出す）
@@ -245,7 +241,6 @@ function saveKS() {
   saveKSLocal();
   queuePush();
 }
-const KINDS0 = ["カード", "後払い", "スマホ決済", "チャージ式", "現金", "口座", "デビット"];
 /* 家計簿の設定の形をそろえる（足りない所は空にする） */
 /* ---------- 中分類の小さな関数（明細は category＝大分類・sub＝中分類。中分類の並びは KS.subs） ---------- */
 const subsOf = c => (KS && KS.subs[c]) || [];
@@ -284,19 +279,10 @@ function normKS(x) {
   x = x && typeof x === "object" ? x : {};
   const str = v => String(v == null ? "" : v).trim();
   const uniq = a => [...new Set((Array.isArray(a) ? a : []).map(str).filter(Boolean))];
-  const o = { v: Number(x.v) || 0, subs: {}, msubs: {}, mlink: {}, look: {}, kinds: Array.isArray(x.kinds) ? uniq(x.kinds) : KINDS0.slice(), mkind: {}, fixed: [] };
+  const o = { v: Number(x.v) || 0, subs: {}, msubs: {}, mlink: {}, fixed: [] };
   if (x.subs && typeof x.subs === "object") Object.keys(x.subs).forEach(k => (o.subs[k] = uniq(x.subs[k])));
   if (x.msubs && typeof x.msubs === "object") Object.keys(x.msubs).forEach(k => (o.msubs[k] = uniq(x.msubs[k])));
   if (x.mlink && typeof x.mlink === "object") Object.keys(x.mlink).forEach(k => csSplit(k)[1] && str(x.mlink[k]) && (o.mlink[k] = str(x.mlink[k])));
-  if (x.look && typeof x.look === "object")
-    Object.keys(x.look).forEach(k => {
-      const l = x.look[k] || {},
-        r = {};
-      if (str(l.k)) r.k = [...str(l.k)][0];
-      if (Number.isInteger(l.c) && l.c >= 0) r.c = l.c;
-      o.look[k] = r;
-    });
-  if (x.mkind && typeof x.mkind === "object") Object.keys(x.mkind).forEach(k => str(x.mkind[k]) && (o.mkind[k] = str(x.mkind[k])));
   (Array.isArray(x.fixed) ? x.fixed : []).forEach(f => {
     if (!f || !str(f.n) || !str(f.id)) return;
     const day = Math.min(31, Math.max(1, Math.round(Number(f.day)) || 1));
@@ -307,15 +293,12 @@ function normKS(x) {
   });
   return o;
 }
-function saveRulesLocal() {
-  lsSet(KR, rules);
-}
 /* 取り消し用に、変更前の明細を控える */
 function snap() {
   lsSet(KB, items);
 }
 
-/* ---------- マスタ・ルールの形をそろえる ---------- */
+/* ---------- マスタの形をそろえる ---------- */
 const mkE = n => {
   const o = { n, e: EMO[n] || "🏷️", h: n in CH ? CH[n] : hashHue(n) };
   if (n in CHS) o.s = CHS[n];
@@ -335,20 +318,11 @@ function normMaster(m) {
         if (st != null) o.s = st;
         /* 分類の月度の予算（kb-budget.js） */
         if (x.b > 0) o.b = Math.round(x.b);
-        /* 支払い方法がクレジットカードのときの締め日・支払日・上限（kb-budget.js） */
-        if (x.card && typeof x.card === "object") o.card = normCard(x.card);
         return o;
       });
   const o = { cats: f(m && m.cats), mets: f(m && m.mets) };
   if (!o.cats.length) o.cats = CATS.map(mkE);
   if (!o.mets.length) o.mets = METHODS.map(mkE);
-  return o;
-}
-/* カードの設定 {close: 締め日(31=末日), pay: 支払日, off: 締めから何か月あとに払うか, cap: 締め1回分の上限} */
-function normCard(c) {
-  const day = (v, d) => Math.min(31, Math.max(1, Math.round(Number(v)) || d));
-  const o = { close: day(c.close, 31), pay: day(c.pay, 27), off: Number(c.off) === 2 ? 2 : 1 };
-  if (Number(c.cap) > 0) o.cap = Math.round(Number(c.cap));
   return o;
 }
 function applyMaster() {
@@ -370,46 +344,9 @@ function learn(i) {
     saveMasterLocal();
   }
 }
-function normRule(r) {
-  if (!r || typeof r !== "object") return null;
-  const auto = r.auto !== false;
-  if (r.kind === "memo")
-    return {
-      id: r.id,
-      kind: "set",
-      kw: r.kw || "",
-      mode: "contains",
-      cat: "",
-      met: "",
-      min: null,
-      max: null,
-      set: { memo: "", category: r.to || "", sub: "", method: "" },
-      auto,
-    };
-  if (r.kind === "set")
-    return {
-      id: r.id,
-      kind: "set",
-      kw: r.kw || "",
-      mode: r.mode || "contains",
-      cat: r.cat || "",
-      met: r.met || "",
-      min: nn(r.min),
-      max: nn(r.max),
-      set: {
-        memo: (r.set && r.set.memo) || "",
-        category: (r.set && r.set.category) || "",
-        sub: (r.set && r.set.category && r.set.sub) || "",
-        method: (r.set && r.set.method) || "",
-      },
-      auto,
-    };
-  return { id: r.id, kind: "split", from: r.from, amt: Number(r.amt) || 0, to: r.to, toSub: r.toSub || "", max: Number(r.max) || 1, auto };
-}
-
 /* ---------- クラウドとの同期（リアルタイム）
   ・クラウドのデータを正とし、変更はすぐ保存。他の端末には onSnapshot でその場で届く
-  ・保存先 data/users/<id>/ の文書: m-YYYY-MM（その月の明細）, rules（分類ルール）, master（分類・支払い方法のマスタ）
+  ・保存先 data/users/<id>/ の文書: m-YYYY-MM（その月の明細）, master（分類・支払い方法のマスタ）
   ・月の文書は {v:2, items:{明細ID: 明細 | null}}。明細ごとに update で書くので、
     2台で同じ月の別の明細を同時に編集しても消し合わない（null は削除の印）。旧形式 {items:[...]} も読める
   ・端末内の保存（localStorage）は、開いた直後と接続できないときの表示用の控え */
@@ -421,8 +358,7 @@ let col = null, // data/users/<id> のコレクション
 let shown = {}, // shown[月] = {明細ID: 内容}：クラウドにある（または送信済みの）内容
   fmt2 = {}, // その月の文書が新形式か
   tomb = {}, // その月の文書にある削除の印の数
-  rShown = null, // クラウドにあるルール・マスタ・家計簿の設定（比べて、違うときだけ送る）
-  mShown = null,
+  mShown = null, // クラウドにあるマスタ・家計簿の設定（比べて、違うときだけ送る）
   kShown = null;
 function saveKnown() {
   lsSet(KNOWN, Object.keys(shown));
@@ -462,12 +398,6 @@ function queuePush() {
   if (!live) return;
   new Set([...items.map(i => i.date.slice(0, 7)), ...Object.keys(shown)]).forEach(pushMonth);
   saveKnown();
-  const rj = cj(rules);
-  if (rj !== rShown) {
-    rShown = rj;
-    const d = JSON.parse(rj);
-    write(() => col.doc("rules").set({ rules: d }));
-  }
   const mjs = cj(MASTER);
   if (mjs !== mShown) {
     mShown = mjs;
@@ -519,15 +449,12 @@ async function initSync() {
 }
 function onRemote(snap) {
   let changed = false,
-    rr = null,
     mr = null,
     kr = null;
   const remote = {};
   snap.docs.forEach(d => {
     const x = d.data() || {};
-    if (d.id === "rules") {
-      if (Array.isArray(x.rules)) rr = x.rules;
-    } else if (d.id === "master") {
+    if (d.id === "master") {
       if (x.master && Array.isArray(x.master.cats)) mr = x.master;
     } else if (d.id === "kbset") {
       if (x.kbset && typeof x.kbset === "object") kr = x.kbset;
@@ -537,14 +464,6 @@ function onRemote(snap) {
   new Set([...Object.keys(remote), ...Object.keys(shown), ...(live ? [] : known)]).forEach(m => {
     if (applyMonth(m, remote[m] || null, false)) changed = true;
   });
-  if (rr) {
-    rShown = cj(rr);
-    const nr = rr.map(normRule).filter(Boolean);
-    if (cj(nr) !== cj(rules)) {
-      rules = nr;
-      changed = true;
-    }
-  }
   if (mr) {
     mShown = cj(mr);
     if (cj(mr) !== cj(MASTER)) {
@@ -560,10 +479,8 @@ function onRemote(snap) {
       changed = true;
     }
   }
-  if (typeof lifeRemote === "function" && lifeRemote(snap.docs)) changed = true; // ストック・食事・買い物リスト（life.js）
   if (changed) {
     saveLocal();
-    saveRulesLocal();
     saveMasterLocal();
     saveKSLocal();
     items.forEach(learn);
@@ -574,7 +491,7 @@ function onRemote(snap) {
   /* 端末に残っていた古いデータのうちは送らない・自動で直さない（他の端末の変更を上書きしないように） */
   if (snap.fromCache && !live) return;
   if (!live) {
-    // 最初の読み込みが終わったら、端末にしかない月・ルール・マスタを送る
+    // 最初の読み込みが終わったら、端末にしかない月・マスタを送る
     live = true;
     queuePush();
     FIN.pay.syncUse && FIN.pay.syncUse();
