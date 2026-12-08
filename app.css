@@ -593,7 +593,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .adc-cond{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--u-line);font-size:var(--fs-s);color:var(--u-sub);line-height:1.5}
 .pay .adc-list{display:flex;flex-direction:column}
 .pay .adc-y{display:flex;align-items:center;gap:8px;padding:6px 4px;font-size:var(--fs-s);color:var(--u-sub);cursor:pointer;border-bottom:1px solid var(--u-line)}
-.pay .adc-y b{color:var(--u-ink)}
+.pay .adc-y b{color:var(--u-ink);white-space:nowrap}
 .pay .adc-y>span{margin-left:auto}
 .pay .adc-r{display:grid;grid-template-columns:8.6em minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 4px;border:0;border-bottom:1px solid var(--u-soft);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pay .adc-r:hover{background:var(--u-chip)}
@@ -604,6 +604,20 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .adc-m{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:var(--fs-s);color:var(--u-sub)}
 .pay .adc-m b{color:var(--u-ink);font-weight:600}
 .pay .adc-a{font-weight:800;font-size:var(--fs-base);white-space:nowrap}
+/* 取引履歴（ローン）：返済・借入のラベル、絞り込み、借入の記録 */
+.pay .tx-bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.pay .tx-bar .u-seg{flex:1;max-width:280px}
+.pay .tx-bar>.u-btn{margin-left:auto}
+.pay .tx-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;padding:10px;border-radius:var(--r-m);background:var(--u-chip)}
+.pay .tx-form input{flex:1 1 40%;min-width:0;height:var(--h-s)}
+.pay .tx-l{font-style:normal;font-size:var(--fs-xs);font-weight:700;border-radius:4px;padding:1px 5px;margin-right:4px}
+.pay .tx-l.pay{color:var(--u-ok);background:color-mix(in srgb,var(--u-ok) 12%,transparent)}
+.pay .tx-l.draw{color:var(--u-accent);background:color-mix(in srgb,var(--u-accent) 12%,transparent)}
+.pay .adc-r.draw{cursor:default}
+.pay .adc-r.draw .adc-a{display:flex;align-items:center;gap:4px;color:var(--u-accent)}
+.pay .imp-p{margin:4px 0 0;font-size:var(--fs-s);color:var(--u-sub)}
+.pay .imp-l{list-style:none;margin:8px 0;padding:0}
+.pay .imp-l li{display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid var(--u-soft);font-size:var(--fs-base)}
 @media (max-width:899px){
   .pay .adc{grid-template-columns:1fr;gap:12px}
   .pay .adc-side{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px}

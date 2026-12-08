@@ -177,11 +177,47 @@
      例：SMBC 11/26 払い＝10/1〜10/31。10/26 に1万円払うまでは 114万円、そのあと 113万円 → 14,502円 */
   /* 利息の数え方（支払い先の intMode）：cycle 前の月の締めの期間（締め日なしは前の月の1日〜末日）の毎日の残高で日割り／
      days 前に払った日の翌日から払う日までの日数で日割り（消費者金融のローンなど）。初めの値はローンが days、ほかは cycle */
+  /* month 前の月の1日〜末日の毎日の残高で日割り（翌月1日に残高へ足す。みんなの銀行）。前の支払の日からは払った後の残高、
+     その前の日までは払う前の残高（足してあった利息も含む）。借りた日からは借りた分を足す。残高が同じ日ごとに切り捨てて足す
+     借入（a.draws）があるときは days・month とも借りた日で区切る */
   const intModeOf = a => (a && a.intMode) || (a && a.category === "loan" ? "days" : "cycle");
+  const segInt = (b, n, rate) => Math.floor((b * n * (rate || 0)) / 100 / 365);
   function interestFor(bal, rate, date, a, prev) {
-    if (intModeOf(a) === "days") {
+    const mode = intModeOf(a);
+    if (mode === "days") {
       const from = prev ? prev.date : ds(new Date(pd(date).getFullYear(), pd(date).getMonth() - 1, pd(date).getDate()));
-      return Math.floor((bal * daysBetween(from, date) * (rate || 0)) / 100 / 365);
+      const dr = drawsOf(a)
+        .filter(x => x.date > from && x.date <= date)
+        .sort((x, y) => (x.date < y.date ? -1 : 1));
+      let b = bal - dr.reduce((t, x) => t + (x.amount || 0), 0),
+        cur = from,
+        sum = 0;
+      dr.forEach(x => {
+        sum += segInt(b, daysBetween(cur, x.date), rate);
+        b += x.amount || 0;
+        cur = x.date;
+      });
+      return sum + segInt(b, daysBetween(cur, date), rate);
+    }
+    if (mode === "month") {
+      const d = pd(date);
+      const s = ds(new Date(d.getFullYear(), d.getMonth() - 1, 1)),
+        n = daysBetween(s, ds(new Date(d.getFullYear(), d.getMonth(), 0))) + 1;
+      const dr = drawsOf(a).filter(x => x.date <= date);
+      let sum = 0,
+        segB = null,
+        segN = 0;
+      for (let k = 0; k < n; k++) {
+        const t = ds(new Date(d.getFullYear(), d.getMonth() - 1, 1 + k));
+        const b = bal - dr.filter(x => x.date > t).reduce((v, x) => v + (x.amount || 0), 0) + (prev && t < prev.date ? (prev.principal || 0) + (prev.interest || 0) : 0);
+        if (b !== segB && segN) {
+          sum += segInt(segB, segN, rate);
+          segN = 0;
+        }
+        segB = b;
+        segN++;
+      }
+      return sum + (segN ? segInt(segB, segN, rate) : 0);
     }
     let s, e;
     if (a && a.close > 0) {
@@ -201,7 +237,7 @@
     const p = allItems()
       .filter(i => i.accountId === accId && i.id !== exceptId && i.date < date && i.status !== "skipped" && (days ? (i.amount || i.paidAmount) > 0 : i.principal > 0))
       .reduce((m, i) => (!m || i.date > m.date ? i : m), null);
-    return p ? { date: p.date, principal: p.principal || 0 } : null;
+    return p ? { date: p.date, principal: p.principal || 0, interest: p.interest || 0 } : null;
   }
   /* 延滞の元の期日（延滞利息は、この日から払う日までの日数で計算する） */
   const dueOf = it => (!it ? null : it.kind === "late" ? it.dueDate || null : it.date);
@@ -291,7 +327,7 @@
         late: i.kind === "late",
       });
       bal -= pr;
-      last = { date: i.date, principal: pr };
+      last = { date: i.date, principal: pr, interest };
     };
     for (let n = 0; n < SCHEDULE_MAX && bal > 0; n++) {
       const d = slot(ym);
@@ -315,7 +351,7 @@
       pr = Math.min(pr, bal);
       rows.push({ date: d, bm: ym, before: bal, interest, principal: pr, payment: pr + interest, after: bal - pr });
       bal -= pr;
-      last = { date: d, principal: pr };
+      last = { date: d, principal: pr, interest };
       ym = addMonths(ym, 1);
     }
     while (e < ev.length && bal > 0) applyEv(ev[e++]);
@@ -1077,6 +1113,7 @@
       b0 != null ? [`${ymLabel(ymOf(hist[0].date))}の残高`, yen(b0)] : null,
       dec != null ? ["そこから減った", `${dec >= 0 ? "−" : "＋"}${yen(Math.abs(dec))}`] : null,
       ["支払った", yen(payPaid)],
+      drawsOf(a).length ? ["借りた", yen(drawsOf(a).filter(x => x.date >= FIN.MIN_PERIOD + "-01").reduce((t, x) => t + (x.amount || 0), 0))] : null,
       ["うち利息", yen(intPaid)],
     ].filter(Boolean);
     box.innerHTML = `<div class="adc">
@@ -1089,36 +1126,77 @@
       <div class="adc-main">${body}</div>
     </div>`;
   }
-  /* 履歴：年ごとに折りたためる1件1行（日付｜残高の推移・内訳｜支払額） */
+  /* 取引履歴：年ごとに折りたためる1件1行（日付｜残高の推移・内訳｜金額）。ローンは借入（a.draws）も並べ、返済・借入のラベルと絞り込み（S.ad.f）を出す */
   function accHistHTML(paid, acc) {
-    if (!paid.length) return `<div class="empty">支払いの履歴はまだありません</div>`;
-    const amt = i => (i.status === "skipped" ? 0 : (i.paidAmount ?? i.amount) || 0);
+    const loan = !!acc && acc.category === "loan";
+    const f = (loan && S.ad && S.ad.f) || "all";
+    const amt = i => (i.draw ? 0 : i.status === "skipped" ? 0 : (i.paidAmount ?? i.amount) || 0);
     const n0 = v => Math.round(v).toLocaleString("ja-JP");
+    const md2 = s => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "");
+    const dOf = i => (i.draw ? i.date : i.paidDate || i.date);
+    const dr = loan ? drawsOf(acc).map(x => ({ ...x, draw: true })) : [];
+    const list = [...(f === "draw" ? [] : paid), ...(f === "pay" ? [] : dr)].sort((x, y) => (dOf(y) < dOf(x) ? -1 : dOf(y) > dOf(x) ? 1 : x.draw ? 1 : -1));
+    const tl = k => (loan ? `<i class="tx-l ${k}">${k === "draw" ? "借入" : "返済"}</i>` : "");
+    const head = loan
+      ? `<div class="tx-bar"><div class="u-seg" role="group" aria-label="絞り込み">${[["all", "すべて"], ["pay", "返済"], ["draw", "借入"]].map(([k, l]) => `<button type="button" data-txf="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div><button type="button" class="u-btn sm" data-drawadd="1">＋ 借入</button></div>${
+          S.ad && S.ad.form
+            ? `<div class="tx-form"><input type="date" id="d-date" value="${today()}" max="${today()}" aria-label="借りた日"><input type="number" id="d-amt" inputmode="numeric" placeholder="借りた金額" aria-label="借りた金額"><button type="button" class="u-btn sm pri" data-dsave="1">記録</button><button type="button" class="u-btn sm txt" data-dcancel="1">やめる</button></div>`
+            : ""
+        }`
+      : "";
+    if (!list.length) return `${head}<div class="empty">${f === "draw" ? "借入の記録はまだありません" : "支払いの履歴はまだありません"}</div>`;
+    const drawRow = x => `<div class="adc-r draw">
+        <span class="adc-d num">${tl("draw")}${md2(x.date)}</span>
+        <span class="adc-m">${x.memo ? esc(x.memo) : ""}</span>
+        <span class="adc-a num">＋${yen(x.amount)}<button type="button" class="u-btn sm txt danger" data-ddel="${esc(x.id)}">削除</button></span>
+      </div>`;
     const rowOf = i => {
+      if (i.draw) return drawRow(i);
       const d = i.paidDate || i.date;
       const sk = i.status === "skipped";
       const after = i.balanceBefore != null ? Math.max(0, i.balanceBefore - (sk ? 0 : i.principal || 0)) : null;
-      const md2 = s => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "");
       const bd = sk ? `<span class="nw">スキップ</span>` : [i.principal ? `元金 ${n0(i.principal)}` : "", i.interest ? `利息 ${n0(i.interest)}` : "", i.lateFee ? `延滞利息 ${n0(i.lateFee)}` : "", i.other ? `その他 ${n0(i.other)}` : ""].filter(Boolean).map(x => `<span class="nw">${x}</span>`).join("・");
       return `<button type="button" class="adc-r${i.kind === "late" ? " late" : ""}${sk ? " skip" : ""}" data-edit="${i.id}">
-        <span class="adc-d num">${i.kind === "late" ? `<i class="adc-late">延</i>${dueOf(i) ? `<small class="adc-due">${md2(dueOf(i))}→</small>` : ""}` : ""}${md2(d)}</span>
+        <span class="adc-d num">${tl("pay")}${i.kind === "late" ? `<i class="adc-late">延</i>${dueOf(i) ? `<small class="adc-due">${md2(dueOf(i))}→</small>` : ""}` : ""}${md2(d)}</span>
         <span class="adc-m num">${i.balanceBefore != null ? `<span>残高 ${n0(i.balanceBefore)} → <b>${n0(after)}</b></span>` : ""}<span>${bd}</span></span>
         <span class="adc-a num">${yen(amt(i))}</span>
       </button>`;
     };
     let h = "",
       yr = null;
-    paid.forEach(i => {
-      const y = (i.paidDate || i.date).slice(0, 4);
+    list.forEach(i => {
+      const y = dOf(i).slice(0, 4);
       if (y !== yr) {
         yr = y;
-        const ys = paid.filter(x => (x.paidDate || x.date).startsWith(y));
+        const ys = list.filter(x => dOf(x).startsWith(y));
+        const np = ys.filter(x => !x.draw),
+          nd = ys.filter(x => x.draw);
         const fk = `hist:${acc ? acc.id : ""}:${y}`;
-        h += `<div class="adc-y" data-f2="${fk}" role="button" tabindex="0" aria-expanded="${!isF(fk)}">${FIC(isF(fk))}<b>${y}年</b><span class="num">${ys.length}件・${yen(ys.reduce((t, x) => t + amt(x), 0))}</span></div>`;
+        const sum = [np.length ? `${loan ? "返済 " : ""}${np.length}件・${yen(np.reduce((t, x) => t + amt(x), 0))}` : "", nd.length ? `借入 ${nd.length}件・${yen(nd.reduce((t, x) => t + (x.amount || 0), 0))}` : ""].filter(Boolean).join("／");
+        h += `<div class="adc-y" data-f2="${fk}" role="button" tabindex="0" aria-expanded="${!isF(fk)}">${FIC(isF(fk))}<b>${y}年</b><span class="num">${sum}</span></div>`;
       }
       if (!isF(`hist:${acc ? acc.id : ""}:${yr}`)) h += rowOf(i);
     });
-    return `<div class="adc-list">${h}</div>`;
+    return `${head}<div class="adc-list">${h}</div>`;
+  }
+  /* 借入を記録・削除する：残高のつながりを入れ直して保存し、「元に戻す」を出す */
+  async function saveDraws(id, next, msg) {
+    const a0 = S.accounts[id];
+    const sn = snapOf(
+      allItems()
+        .filter(i => i.accountId === id)
+        .map(i => i._m),
+      [id],
+    );
+    const sum = l => l.reduce((t, x) => t + (x.amount || 0), 0);
+    const chained = hasChain(id);
+    S.accounts[id] = { ...a0, draws: next };
+    if (!chained) S.accounts[id].balance = (a0.balance || 0) + sum(next) - sum(drawsOf(a0)); // 支払の履歴がないときは残高に直接足す
+    const r = rechain(id);
+    render();
+    if (S.ad && $("adBody")) renderAcc();
+    toast(msg, sn);
+    await Promise.all([saveAcc(id), saveMonths([...new Set(r.yms)])]);
   }
 
   /* ---------- 設定 ---------- */
@@ -1238,7 +1316,7 @@
     const p = allItems()
       .filter(i => i.accountId === it.accountId && i.id !== it.id && i.balanceBefore != null && i.status === "paid" && (i.date < it.date || (i.date === it.date && (it.status !== "paid" || (i.paidDate || "") < (it.paidDate || "")))))
       .sort((x, y) => (x.date !== y.date ? (x.date < y.date ? 1 : -1) : (x.paidDate || "") < (y.paidDate || "") ? 1 : -1))[0];
-    if (p) return Math.max(0, p.balanceBefore - prOf(p, a)) + (it.toRevo || 0);
+    if (p) return Math.max(0, p.balanceBefore - prOf(p, a)) + (it.toRevo || 0) + drawIn(a, p.date, it.date);
     return (a.balance || 0) + (it.status === "paid" ? it.principal || 0 : 0) + (it.toRevo || 0);
   }
   /* 手で直さなかったときの支払前残高 */
@@ -1261,7 +1339,7 @@
     if (n.balanceBefore == null) n.balanceBefore = chainBB(n, a);
   }
   /* 残高のつながり：支払済の支払を日付の順に、支払前残高＝前の支払の「支払前残高 − 元金」で自動で入れ直す。
-     リボに回した額（toRevo）はその支払の支払前残高に足す。手で直した支払前残高（bbSet）と、いちばん初めの支払の支払前残高はそのまま。いまの残高＝最後の支払の「支払前残高 − 元金」。
+     リボに回した額（toRevo）と、前の支払の後に借りた額（a.draws）はその支払の支払前残高に足す。手で直した支払前残高（bbSet）と、いちばん初めの支払の支払前残高はそのまま。いまの残高＝最後の支払の「支払前残高 − 元金」。
      返す値：{ yms: 保存し直す月, acc: 支払い先の残高を変えたか } */
   function rechain(id) {
     const a = S.accounts[id];
@@ -1270,9 +1348,10 @@
     const its = allItems()
       .filter(i => i.accountId === id && i.status === "paid")
       .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : (x.paidDate || "") < (y.paidDate || "") ? -1 : 1));
-    let prev = null;
+    let prev = null,
+      pDate = null;
     its.forEach(i => {
-      const bb = i.bbSet || prev == null ? i.balanceBefore : prev + (i.toRevo || 0);
+      const bb = i.bbSet || prev == null ? i.balanceBefore : prev + (i.toRevo || 0) + drawIn(a, pDate, i.date);
       if (bb == null) return;
       if (i.balanceBefore !== bb) {
         const n = { ...i, balanceBefore: bb };
@@ -1280,7 +1359,9 @@
         out.yms.push(putItem(n));
       }
       prev = Math.max(0, bb - prOf(i, a));
+      pDate = i.date;
     });
+    if (prev != null) prev += drawIn(a, pDate, "9999-12-31"); // 最後の支払の後に借りた分
     if (prev != null && a.balance !== prev) {
       S.accounts[id] = { ...a, balance: prev };
       out.acc = true;
@@ -2061,6 +2142,7 @@
   const INT_MODES = [
     ["cycle", "前の月の期間"],
     ["days", "前回の支払日から"],
+    ["month", "前の月の1日〜末日（元加）"],
   ];
   const repayOf = a => (a.repayType === "principal" && a.slideStep > 0 && a.slideDown > 0 ? "slide" : a.repayType || "principal");
   const DAY_OPTS = [...Array.from({ length: 30 }, (_, k) => [String(k + 1), k + 1 + "日"]), ["31", "末日"]];
@@ -2232,6 +2314,7 @@
     } catch (e) {
       d = null;
     }
+    if (d && d.kind === "okane-accounts") return importAcc(d);
     if (!d || typeof d.accounts !== "object" || typeof d.months !== "object") {
       toast("このファイルは読み込めません");
       return;
@@ -2246,6 +2329,56 @@
     }
     await restoreSnap(sn, null);
     toast("バックアップから戻しました", before);
+  }
+
+  /* 支払い先ごとの正しい値のファイル（kind: "okane-accounts"）を取り込む：
+     { kind, from: "2026-01-25", accounts: { id: { 上書きする設定（draws など） } }, items: [{ accountId, date, status, amount, principal, interest, … }] }
+     その支払い先の from 以降に保存してある支払を、ファイルの支払に置き換える。設定はファイルにある項目だけ変える。残高はつなぎ直す。「元に戻す」あり */
+  function importAcc(d) {
+    const from = d.from || FIN.MIN_PERIOD + "-01";
+    const ids = Object.keys(d.accounts || {}).filter(id => S.accounts[id]);
+    const its = (Array.isArray(d.items) ? d.items : []).filter(i => ids.includes(i.accountId) && i.date >= from);
+    if (!ids.length) return toast("このファイルの支払い先が見つかりません");
+    const rows = ids
+      .map(id => {
+        const n = its.filter(i => i.accountId === id).length,
+          old = allItems().filter(i => i.accountId === id && i.date >= from).length,
+          nd = drawsOf(d.accounts[id]).length;
+        return `<li><b>${esc(S.accounts[id].name)}</b><span class="num">支払 ${old}件 → ${n}件${nd ? `・借入 ${nd}件` : ""}</span></li>`;
+      })
+      .join("");
+    openSheet(
+      `<div class="ad-top"><h3>支払い先ごとに取り込む</h3><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
+  <p class="imp-p">${md(from)}（${from.slice(0, 4)}年）より後の支払を、ファイルの内容に置き換えます</p>
+  <ul class="imp-l">${rows}</ul>
+  <div class="actions"><div></div><div><button class="u-btn txt" data-close="1">やめる</button><button class="u-btn pri" id="impGo">取り込む</button></div></div>`,
+      () => {
+        $("impGo").onclick = async () => {
+          const touched = allItems()
+            .filter(i => ids.includes(i.accountId))
+            .map(i => i._m);
+          const sn = snapOf([...touched, ...its.map(i => ymOf(i.date))], ids);
+          ids.forEach(id => {
+            allItems()
+              .filter(i => i.accountId === id && i.date >= from)
+              .forEach(i => dropItem(i.id));
+            const a = (S.accounts[id] = { ...S.accounts[id], ...d.accounts[id] });
+            its
+              .filter(i => i.accountId === id)
+              .forEach(i => {
+                const n = { kind: "normal", name: a.name, method: a.method || "", category: a.category, ...i, id: uid() };
+                if (n.status === "paid" && !n.paidDate) n.paidDate = n.date;
+                putItem(n);
+              });
+            rechain(id);
+          });
+          closeSheet();
+          render();
+          toast(`${ids.map(id => esc(S.accounts[id].name)).join("・")} を取り込みました`, sn);
+          await Promise.all([saveMonths(Object.keys(sn.m)), ...ids.map(saveAcc)]);
+        };
+      },
+    );
   }
 
   /* ---------- 設定：収入と給料日、支払方法 ---------- */
@@ -2374,12 +2507,33 @@
       S.backAcc = t.closest(".adc-list") && S.ad ? S.ad.id : null;
       editItem(d.edit);
     } else if (d.edetail) editItem(d.edetail);
+    /* 支払い先の画面の取引履歴：絞り込み・借入の記録 */ else if (d.txf && S.ad) {
+      S.ad.f = d.txf;
+      renderAcc();
+    } else if (d.drawadd && S.ad) {
+      S.ad.form = !S.ad.form;
+      renderAcc();
+    } else if (d.dcancel && S.ad) {
+      S.ad.form = false;
+      renderAcc();
+    } else if (d.dsave && S.ad) {
+      const id = S.ad.id,
+        amt = Math.round(Number($("d-amt").value) || 0),
+        date = $("d-date").value;
+      if (!(amt > 0) || !date) return toast("日付と金額を入れてください");
+      S.ad.form = false;
+      saveDraws(id, [...drawsOf(S.accounts[id]), { id: uid(), date, amount: amt }], `${md(date)}の借入 ${yen(amt)} を記録しました`);
+    } else if (d.ddel && S.ad) {
+      if (!armed(t, "もう一度押すと削除")) return;
+      const id = S.ad.id;
+      saveDraws(id, drawsOf(S.accounts[id]).filter(x => x.id !== d.ddel), "借入を削除しました");
+    }
     /* 残高と計画・支払い先の画面 */ else if (d.editacc) editAccount(d.editacc);
     else if (d.charge) openCharges(d.charge);
     else if (d.acc) openSchedule(d.acc);
     else if (t.id === "mAdd" || t.id === "mAccAdd") editAccount(null);
     else if (t.id === "mExport") exportAll();
-    else if (t.id === "mImport") $("mImportF").click();
+    else if (t.id === "mImport" || t.id === "mImportA") $("mImportF").click();
     else if (t.id === "mSaveCfg") saveIncomeCfg();
     else if (d.rmm != null) removeMethod(Number(d.rmm));
   });
@@ -2441,6 +2595,11 @@
   /* ---------- チャージ（後払い・チャージの支払い先。a.charges [{id, date, amount, fee}]） ----------
      締め（締め日がなければ月末）までのチャージ額＋手数料を合計して、支払う月の支払日に請求する（見込み・仮の予定の額） */
   const chargesOf = a => (a && Array.isArray(a.charges) ? a.charges : []);
+  /* ---------- 借入（ローンの支払い先。a.draws [{id, date, amount, memo}]） ----------
+     借りた分は残高に足す：支払前残高＝前の支払の「支払前残高 − 元金」＋その間に借りた額（rechain・chainBB）。利息は借りた日で区切る（interestFor）
+     その支払の日までに借りた分（from より後・to まで）を足す */
+  const drawsOf = a => (a && Array.isArray(a.draws) ? a.draws : []);
+  const drawIn = (a, from, to) => drawsOf(a).reduce((t, x) => t + ((!from || x.date > from) && x.date <= to ? x.amount || 0 : 0), 0);
   const chargeAcc = a => ({ ...a, close: a.close > 0 ? a.close : 31 });
   function chargeSum(a, bm) {
     const [s, e] = useRange(chargeAcc(a), bm);
