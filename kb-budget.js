@@ -18,24 +18,12 @@ const cardOfItem = i => (i ? cardById(linkOf(i)) : null);
 /* ---------- 日付 ---------- */
 const addDays = (d, n) => FIN.ds(new Date(FIN.pd(d).getTime() + n * 864e5));
 const dayDiff = (a, b) => Math.round((FIN.pd(b) - FIN.pd(a)) / 864e5);
-/* y 年 m 月（0はじまり・はみ出してよい）の day 日。月末を超える日は月末（31＝末日） */
-function ymd(y, m, day) {
-  const f = new Date(y, m, 1),
-    dim = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate();
-  return FIN.ds(new Date(f.getFullYear(), f.getMonth(), Math.min(day, dim)));
-}
 const dayLabel = d => (d >= 31 ? "末日" : d + "日");
 
 /* ---------- カード：締めの区切り ----------
   date を含む締めの区切り {start, end（締め日）, pay（その分を払う日）} */
 function cardCycle(c, date) {
-  const y = +date.slice(0, 4),
-    m = +date.slice(5, 7) - 1;
-  let end = ymd(y, m, c.close);
-  if (date > end) end = ymd(y, m + 1, c.close);
-  const ey = +end.slice(0, 4),
-    em = +end.slice(5, 7) - 1;
-  return { start: addDays(ymd(ey, em - 1, c.close), 1), end, pay: ymd(ey, em + c.off, c.pay) };
+  return FIN.pay.cycleOf(c.id, date); // 締めの区切りは支払いの側（pay.js cycleOf）だけで決める
 }
 /* カードの数字：今回の締めまで・まだ払っていない締めた分 */
 function cardData(id, extra = 0) {
@@ -61,27 +49,6 @@ function cardData(id, extra = 0) {
   const prev = cardCycle(c, addDays(cur.start, -1));
   return { id, n, c, cur, used, days, done, left, proj, bills, prevUsed: usedIn(prev) };
 }
-
-/* 支払い先（締め日あり）の、その支払日に払う分：つないだ支払い方法で締めまでに使った額 */
-function cardBill(acc, payDate) {
-  const c = cardById(acc);
-  if (!c || !payDate) return null;
-  const y = +payDate.slice(0, 4),
-    m = +payDate.slice(5, 7) - 1;
-  const cy = cardCycle(c, ymd(y, m - c.off, c.close));
-  if (cy.pay.slice(0, 7) !== payDate.slice(0, 7)) return null;
-  const v = sumOf(items.filter(i => linkOf(i) === acc && i.date >= cy.start && i.date <= cy.end));
-  return { n: c.name, v, start: cy.start, end: cy.end, open: cy.end >= today() };
-}
-/* 支払い管理の「入れる」：当月利用分の欄に家計簿の額を入れる */
-document.addEventListener("click", e => {
-  const b = e.target.closest("[data-kbuse]");
-  if (!b) return;
-  const el = document.getElementById(b.dataset.kbuse);
-  if (!el) return;
-  el.value = Math.round(Number(b.dataset.v) || 0);
-  ["input", "change"].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true }))); // 支払総額は変えない（合わなければ差を出す）
-});
 
 /* ---------- 分類の予算 ---------- */
 function budgetData(p = view.month) {

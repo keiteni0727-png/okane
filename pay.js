@@ -1185,9 +1185,8 @@
       use = Math.max(0, (x.other || 0) - rent);
     }
     /* 家計簿の支払い方法をこの支払い先につないでいれば、その支払日に払う分（締めまでに使った額） */
-    const kbUse = FIN.kb.cardBill ? FIN.kb.cardBill(a.id, it.date) : null;
     const bbDef = bbDefault(it, a);
-    return { debt: true, bbDef, toRevo: it.toRevo || 0, revoOk: a.category === "card", balanceBefore: bbOf(it), total, other: x.other, rentK, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, kbUse, ...late };
+    return { debt: true, bbDef, toRevo: it.toRevo || 0, revoOk: a.category === "card", balanceBefore: bbOf(it), total, other: x.other, rentK, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, ...late };
   }
   /* 支払前残高の決め方（ここだけ）
      支払済：前の支払済の「支払前残高 − 元金」＋リボに回した額（rechain が入れ直す）。なければ、いまの残高（＋この支払の元金）
@@ -1368,7 +1367,6 @@
   ${m.rentK ? f("-rent", "家賃", m.otherRent || "", "", "0") : ""}
   ${feeHTML(P, m)}
   <div class="afsum full"><span>リボ <b class="num" id="${P}-revo"></b></span><span>支払後の残高 <b class="num" id="${P}-aft"></b></span></div>
-  ${m.kbUse ? `<div class="note full kbuse">家計簿の「${esc(m.kbUse.n)}」では ${md(m.kbUse.start)}〜${md(m.kbUse.end)}の分が <b class="num">${yen(m.kbUse.v)}</b>${m.kbUse.open ? "（まだ締め前・いまの時点）" : ""}<button type="button" class="u-btn txt sm" data-kbuse="${P}-oth" data-v="${m.kbUse.v}">入れる</button></div>` : ""}
   <div class="diffbox full" id="${P}-diff" hidden></div>`;
   }
   /* ctx: acc / date（利息の基準日）/ bal / onChange / dateEl、延滞分は due（元の期日）/ payDate / payDateEl */
@@ -2253,13 +2251,20 @@
     const [y, m] = ym.split("-").map(Number);
     return `${ym}-${pad(Math.min(day, daysIn(y, m)))}`;
   };
+  /* カードの締めの区切りはここだけで決める（家計簿の予算・使いすぎ防止も FIN.pay.cycleOf を使う）
+     date を含む締めの区切り {start, end（締め日）, pay（その分を払う日）} */
+  function cycleOf(a, date) {
+    const ym = ymOf(date);
+    let end = closeOn(ym, a.close);
+    if (date > end) end = closeOn(addMonths(ym, 1), a.close);
+    const s = pd(closeOn(addMonths(ymOf(end), -1), a.close));
+    s.setDate(s.getDate() + 1);
+    return { start: ds(s), end, pay: closeOn(addMonths(ymOf(end), a.payOff === 2 ? 2 : 1), a.payDay || DEFAULT_ACC_DAY) };
+  }
   /* 請求の月 bm に払う分の、使った期間 [はじめ, 締め日] */
   function useRange(a, bm) {
-    const off = a.payOff === 2 ? 2 : 1;
-    const end = closeOn(addMonths(bm, -off), a.close);
-    const s = pd(closeOn(addMonths(bm, -off - 1), a.close));
-    s.setDate(s.getDate() + 1);
-    return [ds(s), end];
+    const c = cycleOf(a, closeOn(addMonths(bm, a.payOff === 2 ? -2 : -1), a.close));
+    return [c.start, c.end];
   }
   /* 仮の予定（見込みも）の当月利用分を、つないだ家計簿の締めまでの利用分にする。変えたら true */
   function useFill(a, it) {
@@ -2308,6 +2313,7 @@
       accList()
         .filter(a => a.active !== false && a.category !== "cardx" && a.close > 0)
         .map(a => ({ id: a.id, name: a.name, close: a.close, off: a.payOff === 2 ? 2 : 1, pay: a.payDay || DEFAULT_ACC_DAY })),
+    cycleOf: (id, date) => (S.accounts[id] ? cycleOf(S.accounts[id], date) : null),
     editAcc: id => editAccount(id),
     catCol: c => colKey(c),
     accCount: () => accList().filter(a => a.active !== false).length,
