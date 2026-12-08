@@ -1540,7 +1540,7 @@
   /* 延滞分だけ、延滞手数料の欄と根拠の一行を出す */
   /* 支払の金額：式の形で縦に並べる（元金 ＋ 利息 … ＝ 支払総額／支払前 ＋ リボに回した − 元金 ＝ 支払後）。欄の id は moneyWire・moneyRead と共通 */
   function moneyFlat(P, m, amtLabel) {
-    const inp = (k, v, ph = "", ex = "") => `<input type="number" id="${P}${k}" inputmode="numeric"${ph ? ` placeholder="${ph}"` : ""}${ex} value="${v ?? ""}">`;
+    const inp = (k, v, ph = "", ex = "") => `<input type="number" class="vnum" id="${P}${k}" inputmode="numeric"${ph ? ` placeholder="${ph}"` : ""}${ex} value="${v ?? ""}">`;
     const auto = k => `<small class="lauto">自動</small><button type="button" class="lautov num" id="${P}${k}auto" hidden></button>`;
     /* 1行：記号・見出し（自動・小さな注記）・欄または計算の結果 */
     const row = (op, lab, body, o = {}) => `<div class="vr${op === "＝" ? " tot" : ""}${o.cls ? " " + o.cls : ""}"${o.hide ? " hidden" : ""}><span class="vop">${op}</span><label class="vlb"${o.k ? ` for="${P}${o.k}"` : ""}><span>${lab}${o.auto ? auto(o.k) : ""}</span>${o.sub || ""}</label>${body}</div>`;

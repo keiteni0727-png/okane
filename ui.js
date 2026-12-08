@@ -1264,10 +1264,20 @@ const UI = {};
     return Math.round(st.reduce((a, b) => a + b, 0));
   }
   const hasOp = s => /\d[+\-*/]/.test(s);
+  /* 電卓の上の名前：欄のラベルの文字（ラベルの中の最初の箱の文字でもよい） */
   function cLabel(el) {
     const l = (el.id && document.querySelector(`label[for="${el.id}"]`)) || el.closest("label");
-    const t = l ? [...l.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim() : "";
-    return t || el.getAttribute("aria-label") || "金額";
+    const own = n => (n ? [...n.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join("").trim() : "");
+    return own(l) || own(l && l.firstElementChild) || el.getAttribute("aria-label") || "金額";
+  }
+  /* 欄に「自動」の額のボタン（id＋auto）があれば、電卓の上に「自動 ◯◯ を入れる」を出す */
+  const cAutoBtn = () => cs.el && cs.el.id && document.getElementById(cs.el.id + "auto");
+  function cAuto() {
+    const a = cAutoBtn(),
+      b = document.getElementById("calcAuto");
+    const on = !!(a && !a.hidden && a.textContent.trim());
+    b.hidden = !on;
+    if (on) b.textContent = `自動 ${a.textContent.trim()} を入れる`;
   }
   function cBox() {
     let b = document.getElementById("calc");
@@ -1279,7 +1289,7 @@ const UI = {};
     /* 並び：左に数字（3列×4段）、その右に ⌫ C 10% 8%（4段）、右端に ÷ × − + =（5段。= が右下）。20段の格子に置く */
     const k = (v, l, c, col, row, n) => `<button type="button" tabindex="-1" class="cky${c ? " " + c : ""}" data-cky="${v}" style="grid-area:${row * n + 1}/${col}/span ${n}">${l}</button>`;
     const nums = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "0", "00", "000"];
-    b.innerHTML = `<div class="c-h"><span class="c-lab" id="calcLab"></span><button type="button" tabindex="-1" class="c-nav" data-cnav="-1" aria-label="前の欄">‹</button><button type="button" tabindex="-1" class="c-nav" data-cnav="1" aria-label="次の欄">›</button></div>
+    b.innerHTML = `<div class="c-h"><span class="c-lab" id="calcLab"></span><button type="button" tabindex="-1" class="u-chip c-auto" id="calcAuto" hidden></button><button type="button" tabindex="-1" class="c-nav" data-cnav="-1" aria-label="前の欄">‹</button><button type="button" tabindex="-1" class="c-nav" data-cnav="1" aria-label="次の欄">›</button></div>
       <div class="c-disp"><div class="c-expr" id="calcExpr"></div><div class="c-res" id="calcRes"></div></div>
       <div class="c-keys">${[
         ...nums.map((v, i) => k(v, v, "", (i % 3) + 1, Math.floor(i / 3), 5)),
@@ -1291,6 +1301,12 @@ const UI = {};
     b.addEventListener("click", e => {
       const n = e.target.closest("[data-cnav]");
       if (n) return cNav(+n.dataset.cnav);
+      if (e.target.closest("#calcAuto")) {
+        cAutoBtn()?.click(); // 欄にその額が入る
+        cs.expr = cs.el.value && /^\d+$/.test(cs.el.value) ? String(Number(cs.el.value)) : "";
+        cs.fresh = true;
+        return cPaint();
+      }
       const t = e.target.closest("[data-cky]");
       if (t) cKey(t.dataset.cky);
     });
@@ -1301,6 +1317,7 @@ const UI = {};
     const r = evalExpr(cs.expr);
     document.getElementById("calcExpr").textContent = cs.expr ? fmt(cs.expr) : "0";
     document.getElementById("calcRes").textContent = hasOp(cs.expr) && r != null ? "= ¥" + r.toLocaleString("ja-JP") : "";
+    cAuto();
     /* 欄の側で式を見せる画面（data-calcgo の欄）向けに、式を知らせる */
     if (cs.el && cs.el.isConnected) cs.el.dispatchEvent(new CustomEvent("calcexpr", { bubbles: true, detail: { expr: hasOp(cs.expr) ? fmt(cs.expr) : "" } }));
   }

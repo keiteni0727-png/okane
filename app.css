@@ -865,8 +865,8 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
 .kb .rv .yen input{padding-left:26px;font-family:var(--u-num);font-weight:600;font-size:var(--fs-xl)}
 
 /* ----- 支払い：追加・編集の画面の入力欄も同じ見た目に ----- */
-.pay .sheet input:not([type=checkbox]):not([type=range]):not([type=radio]),.pay .sheet select,.pay .sheet textarea{background:var(--u-surface);border-color:var(--u-strong)}
-.pay .sheet input:focus,.pay .sheet select:focus,.pay .sheet textarea:focus{outline:none;border-color:var(--u-accent);box-shadow:0 0 0 3px var(--u-accent2)}
+.pay .sheet input:not([type=checkbox]):not([type=range]):not([type=radio]):not(.vnum),.pay .sheet select,.pay .sheet textarea{background:var(--u-surface);border-color:var(--u-strong)}
+.pay .sheet input:not(.vnum):focus,.pay .sheet select:focus,.pay .sheet textarea:focus{outline:none;border-color:var(--u-accent);box-shadow:0 0 0 3px var(--u-accent2)}
 
 /* 支払いの上の段：スマホでは今までどおり縦に並べる */
 
@@ -965,6 +965,8 @@ html.fshopen,html.fshopen body{overflow:hidden}
 #calc .c-lab{flex:1;min-width:0;font-size:var(--fs-m);font-weight:700;color:var(--u-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #calc .c-nav{width:38px;height:32px;border:1px solid var(--u-line);background:var(--u-surface);border-radius:var(--r-m);font:inherit;font-size:var(--fs-xl);line-height:1;color:var(--u-ink);padding:0;cursor:pointer}
 #calc .c-nav:disabled{opacity:.3}
+#calc .c-auto{flex:none;color:var(--u-acct);font-weight:700}
+#calc .c-auto[hidden]{display:none}
 #calc .c-disp{background:var(--u-bg);border-radius:var(--r-l);padding:4px 12px;text-align:right;min-height:44px;display:flex;flex-direction:column;justify-content:center}
 #calc .c-expr{font-family:var(--u-num);font-size:var(--fs-xl);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 #calc .c-res{font-family:var(--u-num);font-size:var(--fs-m);font-weight:600;color:var(--u-acct);min-height:17px}
@@ -1596,7 +1598,7 @@ body[data-tab="list"] .kb #lhead{border-bottom:0;margin-bottom:0;padding-bottom:
 .pay .sheet .form{gap:12px 10px}
 .pay .sheet .field{gap:5px}
 .pay .sheet .form .field label,.pay .sheet .field label{font-size:var(--fs-s);line-height:1.3;font-weight:600;color:var(--u-sub);letter-spacing:.02em}
-.pay .sheet input:not([type=checkbox]):not([type=range]):not([type=radio]),.pay .sheet select{height:var(--h-in);padding:0 12px;font-size:var(--fs-l);line-height:1.2;border-radius:var(--r-m,8px)}
+.pay .sheet input:not([type=checkbox]):not([type=range]):not([type=radio]):not(.vnum),.pay .sheet select{height:var(--h-in);padding:0 12px;font-size:var(--fs-l);line-height:1.2;border-radius:var(--r-m,8px)}
 .pay .sheet select{padding-right:28px}
 .pay .sheet input[type=date]{min-height:0;padding-right:8px}
 .pay .sheet .form>.cb{align-self:end;min-height:var(--h-in);display:flex;align-items:center;gap:8px;font-size:var(--fs-base)}
@@ -2412,9 +2414,12 @@ body.sel{--u-toast-b:150px}
 .pay .vop{font-size:var(--fs-l);font-weight:800;color:var(--u-sub);text-align:center}
 .pay .vlb{font-size:var(--fs-m);font-weight:600;color:var(--u-ink);min-width:0}
 .pay .vr.tot .vlb{font-weight:800}
-.pay .sheet .vr input{text-align:right;font-family:var(--u-num);font-weight:600}
-.pay .sheet .vr.tot input{font-weight:800}
-.pay .vres{text-align:right;padding-right:12px;font-size:var(--fs-l);font-weight:800}
+/* 式の数字：押すとその数字の電卓が出る（欄の枠は出さず、点線の下線で押せることを示す） */
+.pay .sheet .vnum{justify-self:end;width:100%;max-width:9em;height:var(--h-in);padding:0 4px;border:0;border-bottom:2px dashed var(--u-strong);border-radius:0;background:none;box-shadow:none;color:var(--u-ink);font:700 var(--fs-l)/1 var(--u-num);text-align:right;cursor:pointer}
+.pay .sheet .vnum::placeholder{color:var(--u-sub)}
+.pay .sheet .vnum:focus,.pay .sheet .vnum.calcon{outline:none;border-bottom-style:solid;border-bottom-color:var(--u-accent);border-radius:var(--r-s) var(--r-s) 0 0;background:var(--u-accent2)}
+.pay .sheet .vr.tot .vnum{font-size:var(--fs-xl);font-weight:800}
+.pay .vres{text-align:right;padding-right:4px;font-size:var(--fs-l);font-weight:800}
 .pay .vres.ok{color:var(--u-ok)}
 .pay .eq .diffbox{margin-top:10px}
 .pay #e-money .after{margin-top:12px}
