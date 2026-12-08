@@ -254,7 +254,6 @@ function clickHeader(t, d) {
   } else if (d.logout) {
     U.store().then(s => {
       if (!s.logout) return toast("この環境ではログアウトできません");
-      FIN.payCacheClear && FIN.payCacheClear(); // 端末に控えた支払いのデータも消す
       s.logout();
     });
   } else if (d.tab) {

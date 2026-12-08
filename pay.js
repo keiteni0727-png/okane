@@ -2429,43 +2429,20 @@
     plan: { S, accList, schedule, saveCfg, nextStart, interestFor, incomeOf, CAT, toast, putItem, saveMonth, uid, render, isDebt, bizDay },
   });
 
-  /* ===================== 前回のデータの控え =====================
-     開いた直後はクラウドにつながるまで時間がかかるので、前回の支払い先・支払・設定を端末に控えておき、まずそれで表示する。
-     つながったらクラウドのデータに入れ替える。つながるまでは保存する操作はできない（押すと知らせる） */
-  const KCACHE = "okane.paycache";
-  let cacheT = 0;
-  function saveCache() {
-    clearTimeout(cacheT);
-    cacheT = setTimeout(() => {
-      try {
-        localStorage.setItem(KCACHE, JSON.stringify({ a: S.accounts, m: S.months, c: S.cfg }));
-      } catch (_) {}
-    }, 800);
-  }
-  function loadCache() {
-    try {
-      const x = JSON.parse(localStorage.getItem(KCACHE) || "null");
-      if (!x || !x.m) return;
-      S.accounts = x.a || {};
-      S.months = x.m;
-      S.cfg = { ...S.cfg, ...(x.c || {}) };
-      S.cached = true;
-    } catch (_) {}
-  }
-  /* クラウドのデータがまだ1度も届いていない（控えもない）ときは「読み込み中」 */
+  /* ===================== 読み込み中 =====================
+     開いた直後は、端末に残っているクラウドの控え（fromCache）でまず表示する（S.cached）。
+     クラウドから届くまでは保存する操作はできない（押すと知らせる） */
+  /* クラウドのデータも端末の控えもまだ届いていないときは「読み込み中」 */
   const waiting = () => !S.loaded.m && !S.cached;
   const WAIT = `<div class="pwait" role="status"><span class="pw-dot" aria-hidden="true"></span>読み込み中…</div>`;
   /* つながるまで押せない操作（支払う・確定・追加・編集など） */
   const ACT_SEL = "[data-pay],[data-fix],[data-edit],[data-add],#mAdd,#mAccAdd,[data-editacc],[data-acc],[data-inc],[data-edetail],[data-adplan]";
-  FIN.payCacheClear = () => {
-    try {
-      localStorage.removeItem(KCACHE);
-    } catch (_) {}
-  };
 
   /* ===================== 起動 ===================== */
   S.fold = loadFold();
-  loadCache();
+  try {
+    localStorage.removeItem("okane.paycache"); // 前の版の支払いの控え（いまは使わない）
+  } catch (_) {}
   paintSave();
   /* クラウドに接続して、支払い先・支払・設定を読み込む（他の端末の変更もここで届く） */
   (async () => {
@@ -2502,7 +2479,6 @@
             saveAcc(id);
           }
         });
-        saveCache();
         render();
         syncUse();
         chainOnce();
@@ -2523,7 +2499,6 @@
         }
         S.loaded.m = true;
         S.cached = false;
-        saveCache();
         if (first && (S.view === "home" || S.view === "balance")) enter();
         paintSave();
         FIN.renderAll(); // 月度の選択肢に支払いの月も入れる
@@ -2538,7 +2513,6 @@
         const c = s.data();
         const before = FIN.currentPeriod();
         S.cfg = { ...S.cfg, ...c, methods: Array.isArray(c.methods) ? [...c.methods] : S.cfg.methods };
-        saveCache();
         FIN.paydayChanged(before);
         FIN.renderAll();
       }
