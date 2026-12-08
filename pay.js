@@ -337,14 +337,17 @@
             done.add(r.bm);
             mk(r.bm, r.date, { amount: r.payment + (a.extra || 0), principal: r.principal, interest: r.interest, other: a.extra || 0, balanceBefore: r.before });
           });
+      const ch = !debt && chargesOf(a).length > 0; // チャージを記録している支払い先は、その月に払うチャージの合計
       const per = debt ? a.extra || 0 : isDebt(a) ? 0 : a.payment || 0;
-      if (!(per > 0)) continue;
+      if (!(per > 0) && !ch) continue;
       const have = new Set(allItems().filter(i => i.accountId === a.id && !isPrepay(i)).map(bmOf));
       for (let ym = addMonths(ymOf(s), -1); ym <= ymOf(e); ym = addMonths(ym, 1)) {
         const [y, m] = ym.split("-").map(Number);
         const d = bizDay(`${ym}-${pad(Math.min(a.payDay || DEFAULT_ACC_DAY, daysIn(y, m)))}`);
         if (d < s || d > e || d < from || done.has(ym) || have.has(ym)) continue;
-        mk(ym, d, debt ? { amount: per, principal: 0, interest: 0, other: per, balanceBefore: 0 } : { amount: per, principal: null, interest: null, other: null, balanceBefore: null });
+        const amt = ch ? chargeSum(a, ym) : per;
+        if (!(amt > 0)) continue;
+        mk(ym, d, debt ? { amount: amt, principal: 0, interest: 0, other: amt, balanceBefore: 0 } : { amount: amt, principal: null, interest: null, other: null, balanceBefore: null });
       }
     }
     return out;
@@ -730,12 +733,12 @@
     const p = S.period,
       cur = periodOf(today());
     const [ps, pe] = periodRange(p);
-    const nm = periodLabel(p).replace(/^(\d+)年/, "<small>$1年</small>");
+    const nm = periodLabel(p).replace(/^(\d+)年/, "<small>$1年</small>") + "の支払い";
     const first = p <= FIN.MIN_PERIOD;
     el.innerHTML = `${first ? `<span class="km-b km-off" aria-hidden="true"></span>` : `<button type="button" class="km-b" data-pym="-1" aria-label="前の月度">‹</button>`}
       <div class="km-c"><b>${nm}</b><span class="num">${md(ps)}〜${md(pe)}</span></div>
       <button type="button" class="km-b" data-pym="1" aria-label="次の月度">›</button>
-      <button type="button" class="km-now"${p === cur ? ' disabled aria-hidden="true" tabindex="-1"' : ""} data-pym="0">今月度へ</button>`; // 今月度でも場所は空けておく（矢印の位置を変えない）
+      <button type="button" class="km-now"${p === cur ? ' disabled aria-hidden="true" tabindex="-1"' : ""} data-pym="0">今月分へ</button>`; // 今月度でも場所は空けておく（矢印の位置を変えない）
   }
   function renderHome() {
     renderPyMon();
@@ -952,7 +955,7 @@
           .filter(a => (CAT[a.category] ? a.category : "post") === c)
           .sort((x, y) => (y.active !== false) - (x.active !== false) || (y.balance || 0) - (x.balance || 0));
         if (!g.length) return "";
-        return `<div class="grp" data-foldbox="g-${c}"><div class="grp-h fold-h" data-fold="g-${c}" role="button" tabindex="0"><h2>${CAT[c].l}${c === "personal" ? '<span class="memo-tag">備忘録・総残高外</span>' : ""}</h2><span class="num note">${g.some(hasBal) ? yen(g.reduce((s, a) => s + (a.balance || 0), 0)) : `月 ${yen(g.reduce((s, a) => s + (a.active !== false ? a.payment || 0 : 0), 0))}`}</span></div>
+        return `<div class="grp" data-foldbox="g-${c}"><div class="grp-h fold-h" data-fold="g-${c}" role="button" tabindex="0"><h2>${CAT[c].l}${c === "personal" ? '<span class="memo-tag">備忘録・総残高外</span>' : ""}</h2><span class="num note">${g.some(hasBal) ? yen(g.reduce((s, a) => s + (a.balance || 0), 0)) : ((m) => (m ? `月 ${yen(m)}` : ""))(g.reduce((s, a) => s + (a.active !== false ? a.payment || 0 : 0), 0))}</span></div>
     <div class="acc-grid">${g
       .map(a => {
         const info = payoffInfo(a);
@@ -971,11 +974,21 @@
         const pg = progressOf(a);
         const pct = Math.round(pg.rate * 100);
         const left = info ? `あと${info.months}ヶ月` : a.balance === 0 ? "完済！" : "";
-        if (!hasBal(a))
+        if (!hasBal(a)) {
+          /* 後払い・チャージは押すとチャージの記録（次の請求の額を出す）。ほかは押すと設定 */
+          if (a.category === "post") {
+            const nx = chargesOf(a).map(c => chargeBill(a, c.date)).filter(d => d >= today()).sort()[0];
+            const v = nx ? chargeSum(a, ymOf(nx)) : 0;
+            return `<button class="acc ac2" data-charge="${a.id}">
+        <div class="ac-n"><b>${esc(a.name)}</b>${a.active === false ? '<span class="pill def">停止中</span>' : ""}</div>
+        <div class="ac-b num">${nx ? yen(v) : "—"}</div>
+        <div class="ac-m">${nx ? `<span>${md(nx)}に請求</span>` : "<span>チャージなし</span>"}<i aria-hidden="true">・</i><span>チャージを記録</span></div></button>`;
+          }
           return `<button class="acc ac2" data-editacc="${a.id}">
         <div class="ac-n"><b>${esc(a.name)}</b>${a.active === false ? '<span class="pill def">停止中</span>' : ""}</div>
         <div class="ac-b num">${a.payment ? yen(a.payment) : "—"}</div>
         <div class="ac-m">${meta}${a.payment ? '<i aria-hidden="true">・</i><span>毎月</span>' : ""}</div></button>`;
+        }
         return `<button class="acc ac2 ${a.balance === 0 ? "donecard" : ""}" data-acc="${a.id}">
         <div class="ac-n"><b>${esc(a.name)}</b>${a.active === false ? '<span class="pill def">停止中</span>' : a.balance === 0 ? '<span class="pill done">完済</span>' : ""}</div>
         <div class="ac-b num">${yen(a.balance)}</div>
@@ -1487,7 +1500,7 @@
   /* 金額の欄：入力していないときは「16,000」のように3けた区切りで見せる（欄は数字のまま。電卓もそのまま使える） */
   const FMT_KEYS = ["-tot", "-bb", "-pr", "-in", "-oth", "-rv", "-rent", "-fee", "-amt"];
   /* 金額の欄にカンマ区切りを重ねて出す（支払のシートと支払い先の設定） */
-  const fmtKeys = P => (P === "a" ? ["-bal", "-lim", "-pp", "-ss", "-sd", "-pay", "-extra"] : FMT_KEYS);
+  const fmtKeys = P => (P === "a" ? ["-bal", "-lim", "-pp", "-ss", "-sd", "-pay", "-extra", "-cfee"] : P === "c" ? ["-amt", "-fee"] : FMT_KEYS);
   function fmtWire(P) {
     fmtKeys(P).forEach(k => {
       const el = $(P + k);
@@ -1893,6 +1906,68 @@
   }
 
   /* ---------- 支払い先の追加・編集 ---------- */
+  /* チャージの記録（後払い・チャージの支払い先）：日付・金額・手数料を足す。請求ごとにまとめて出す。すぐ保存する */
+  function openCharges(id) {
+    const a = S.accounts[id];
+    if (!a) return;
+    const paint = () => {
+      const list = chargesOf(a)
+        .slice()
+        .sort((x, y) => (x.date < y.date ? 1 : -1));
+      const by = {};
+      list.forEach(c => (by[chargeBill(a, c.date)] = by[chargeBill(a, c.date)] || []).push(c));
+      $("chList").innerHTML = Object.keys(by).length
+        ? Object.keys(by)
+            .sort()
+            .reverse()
+            .map(
+              d => `<div class="chg"><div class="chg-h"><span>${md(d)}（${wd(d)}）に請求</span><b class="num">${yen(by[d].reduce((t, c) => t + (c.amount || 0) + (c.fee || 0), 0))}</b></div>${by[d]
+                .map(c => `<div class="chr"><span class="chr-d">${md(c.date)}</span><span class="chr-a num">${yen(c.amount)}${c.fee ? `<small>手数料 ${yen(c.fee)}</small>` : ""}</span><button type="button" class="u-btn sm txt danger" data-chdel="${esc(c.id)}">削除</button></div>`)
+                .join("")}</div>`,
+            )
+            .join("")
+        : `<p class="mu">まだチャージはありません</p>`;
+    };
+    /* 保存して「元に戻す」を出す（戻すとシートは閉じる） */
+    const save = async (next, msg) => {
+      const sn = snapOf([], [id]);
+      S.accounts[id] = { ...S.accounts[id], charges: next };
+      Object.assign(a, S.accounts[id]);
+      paint();
+      render();
+      toast(msg, sn);
+      await saveAcc(id);
+    };
+    openSheet(
+      `<div class="ad-top"><h3>${esc(a.name)} のチャージ</h3><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
+  <div class="form af">
+    <div class="field"><label for="c-date">チャージした日</label><input type="date" id="c-date" value="${today()}" max="${today()}"></div>
+    <div class="field"><label for="c-amt">金額</label><input type="number" id="c-amt" inputmode="numeric"></div>
+    <div class="field"><label for="c-fee">手数料</label><input type="number" id="c-fee" inputmode="numeric" value="${a.chargeFee ?? ""}" placeholder="0"></div>
+    <div class="field ebtns"><button type="button" class="u-btn pri" id="c-add">追加</button></div>
+  </div>
+  <div id="chList"></div>
+  <div class="actions"><div></div><div><button class="u-btn txt" data-editacc="${id}">支払い先の設定</button></div></div>`,
+      () => {
+        fmtWire("c");
+        paint();
+        $("c-add").onclick = () => {
+          const amt = Math.round(Number($("c-amt").value) || 0),
+            date = $("c-date").value;
+          if (!(amt > 0) || !date) return toast("日付と金額を入れてください");
+          const c = { id: uid(), date, amount: amt, fee: Math.round(Number($("c-fee").value) || 0) };
+          $("c-amt").value = "";
+          fmtPaint("c");
+          save([...chargesOf(a), c], `${md(date)}のチャージ ${yen(amt)} を記録しました（${md(chargeBill(a, date))}に請求）`);
+        };
+        $("chList").addEventListener("click", e => {
+          const b = e.target.closest("[data-chdel]");
+          if (!b || !armed(b, "もう一度押すと削除")) return;
+          save(chargesOf(a).filter(c => c.id !== b.dataset.chdel), "チャージを削除しました");
+        });
+      },
+    );
+  }
   function editAccount(id) {
     const a = id
       ? S.accounts[id]
@@ -1925,7 +2000,10 @@
           await guard(() => S.db.collection("accounts").doc(id).delete());
         };
       /* 返済のみのカードは締め日の欄をしまう */
-      const catTgl = () => document.querySelectorAll("#sheetHost .acl").forEach(e => (e.hidden = $("a-cat").value === "cardx"));
+      const catTgl = () => {
+        document.querySelectorAll("#sheetHost .acl").forEach(e => (e.hidden = $("a-cat").value === "cardx"));
+        document.querySelectorAll("#sheetHost .apost").forEach(e => (e.hidden = $("a-cat").value !== "post")); // チャージの手数料は後払い・チャージだけ
+      };
       $("a-cat").addEventListener("change", catTgl);
       catTgl();
       /* 返済のしかたで使わない金額欄は出さない */
@@ -1987,7 +2065,8 @@
     ${fld("a-ss", "残高が減るごと", num("a-ss", a.slideStep, "50000"))}
     ${fld("a-sd", "元金の減る額", num("a-sd", a.slideDown, "1000"))}
     ${fld("a-pay", "毎月の支払額", num("a-pay", a.payment))}
-    ${fld("a-extra", "一緒に引かれる額", num("a-extra", a.extra, "家賃など"))}`,
+    ${fld("a-extra", "一緒に引かれる額", num("a-extra", a.extra, "家賃など"))}
+    ${fld("a-cfee", "チャージの手数料", num("a-cfee", a.chargeFee, "1回あたり"), "apost")}`,
   )}
   ${sec(
     "延滞時の振込先",
@@ -2025,6 +2104,7 @@
       payDay: numOrNull($("a-day").value),
       close: $("a-cat").value === "cardx" ? 0 : Number($("a-close").value) || 0, // 返済のみのカードは締めない
       payOff: Number($("a-off").value) === 2 ? 2 : 1,
+      chargeFee: $("a-cat").value === "post" ? numOrNull($("a-cfee").value) : null,
       method: $("a-me").value,
       limit: numOrNull($("a-lim").value),
       memo: $("a-memo").value,
@@ -2239,6 +2319,7 @@
       editItem(d.edit);
     } else if (d.edetail) editItem(d.edetail);
     /* 残高と計画・支払い先の画面 */ else if (d.editacc) editAccount(d.editacc);
+    else if (d.charge) openCharges(d.charge);
     else if (d.acc) openSchedule(d.acc);
     else if (t.id === "mAdd" || t.id === "mAccAdd") editAccount(null);
     else if (t.id === "mExport") exportAll();
@@ -2295,6 +2376,17 @@
     const c = cycleOf(a, closeOn(addMonths(bm, a.payOff === 2 ? -2 : -1), a.close));
     return [c.start, c.end];
   }
+  /* ---------- チャージ（後払い・チャージの支払い先。a.charges [{id, date, amount, fee}]） ----------
+     締め（締め日がなければ月末）までのチャージ額＋手数料を合計して、支払う月の支払日に請求する（見込み・仮の予定の額） */
+  const chargesOf = a => (a && Array.isArray(a.charges) ? a.charges : []);
+  const chargeAcc = a => ({ ...a, close: a.close > 0 ? a.close : 31 });
+  function chargeSum(a, bm) {
+    const [s, e] = useRange(chargeAcc(a), bm);
+    return chargesOf(a)
+      .filter(c => c.date >= s && c.date <= e)
+      .reduce((t, c) => t + (c.amount || 0) + (c.fee || 0), 0);
+  }
+  const chargeBill = (a, date) => cycleOf(chargeAcc(a), date).pay; // そのチャージを払う日
   /* 仮の予定（見込みも）の当月利用分を、つないだ家計簿の締めまでの利用分にする。変えたら true */
   function useFill(a, it) {
     if (!(a.close > 0) || !FIN.kb.useFor || !FIN.kb.linksOf || !FIN.kb.linksOf(a.id).length) return false;
@@ -2320,6 +2412,7 @@
     if (!a || it.status !== "planned" || it.fixed || it.kind === "late") return it;
     const c = { ...it };
     useFill(a, c);
+    if (!hasBal(a) && chargesOf(a).length) c.amount = chargeSum(a, bmOf(c)); // チャージの合計
     return c;
   }
   /* 家計簿が変わったとき：表示を描き直すだけ（保存しない） */

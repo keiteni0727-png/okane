@@ -99,11 +99,11 @@ function renderKbMon() {
   if (view.month < FIN.KB_MIN) view.month = FIN.KB_MIN;
   const isCur = view.month === cur;
   const [ps, pe] = FIN.periodRange(view.month);
-  const nm = FIN.periodLabel(view.month).replace(/^(\d+)年/, "<small>$1年</small>");
+  const nm = FIN.periodLabel(view.month).replace(/^(\d+)年/, "<small>$1年</small>") + "の生活費";
   el.innerHTML = `${view.month <= FIN.KB_MIN ? `<span class="km-b km-off" aria-hidden="true"></span>` : `<button type="button" class="km-b" data-kbm="prev" aria-label="前の月度">‹</button>`}
     <div class="km-c"><b>${nm}</b><span class="num">${md(ps)}〜${md(pe)}</span></div>
     ${isCur ? `<span class="km-b km-off" aria-hidden="true"></span>` : `<button type="button" class="km-b" data-kbm="next" aria-label="次の月度">›</button>`}
-    <button type="button" class="km-now"${isCur ? ' disabled aria-hidden="true" tabindex="-1"' : ""} data-kbm="now">今月度へ</button>`; // 今月度でも場所は空けておく（矢印の位置を変えない）
+    <button type="button" class="km-now"${isCur ? ' disabled aria-hidden="true" tabindex="-1"' : ""} data-kbm="now">今月分へ</button>`; // 今月度でも場所は空けておく（矢印の位置を変えない）
 }
 function render(fromAll) {
   renderMonthBar();
@@ -392,7 +392,7 @@ function graphSummaryHTML(g) {
   const dl = (d, b) => `<small class="dl ${dcls(d)}">${b ? (g.sameDay ? "同じ日まで " : "") + dstr(d, b) : "前月データなし"}</small>`;
   const period = cur
     ? FIN.periodLabel(view.month) + `（${md(FIN.periodRange(view.month)[0])}〜${md(FIN.periodRange(view.month)[1])}）`
-    : `${FIN.periodLabel(ms[0])}〜${FIN.periodNum(ms[n - 1])}月度（${n}か月度）`;
+    : `${FIN.periodLabel(ms[0])}〜${FIN.periodNum(ms[n - 1])}月分（${n}か月）`;
   let h =
     `<div class="row sp"><span class="mu">${period}</span>${sel ? `<button class="u-btn txt" data-g="">← すべての項目</button>` : ""}</div>` +
     (sel

@@ -64,15 +64,16 @@ const FIN = {
     d.setDate(d.getDate() + k);
     return ds(d);
   };
-  /* 月度の名前（終わる月）："2026-11" → 2026年12月度 */
+  /* 月度の名前。期間は同じ（給料日から次の給料日の前日）で、用途で呼び方を変える
+     家計簿は終わる月の「生活費」："2026-11"（11/25〜12/24）→ 2026年12月分（見出しは「12月分の生活費」）
+     支払いは始まる月の「支払い」："2026-11"（11/25〜12/24）→ 2026年11月分（見出しは「11月分の支払い」） */
   FIN.periodLabel = p => {
     const [y, m] = addMonths(p, 1).split("-");
-    return y + "年" + Number(m) + "月度";
+    return y + "年" + Number(m) + "月分";
   };
-  /* 支払いの月度の名前（始まる月）："2026-01"（1/25〜2/24）→ 2026年1月度 */
   FIN.payPeriodLabel = p => {
     const [y, m] = p.split("-");
-    return y + "年" + Number(m) + "月度";
+    return y + "年" + Number(m) + "月分";
   };
   FIN.periodNum = p => Number(addMonths(p, 1).slice(5)); // 月度の名前の月の数字
   FIN.today = () => ds(new Date());

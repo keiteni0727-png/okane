@@ -292,7 +292,7 @@ function expHTML() {
   return `<div class="setsec">入れるもの</div>
   <div class="setgrp">${ck("cats", "分類（中分類・予算も）", CATS.length)}${ck("mets", "支払い方法", METHODS.length)}${ck("fixed", "固定費", KS.fixed.length)}${ck("items", "明細", `${expItems().length.toLocaleString("ja-JP")}件`)}</div>
   <div class="setsec">明細の期間</div>
-  <div class="setgrp">${rd("kxper", "all", e.per, "全部")}${rd("kxper", "cur", e.per, `今の月度（${FIN.periodLabel(thisPeriod())}）`)}${rd("kxper", "pick", e.per, "月度を選ぶ")}${
+  <div class="setgrp">${rd("kxper", "all", e.per, "全部")}${rd("kxper", "cur", e.per, `今の月（${FIN.periodLabel(thisPeriod())}）`)}${rd("kxper", "pick", e.per, "月度を選ぶ")}${
     e.per === "pick" ? `<div class="setrow static"><select data-kxpm aria-label="月度">${ps.map(p => `<option value="${p}"${p === e.pm ? " selected" : ""}>${FIN.periodLabel(p)}</option>`).join("")}</select></div>` : ""
   }</div>
   <div class="setsec">形式</div>
