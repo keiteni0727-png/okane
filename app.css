@@ -666,7 +666,6 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .cb{display:flex;align-items:center;gap:8px;font-size:var(--fs-m)}
 .pay .cb input{width:auto}
 .pay .ro{background:transparent;border-style:dashed;color:var(--u-sub)}
-.pay #e-money{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .pay .sumline{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 10px;background:var(--u-accent2);border-radius:var(--r-m);font-size:var(--fs-m);flex-wrap:wrap}
 .pay .sumline b{font-size:var(--fs-l)}
 
@@ -677,7 +676,7 @@ body.sel .kb .layout{padding-bottom:190px}
 .pay .after .big2{font-size:var(--fs-xl);font-weight:700;color:var(--u-ok)}
 .pay .stbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-m);font-size:var(--fs-m);font-weight:700}
 .pay .stbar.paid{background:var(--u-ok2);color:var(--u-ok)}
-.pay .stbar.deferred{background:var(--u-warn2);color:var(--u-warn)}
+.pay .stbar.deferred{background:var(--u-danger2);color:var(--u-danger)}
 .pay .stbar.skipped{background:var(--u-chip);color:var(--u-sub)}
 .pay .stbar button{white-space:nowrap}
 /* シートのボタン */
@@ -790,20 +789,15 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   
 }
 /* 延滞手数料・振込先・支払前後の残高 */
-.pay .feenote{font-size:var(--fs-xs);color:var(--u-sub);align-self:center;line-height:1.4}
-.pay .feenote b{color:var(--u-ink);font-family:var(--u-num)}
+.pay .feenote{display:block;font-size:var(--fs-xs);font-weight:500;color:var(--u-sub);line-height:1.4}
 .pay .sumline small.note{font-size:var(--fs-xs);color:var(--u-sub);margin-left:4px}
 .pay .form .sec[hidden]{display:none}
 .pay .form .sec{font-size:var(--fs-s);font-weight:700;color:var(--u-ink);padding-top:8px;margin-top:2px;border-top:1px solid var(--u-soft)}
-.pay .bank{border:1.5px solid var(--u-warn);background:var(--u-warn2);border-radius:var(--r-m);padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:var(--fs-m)}
-.pay .bank-h{display:flex;justify-content:space-between;align-items:center;color:var(--u-warn)}
-.pay .bank-r{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;align-items:center;gap:8px}
-.pay .bank-r .bl{font-size:var(--fs-xs);color:var(--u-sub)}
-.pay .bank-r .bv{overflow-wrap:anywhere}
-.pay .bank-r .bv b{font-family:var(--u-num);font-size:var(--fs-base)}
-.pay .bank-r button,.pay .bank-h button{padding:2px 10px;min-height:0;height:26px;font-size:var(--fs-xs)}
-.pay .bank.empty{flex-direction:row;justify-content:space-between;align-items:center;color:var(--u-warn);font-weight:700}
-.pay .bank .note{font-size:var(--fs-xs);color:var(--u-sub)}
+.pay .bank{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:var(--r-m);background:var(--u-warn2);font-size:var(--fs-s)}
+.pay .bank>b{flex:none;color:var(--u-warn)}
+.pay .bank .bv{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.pay .bank.empty .bv{color:var(--u-sub)}
+.pay .bank .u-btn{flex:none}
 .pay .after>.note{font-size:var(--fs-xs);color:var(--u-sub)}
 /* ===== PC表示の文字サイズ（エンタメ管理のPC画面に合わせる） ===== */
 @media (min-width:900px){
@@ -901,14 +895,8 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   .kb .pmr .mi{font-size:var(--fs-m)}
   .kb .pmr .mv{font-size:var(--fs-l)}
   .kb input[type=month]{font-size:var(--fs-xl)}
-  .pay .feenote{font-size:var(--fs-m)}
   .pay .sumline small.note{font-size:var(--fs-s)}
   .pay .form .sec{font-size:var(--fs-base)}
-  .pay .bank{font-size:var(--fs-base)}
-  .pay .bank-r .bl{font-size:var(--fs-m)}
-  .pay .bank-r .bv b{font-size:var(--fs-l)}
-  .pay .bank-r button,.pay .bank-h button{font-size:var(--fs-m)}
-  .pay .bank .note{font-size:var(--fs-m)}
   .pay .after>.note{font-size:var(--fs-m)}
 }
 
@@ -1731,8 +1719,6 @@ body[data-tab="home"] .pay section.v2,body[data-tab="balance"] .pay section.v2{p
 .pay .sheet .form>.cb{align-self:end;min-height:var(--h-in);display:flex;align-items:center;gap:8px;font-size:var(--fs-base)}
 .pay .sheet .form>.cb.full{align-self:start;min-height:0;flex-wrap:wrap;gap:4px 8px}
 .pay .sheet .form>.cb input{width:20px;height:20px;margin:0}
-.pay .sheet #e-money{gap:12px 10px}
-.pay .sheet #e-money>.field:only-child{grid-column:1/-1}
 
 /* ---------- 支払総額：シートの中でいちばん目立つ数字 ---------- */
 .pay .sheet .sumtot{background:var(--u-accent2);padding:10px 12px}
@@ -1889,7 +1875,6 @@ body[data-tab="list"] .kb .layout,body[data-tab="graph"] .kb .layout,body[data-t
 .pay .goal.gfold{gap:8px;padding-block:12px}
 .pay .goal.gfold .g-ttl{font-size:var(--fs-xl)}
 /* 延滞利息の計算の補足：小さく、延滞利息の欄の下に */
-.pay .feenote.full{grid-column:1/-1;font-size:var(--fs-xs);line-height:1.5;color:var(--u-sub);margin-top:-6px}
 
 /* ======================================================================
    モニター（幅1280px以上）を基本に：文字を一回り大きく、横幅を広く、シートも広く
@@ -2029,7 +2014,6 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
   .pay .sheet input:not([type=checkbox]):not([type=range]),.pay .sheet select{height:36px;font-size:var(--fs-base)}
   .pay .sheet .field label{font-size:var(--fs-xs)}
   .pay .sheet .after{padding:8px 12px}
-  .pay .sheet .bank{padding:8px 12px}
 }
 .pay .pv-one>*,.pay .pv-two>*{grid-area:auto}
 /* 入力欄の見出し：短く、自動計算は小さな印 */
@@ -2117,21 +2101,18 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
    スマホの支払う・編集シート：1画面に近づける（リボ支払額・計算の説明・内訳の見出しは出さない、メモは折りたたみの中へ）
    ====================================================================== */
 @media (max-width:639px){
-  .pay .sheet .sumline.full:not(.sumtot),.pay .sheet .feenote{display:none}
+  .pay .sheet .sumline.full:not(.sumtot){display:none}
   .pay .sheet .ad-top h3{font-size:var(--fs-base)}
   .pay .sheet .ad-top .note{font-size:var(--fs-xs)}
   .pay .sheet .stbar{padding:6px 10px}
   .pay .sheet input:not([type=checkbox]):not([type=range]),.pay .sheet select{height:38px!important}
   .pay .sheet .field{gap:2px}
   .pay .sheet .after .num{font-size:var(--fs-base)!important}
-  .pay .sheet .bank{padding:8px 10px}
   .pay .sheet .diffbox{padding:8px 10px}
 }
 @media (max-width:639px){
   body .pay #v-home .row .sub .slbl,body .pay #v-home .row.st-paid .sub .slbl,body .pay #v-home .row.st-planned:not(.over) .sub .slbl{background:none;color:var(--st-c);padding:0;box-shadow:none}
   /* 支払うシート：支払前後の残高の箱は出さない（支払済にした後のお知らせで出る）、振込先は1行に */
-  .pay .sheet .bank.empty{padding:6px 10px;font-size:var(--fs-xs)}
-  .pay .sheet .bank.empty button{min-height:30px;padding:2px 10px;font-size:var(--fs-xs)}
 }
 
 /* ======================================================================
@@ -2311,7 +2292,6 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
   /* 支払前後の残高と完済までの月数は、短い2行で出す（払う励みになるので隠さない） */
   .pay .sheet .after{display:flex;padding:6px 10px;gap:0;font-size:var(--fs-xs)}
   .pay .sheet .after .big2{font-size:var(--fs-base)}
-  .pay .sheet .feenote{display:block}
 }
 /* 延滞利息を計算し直したときの説明 */
 /* 金額の欄：入力していないときは 16,000 のように見せる（中身は数字のまま） */
@@ -2571,3 +2551,31 @@ body.sel{--u-toast-b:150px}
 .kb .gtabs button,.pay .pv-tabs button{flex:1;min-width:0;height:var(--h-s);padding:0 10px;border:0;border-radius:var(--r-full);background:none;color:var(--u-sub);font:700 var(--fs-m)/1 var(--u-f);white-space:nowrap;cursor:pointer}
 .kb .gtabs button[aria-current="page"],.pay .pv-tabs button[aria-current="page"]{background:var(--u-surface);color:var(--u-acct);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 @media (min-width:900px){.kb .gtabs{display:none}}
+
+/* ---------- 支払の編集：金額は式の形（払う額の内訳／残高の動き）、その下に日付・支払い先・メモ ---------- */
+.pay .eqs{display:grid;gap:12px}
+.pay .eq{background:var(--u-soft);border-radius:var(--r-l);padding:12px}
+.pay .eq h5{margin:0 0 8px;font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
+.pay .vq{display:flex;flex-direction:column;gap:6px}
+.pay .vr{display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,9em);align-items:center;gap:6px}
+.pay .vr[hidden]{display:none}
+.pay .vr.tot{border-top:2px solid var(--u-line);padding-top:8px;margin-top:2px}
+.pay .vop{font-size:var(--fs-l);font-weight:800;color:var(--u-sub);text-align:center}
+.pay .vlb{font-size:var(--fs-m);font-weight:600;color:var(--u-ink);min-width:0}
+.pay .vr.tot .vlb{font-weight:800}
+.pay .sheet .vr input{text-align:right;font-family:var(--u-num);font-weight:600}
+.pay .sheet .vr.tot input{font-weight:800}
+.pay .vres{text-align:right;padding-right:12px;font-size:var(--fs-l);font-weight:800}
+.pay .vres.ok{color:var(--u-ok)}
+.pay .eq .diffbox{margin-top:10px}
+.pay #e-money .after{margin-top:12px}
+.pay .emeta{gap:10px}
+.pay .ebox{border:1px solid var(--u-line);border-radius:var(--r-l);padding:12px}
+.pay .ebox h5{margin:0 0 6px;font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
+.pay .erow{display:flex;gap:8px;align-items:flex-end}
+.pay .erow .field{flex:1 1 0}
+.pay .erow .u-btn{height:var(--h-in);flex:none}
+@media (min-width:900px){
+  .pay .eqs{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .pay .sheet .emeta{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
