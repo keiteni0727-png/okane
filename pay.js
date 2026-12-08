@@ -217,8 +217,9 @@
     if (mode === "due") {
       /* 前の期日（約定日）から今回の期日までの日割（土日でずれた日では数えない）。
          期日より遅れて払うときは、払う予定だった元金（毎月の支払額 − 手数料）× 遅れた日数の分を足す（エポスの明細と一致） */
-      const tDue = due || closeOn(ymOf(date), a.payDay || DEFAULT_ACC_DAY),
-        pDue = closeOn(addMonths(ymOf(tDue), -1), a.payDay || DEFAULT_ACC_DAY);
+      const ym = ymOf(due || date),
+        tDue = closeOn(ym, a.payDay || DEFAULT_ACC_DAY),
+        pDue = closeOn(addMonths(ym, -1), a.payDay || DEFAULT_ACC_DAY);
       const base = Math.floor((bal * daysBetween(pDue, tDue) * (rate || 0)) / 100 / 365);
       const late = due && date > due && a.payment ? daysBetween(due, date) : 0;
       return base + (late ? Math.floor((Math.max(0, a.payment - base) * late * (rate || 0)) / 100 / 365) : 0);
