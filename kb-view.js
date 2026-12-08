@@ -98,12 +98,15 @@ function renderKbMon() {
   if (view.month > cur) view.month = cur;
   if (view.month < FIN.KB_MIN) view.month = FIN.KB_MIN;
   const isCur = view.month === cur;
-  const [ps, pe] = FIN.periodRange(view.month);
-  const nm = FIN.periodLabel(view.month).replace(/^(\d+)年/, "<small>$1年</small>") + "の生活費";
-  el.innerHTML = `${view.month <= FIN.KB_MIN ? `<span class="km-b km-off" aria-hidden="true"></span>` : `<button type="button" class="km-b" data-kbm="prev" aria-label="前の月度">‹</button>`}
-    <div class="km-c"><b>${nm}</b><span class="num">${md(ps)}〜${md(pe)}</span></div>
-    ${isCur ? `<span class="km-b km-off" aria-hidden="true"></span>` : `<button type="button" class="km-b" data-kbm="next" aria-label="次の月度">›</button>`}
-    <button type="button" class="km-now"${isCur ? ' disabled aria-hidden="true" tabindex="-1"' : ""} data-kbm="now">今月分へ</button>`; // 今月度でも場所は空けておく（矢印の位置を変えない）
+  el.innerHTML = `<button type="button" class="km-b" data-kbm="prev" aria-label="前の月度"${view.month <= FIN.KB_MIN ? " disabled" : ""}>‹</button><button type="button" class="km-c" data-kbm="now" aria-label="いまの月度へ">${FIN.periodLabel(view.month).replace(/^\d+年/, "")}の生活費</button><button type="button" class="km-b" data-kbm="next" aria-label="次の月度"${isCur ? " disabled" : ""}>›</button>`;
+  /* 帯の数字：予算があれば のこり（予算 − 使った）、なければ使った額 */
+  const g = budgetData(view.month),
+    [ps, pe] = FIN.periodRange(view.month),
+    used = sumOf(items.filter(i => inPeriod(i.date, view.month))),
+    rest = g.B - g.V;
+  $("kbHero").innerHTML = g.has
+    ? `<div class="bh-l"><small>のこり（${md(ps)}〜${md(pe)}）</small><b class="bh-big num${rest < 0 ? " ng" : ""}">${yen(rest)}</b></div><div class="bh-kv"><span><small>使った</small><b class="num">${yen(used)}</b></span></div>`
+    : `<div class="bh-l"><small>使った（${md(ps)}〜${md(pe)}）</small><b class="bh-big num">${yen(used)}</b></div>`;
 }
 function render(fromAll) {
   renderMonthBar();

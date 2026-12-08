@@ -28,18 +28,19 @@
 </aside>
 <header class="appbar"><div class="wrap abin">
   <span class="hcur" id="hcur"></span>
+  <div class="hmon" id="kbMon"></div><div class="hmon" id="pyMon"></div>
   <span id="saveSt" class="savest wait" role="status" aria-live="polite">接続中…</span>
   <button type="button" class="u-btn icon soft hthm" id="hTheme" aria-label="表示の切り替え"></button>
 </div></header>
 <!-- 支払い／支払い先／計画の切り替え：月度の切り替えより上に置き、月度のない画面に切り替えても位置がずれないように -->
-<div class="pay u-btns"><div class="wrap psegw"><nav class="pseg" aria-label="支払いの画面"><button type="button" data-tab="home">支払い</button><button type="button" data-tab="balance">支払い先</button><button type="button" data-tab="plan">計画</button></nav><div class="kbmon pymon" id="pyMon"></div></div></div>
+<div class="pay u-btns"><div class="wrap psegw"><div class="bhero" id="pyHero"></div><nav class="pseg" aria-label="支払いの画面"><button type="button" data-tab="home">支払い</button><button type="button" data-tab="balance">支払い先</button><button type="button" data-tab="plan">計画</button></nav></div></div>
 <!-- 日付（月度の切り替え）は上の帯の下に -->
 <div class="wrap mbar">
   <button type="button" class="mcur" id="mcur">当月</button>
   <div class="mnav"><button class="u-btn icon sm txt ib" id="mprev" aria-label="前の月度">‹</button><select id="month" aria-label="表示する月度"></select><button class="u-btn icon sm txt ib" id="mnext" aria-label="次の月度">›</button></div>
 </div>
 
-<div class="wrap anseg-w kbseg-w"><nav class="anseg kbseg" aria-label="家計簿の画面"><button data-tab="list">明細</button><button data-tab="budget">予算</button><button data-tab="graph">グラフ</button></nav><div class="kbmon" id="kbMon"></div></div>
+<div class="wrap anseg-w kbseg-w"><div class="bhero" id="kbHero"></div><nav class="anseg kbseg" aria-label="家計簿の画面"><button data-tab="list">明細</button><button data-tab="budget">予算</button><button data-tab="graph">グラフ</button></nav></div>
 <div class="wrap layout">
   <section class="view" id="v-list">
     <div id="kbKari"></div>
@@ -84,15 +85,9 @@
 
   <!-- 支払い（概要＋毎月の支払い） -->
   <section id="v-home" class="v2">
-    <div class="pk" id="cKpi"></div>
-    <div class="pgrid">
-      <div class="panel ptodo" id="cTodo"></div>
-      <div class="pmain">
-        <div class="panel plist">
-          <div class="ptoolbar"><div id="cFbar"></div></div>
-          <div id="cList" class="pcards"></div>
-        </div>
-      </div>
+    <div class="phome">
+      <div class="ptodo" id="cTodo"></div>
+      <div class="plist"><div class="pl-hd" id="cFbar"></div><div id="cList"></div></div>
     </div>
   </section>
 
@@ -100,16 +95,7 @@
   <section id="v-plan" class="v2 vplan"><div id="plGoal"></div><div id="planBox"></div></section>
 
   <!-- 支払い先：区分ごとの一覧と残高 -->
-  <section id="v-balance" class="v2 vbal">
-    <div class="pgrid">
-      <div class="pmain">
-        <div class="panel bacc">
-          <div class="panel-h"><h2>支払い先</h2><span class="btot" id="bTotal"></span><button type="button" class="u-btn sm" id="mAdd">＋ 支払い先</button></div>
-          <div id="bGroups"></div>
-        </div>
-      </div>
-    </div>
-  </section>
+  <section id="v-balance" class="v2 vbal"><div id="bGroups"></div></section>
 
 
 </div>

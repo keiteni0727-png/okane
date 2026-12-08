@@ -13,8 +13,6 @@
   };
   const CAT_SEL = ["card", "cardx", "post", "loan", "regular", "personal"]; // 選ぶ候補・一覧の並び
   const colKey = c => (CAT[c] || CAT.post).col;
-  const COLS = ["card", "loan", "other"];
-  const COL_L = { card: "カード", loan: "ローン", other: "後払い・定額など" };
   /* 集計・履歴に入れるいちばん前の日（FIN.MIN_PERIOD の月度の初め。） */
   const minDate = () => periodRange(FIN.MIN_PERIOD)[0];
   const DEFAULT_PAYDAY = 25; // 給料日の既定値（設定で変えられる）
@@ -140,10 +138,6 @@
     const c = S.accounts[it.accountId]?.category || it.category;
     return CAT[c] ? c : "post";
   };
-  const colOf = it => {
-    const k = colKey(catOf(it));
-    return k === "personal" ? "other" : k;
-  };
   /* 家賃（一緒に引かれる額）を分ける支払い先：支払い先に「一緒に引かれる額」があるか、前に家賃を分けた支払がある
      （保存した otherRent か、取り込んだ履歴のメモ「家賃：113,330」）。その支払の「その他」を「家賃＋当月利用分」に分ける */
   const memoRent = m => {
@@ -262,10 +256,6 @@
   const lateOf = mv => ("lateFee" in mv ? { lateFee: mv.lateFee } : {});
   /* 金額の仮・確定：予定（planned）は毎月すべて「仮」から始まり、明細どおりの金額を確かめたら「確定」（fixed） */
   const isKari = i => i.status === "planned" && !i.fixed;
-  const fxTag = i => (i.status !== "planned" ? "" : i.fixed ? '<span class="fxt ok">確定</span>' : '<span class="fxt kari">仮</span>');
-  /* 支払いの行の右端のボタン：仮は「確定」、確定は「支払う」 */
-  const fxBtn = i =>
-    i.status !== "planned" ? "" : i.fixed ? `<button type="button" class="u-btn paybtn pri" data-pay="${i.id}">支払う</button>` : `<button type="button" class="paybtn fx" data-fix="${i.id}">確定</button>`;
   function nextStart() {
     return payday(addMonths(periodOf(today()), 1));
   }
@@ -702,11 +692,12 @@
       balance: renderBalance,
     }[S.view];
     if (view) view();
+    renderHero();
     if (FIN.kb.settingsOpen && FIN.kb.settingsOpen("pay")) renderMaster();
   }
   /* データが届くまで：数字の欄に「読み込み中」を出す（¥0 や「すべて済み」と見まちがえないように） */
   function renderWait() {
-    const ids = { home: ["cKpi", "cList"], balance: ["bGroups"], plan: ["plGoal"] }[S.view] || [];
+    const ids = { home: ["pyHero", "cList"], balance: ["bGroups"], plan: ["plGoal"] }[S.view] || [];
     ids.forEach(id => $(id) && ($(id).innerHTML = WAIT));
     if (S.view === "home") {
       renderPyMon();
@@ -754,57 +745,33 @@
     } catch (_) {}
   }
   const FIC = f => FOLD_IC.replace('class="fic"', `class="fic${f ? "" : " open"}"`); // 折りたたみの印は共通（ui.js の FOLD_IC）。f＝たたんでいる
-  /* 支払いのいちばん上：この月度の支払いの進み具合（返済の目標と同じ形のカード） */
-  function payHeroHTML(st) {
-    const rate = st.t ? st.paid / st.t : 0;
-    const pct = Math.round(rate * 100);
-    const m = moneyOf(st);
-    const fo = !isF("pay:flow-closed") && isF("pay:flow");
-    return `<div class="pc2">
-      <div class="pc2-top">
-        <div class="pc2-l"><span class="pc2-lb">のこり</span><b class="num pc2-big">${yen(st.unpaid)}</b></div>
-        <div class="pc2-kv">
-          <div><span>支払予定</span><b class="num">${yen(st.t)}</b></div>
-          <div><span>支払済</span><b class="num ok">${yen(st.paid)}</b></div>
-          <div><span>手元に残る</span><b class="num ${m.rest < 0 ? "ng" : ""}">${yen(m.rest)}</b></div>
-        </div>
-        <div class="pc2-pct"><small>支払済（金額）</small><b class="num">${pct}%</b><small>${st.n}件中 ${st.np}件</small></div>
-      </div>
-      ${fxSumHTML(st)}
-      <span class="pc2-bar"><i style="width:${pct}%"></i></span>
-      <button type="button" class="pc2-fold" data-f2="pay:flow" aria-expanded="${fo}">${FIC(!fo)}<span>お金の流れ（手取りから手元に残るまで）</span></button>
-      ${fo ? `<div class="cf pc2-flow">${flowHTML(st)}</div>` : ""}
-    </div>`;
+  /* ---------- 支払い：帯の数字・月度 ---------- */
+  /* 帯の数字：支払い＝のこり・支払総額・支払済、支払い先＝残高の合計・今月の支払い（計画は出さない） */
+  function renderHero() {
+    const el = $("pyHero");
+    if (!el) return;
+    if (S.view === "home") {
+      const st = periodStats(S.period);
+      el.innerHTML = `<div class="bh-l"><small>のこり（${md(st.s)}〜${md(st.e)}）</small><b class="bh-big num">${yen(st.unpaid)}</b></div><div class="bh-kv"><span><small>支払総額</small><b class="num">${yen(st.t)}</b></span><span><small>支払済</small><b class="num">${yen(st.paid)}</b></span></div>`;
+    } else if (S.view === "balance") {
+      const total = accList().filter(a => a.active !== false && a.category !== "personal").reduce((t, a) => t + (a.balance || 0), 0);
+      el.innerHTML = `<div class="bh-l"><small>残高の合計</small><b class="bh-big num">${yen(total)}</b></div><div class="bh-kv"><span><small>今月の支払い</small><b class="num">${yen(periodStats(periodOf(today())).t)}</b></span></div><button type="button" class="u-btn sm bh-add" id="mAdd">＋ 支払い先</button>`;
+    } else el.innerHTML = "";
   }
-  /* のこり（未払）を「確定」と「仮（未確定）」に分けた合計 */
-  function fxSumHTML(st) {
-    const un = st.its.filter(i => i.status === "planned");
-    if (!un.length) return "";
-    const s = a => a.reduce((x, i) => x + (i.amount || 0), 0);
-    const ok = un.filter(i => i.fixed),
-      ka = un.filter(i => !i.fixed);
-    return `<div class="pc2-fx"><div class="ok"><span class="fxt ok">確定</span><small>${ok.length}件</small><b class="num">${yen(s(ok))}</b></div><div class="kari"><span class="fxt kari">仮（未確定）</span><small>${ka.length}件</small><b class="num">${yen(s(ka))}</b></div></div>`;
-  }
-  /* 支払い専用の月度の切り替え（タブの横・枠の外。家計簿と同じ形）。FIN.MIN_PERIOD（9/25からの月度）より前へは戻れない */
+  /* 月度の切り替え（上の帯の右）。名前を押すといまの月度へ。FIN.MIN_PERIOD（9/25からの月度）より前へは戻れない */
   function renderPyMon() {
     const el = $("pyMon");
     if (!el) return;
-    const p = S.period,
-      cur = periodOf(today());
-    const [ps, pe] = periodRange(p);
-    const nm = periodLabel(p).replace(/^(\d+)年/, "<small>$1年</small>") + "の支払い";
+    const p = S.period;
     const first = p <= FIN.MIN_PERIOD;
-    el.innerHTML = `${first ? `<span class="km-b km-off" aria-hidden="true"></span>` : `<button type="button" class="km-b" data-pym="-1" aria-label="前の月度">‹</button>`}
-      <div class="km-c"><b>${nm}</b><span class="num">${md(ps)}〜${md(pe)}</span></div>
-      <button type="button" class="km-b" data-pym="1" aria-label="次の月度">›</button>
-      <button type="button" class="km-now"${p === cur ? ' disabled aria-hidden="true" tabindex="-1"' : ""} data-pym="0">今月分へ</button>`; // 今月度でも場所は空けておく（矢印の位置を変えない）
+    el.innerHTML = `<button type="button" class="km-b" data-pym="-1" aria-label="前の月度"${first ? " disabled" : ""}>‹</button><button type="button" class="km-c" data-pym="0" aria-label="いまの月度へ">${periodLabel(p).replace(/^\d+年/, "")}の支払い</button><button type="button" class="km-b" data-pym="1" aria-label="次の月度">›</button>`;
   }
   function renderHome() {
     renderPyMon();
-    $("cKpi").innerHTML = payHeroHTML(periodStats(S.period));
     renderCycle();
   }
-  /* やること：まだ払っていない支払（この月度のもの＋ほかの月度の期日超過・この月度に払う延滞）。期日超過・延滞が先、あとは日付順。
+  /* ---------- 支払い：やること ----------
+     まだ払っていない支払（この月度のもの＋ほかの月度の期日超過・この月度に払う延滞）。期日超過・延滞が先、あとは日付順。
      ボタンはどれも支払の編集を開く（支払った＝支払済にする、払えない＝払えないときの欄、確定＝確定を選んだ状態） */
   const SOON = 7; // この日数のうちに払う支払は大きく出す
   function todoList(st) {
@@ -824,95 +791,79 @@
       kari = isKari(i),
       big = over || late || daysBetween(t, i.date) <= SOON;
     const when = i.date === t ? "今日" : md(i.date);
-    const tag = late ? (over ? `延滞・期日超過 ${daysBetween(i.date, t)}日` : `延滞・${when}に払う`) : over ? `期日超過 ${daysBetween(i.date, t)}日` : kari ? `金額を確定する・${when}` : `支払う・${when}`;
+    const tag = late ? (over ? `延滞・${daysBetween(i.date, t)}日すぎ` : `延滞・${when}に払う`) : over ? `期日超過・${daysBetween(i.date, t)}日` : kari ? `金額を確定する・${when}` : `支払う・${when}`;
     const tone = over || late ? "ng" : kari ? "kari" : "fix";
-    const sub = `${md(i.date)}（${wd(i.date)}）${i.method ? "・" + esc(i.method) : ""}`;
-    const head = `<div class="td-h"><span class="td-tag ${tone}">${tag}</span><b class="td-n">${esc(nameOf(i))}</b>${big ? `<span class="td-s">${sub}</span>` : ""}</div><span class="td-a num${kari ? " kari" : ""}">${yen(amtOf(i))}</span>`;
-    if (!big) return `<div class="td sm ${tone}" data-edit="${i.id}" role="button" tabindex="0">${head}</div>`;
+    const ac = S.accounts[i.accountId] || {};
+    const sub = late && ac.bankName ? `振込 ${esc([ac.bankName, ac.bankBranch, ac.bankNo].filter(Boolean).join(" "))}` : `${md(i.date)}${i.method ? "・" + esc(i.method) : ""}`;
+    const head = `<div class="td-h"><span class="td-tag ${tone}">${tag}</span><b class="td-n">${esc(nameOf(i))}</b>${big ? `<span class="td-s">${sub}</span>` : ""}</div><span class="td-a num${kari ? " kari" : ""}">${(amtOf(i) || 0).toLocaleString("ja-JP")}</span>`;
+    const fixBtn = cls => `<button type="button" class="u-btn${cls}" data-fix="${i.id}">${cls ? "確定" : "この額で確定"}</button>`;
+    if (!big) return `<div class="td sm ${tone}"><div class="td-top" data-edit="${i.id}" role="button" tabindex="0">${head}</div>${kari ? fixBtn(" sm") : ""}</div>`;
     const btn =
       kari && !over && !late
-        ? `<button type="button" class="u-btn" data-fix="${i.id}">この額で確定</button>`
-        : `<button type="button" class="u-btn${over || late ? " pri" : ""}" data-pay="${i.id}">支払った</button><button type="button" class="u-btn txt" data-edit="${i.id}" data-cant="1">払えない</button>`;
+        ? fixBtn("")
+        : `<button type="button" class="u-btn${over ? " pri" : ""}" data-pay="${i.id}">支払った</button><button type="button" class="u-btn txt" data-edit="${i.id}" data-cant="1">払えない</button>`;
     return `<div class="td ${tone}"><div class="td-top" data-edit="${i.id}" role="button" tabindex="0">${head}</div><div class="td-b">${btn}</div></div>`;
   }
   function todoHTML(st) {
     const list = todoList(st);
-    const { done } = splitDone(st.its, true);
-    const mode = `<div class="u-seg pmode" role="group" aria-label="表示">${[["todo", `やること <b class="num">${list.length}</b>`], ["list", "一覧"]].map(([v, l]) => `<button type="button" data-pmode="${v}" aria-pressed="${S.pmode === v}">${l}</button>`).join("")}</div>`;
-    const h = `<div class="td-hd">${mode}<h2>やること <b class="num">${list.length}</b></h2><button type="button" class="u-btn sm" data-add="1">＋ 支払</button></div>`;
-    const body = list.length ? list.map(todoItemHTML).join("") : `<div class="empty">この月度のやることは終わりました</div>`;
-    const fin = done.length ? doneHeadHTML(done) + (isF(DONE_KEY) ? done.map(i => rowHTML(i, true)).join("") : "") : "";
-    return `${h}<div class="td-list">${body}${fin ? `<div class="td-done">${fin}</div>` : ""}</div>`;
-  }
-  /* 家計簿の明細のうち、その月度に現金で払った額 */
-  const cashOf = p => (FIN.kb.cashIn ? FIN.kb.cashIn(p) : 0);
-  /* 手取り・現金の支出・残るお金（お金の流れと上の数字で共用） */
-  function moneyOf(st) {
-    const inc = incomeOf(st.p);
-    const cash = cashOf(st.p);
-    return { inc, cash, left: inc - st.t, rest: inc - st.t - cash, real: S.cfg.incomeBy?.[st.p] != null };
+    const done = st.its.filter(isDone);
+    const n = `<b class="num">${list.length}</b>`;
+    const mode = `<div class="u-seg pmode" role="group" aria-label="表示">${[["todo", `やること ${n}`], ["list", "一覧"]].map(([v, l]) => `<button type="button" data-pmode="${v}" aria-pressed="${S.pmode === v}">${l}</button>`).join("")}</div>`;
+    const h = `<div class="td-hd">${mode}<h2>やること ${n}</h2><button type="button" class="u-btn sm" data-add="1">＋ 支払</button></div>`;
+    const body = list.length ? list.map(todoItemHTML).join("") : `<div class="td-empty">この月度のやることは終わりました</div>`;
+    let fin = "";
+    if (done.length) {
+      const open = isF(DONE_KEY),
+        paid = done.filter(i => i.status === "paid");
+      fin = `<button type="button" class="td-fin" data-f2="${DONE_KEY}" aria-expanded="${open}">${FIC(!open)}<span>終わった ${done.length}件（支払済 ${paid.length}${done.length > paid.length ? `・スキップ ${done.length - paid.length}` : ""}）</span><b class="num">${paid.reduce((t, i) => t + amtOf(i), 0).toLocaleString("ja-JP")}</b></button>${open ? `<div class="plist td-done">${done.map(i => rowHTML(i)).join("")}</div>` : ""}`;
+    }
+    return `${h}<div class="td-list">${body}${fin}</div>`;
   }
 
-  /* ---------- 支払い：一覧とお金の流れ ---------- */
+  /* ---------- 支払い：一覧 ----------
+     スマホ：期日超過／これから／支払済・スキップ（たたむ）。PC：日付順に1件1行、今日の所に線 */
+  const DONE_KEY = "pay:done-open"; // 済んだ支払いのまとまり（開いているときだけ入る。最初はたたむ）
+  const isDone = i => i.status === "paid" || i.status === "skipped";
+  const FILTER_FN = { unpaid: i => i.status === "planned", paid: i => i.status === "paid" };
+  const WIDE = matchMedia("(min-width:900px)");
+  WIDE.addEventListener("change", () => S.view === "home" && render());
   function renderCycle() {
     const st = periodStats(S.period);
     $("cTodo").innerHTML = todoHTML(st);
     $("v-home").dataset.pmode = S.pmode;
-    let its = [...st.its].sort(byDateAmt).filter(FILTER_FN[S.filter] || Boolean);
-    $("cFbar").innerHTML = `<div class="fline fchips">${[["all", "すべて"], ["unpaid", "未払"], ["late", "延滞"]].map(([v, l]) => `<button type="button" class="u-chip${S.filter === v ? " on" : ""}" aria-pressed="${S.filter === v}" data-f="${v}">${l}</button>`).join("")}<span class="fcnt">${its.length}件<b class="num">${yen(its.reduce((s, i) => s + amtOf(i), 0))}</b></span></div>`;
-    if (!its.length && !(S.filter !== "unpaid" && st.defs.length))
-      $("cList").innerHTML =
-        S.filter !== "all"
-          ? `<div class="empty">条件に合う支払はありません</div>`
-          : `<div class="empty">この期間の支払はまだありません<button data-add="1" class="u-btn pri">支払を追加</button></div>`;
-    else {
-      /* 済んだ支払い（支払済・スキップ）は上に1行でたたむ。翌月へ延滞した請求はその下にまとめる。残り（これから払う分）は日付ごと */
-      const { done, rest } = splitDone(its),
-        def = S.filter === "unpaid" ? [] : st.defs;
-      let h = done.length ? doneHeadHTML(done) : "",
-        cur = null;
-      if (done.length && isF(DONE_KEY)) h += done.map(i => rowHTML(i, true)).join("");
-      if (def.length) {
-        const fold = isF(DEF_KEY);
-        h += `<div class="dayhead donehead defhead fh" data-f2="${DEF_KEY}" role="button" tabindex="0" aria-expanded="${!fold}">${FIC(fold)}<span class="dh-d">→ 翌月へ延滞 ${def.length}件</span><span class="dh-t num">${yen(def.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
-        if (!fold) h += def.map(i => rowHTML(i, true, true)).join("");
-      }
-      const perDay = {};
-      rest.forEach(i => (perDay[i.date] = (perDay[i.date] || 0) + 1));
-      rest.forEach(i => {
-        /* 1件だけの日は見出しを出さず、行に日付を入れる */
-        if (perDay[i.date] === 1) {
-          cur = null;
-          h += rowHTML(i, true);
-          return;
+    const t = today();
+    const f = FILTER_FN[S.filter];
+    const its = st.its.filter(f || Boolean).map(i => ({ i, d: i.date }));
+    if (S.filter === "all") st.defs.forEach(i => its.push({ i, d: i.dueDate, def: true }));
+    its.sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : amtOf(y.i) - amtOf(x.i)));
+    $("cFbar").innerHTML = `<h2>一覧</h2><div class="fchips">${[["all", "すべて"], ["unpaid", "未払"], ["paid", "支払済"]].map(([v, l]) => `<button type="button" class="u-chip${S.filter === v ? " on" : ""}" aria-pressed="${S.filter === v}" data-f="${v}">${l}</button>`).join("")}</div>`;
+    let h = "";
+    if (!its.length) h = `<div class="empty">${S.filter === "all" ? "この期間の支払はまだありません" : "条件に合う支払はありません"}</div>`;
+    else if (WIDE.matches) {
+      const inP = t >= st.s && t <= st.e;
+      let line = !inP;
+      its.forEach(x => {
+        if (!line && x.d > t) {
+          line = true;
+          h += `<div class="pl-today"><span>今日 ${md(t)}</span></div>`;
         }
-        if (i.date !== cur) {
-          cur = i.date;
-          h += dayHeadHTML(rest, cur);
-        }
-        if (isF("pay:" + i.date)) return; // たたんだ日の支払は出さない
-        h += rowHTML(i, false);
+        h += rowHTML(x.i, x.def);
       });
-      $("cList").innerHTML = h;
+      if (!line) h += `<div class="pl-today"><span>今日 ${md(t)}</span></div>`;
+    } else {
+      const over = its.filter(x => !x.def && x.i.status === "planned" && x.i.date < t),
+        next = its.filter(x => x.def || (x.i.status === "planned" && x.i.date >= t)),
+        done = its.filter(x => !x.def && isDone(x.i));
+      const sum = a => a.reduce((s, x) => s + (x.def ? 0 : amtOf(x.i)), 0).toLocaleString("ja-JP");
+      if (over.length) h += `<div class="pl-h ng"><span>期日超過</span></div>${over.map(x => rowHTML(x.i)).join("")}`;
+      if (next.length) h += `<div class="pl-h"><span>これから</span><small class="num">${next.length}件・${sum(next)}</small></div>${next.map(x => rowHTML(x.i, x.def)).join("")}`;
+      if (done.length) {
+        const open = S.filter !== "all" || isF(DONE_KEY);
+        h += `<div class="pl-h pl-fold${S.filter !== "all" ? "" : " fh"}"${S.filter !== "all" ? "" : ` data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}"`}>${S.filter !== "all" ? "" : FIC(!open)}<span>支払済・スキップ</span><small class="num">${done.length}件・${sum(done)}</small></div>${open ? done.map(x => rowHTML(x.i)).join("") : ""}`;
+      }
     }
-    applyFold();
+    $("cList").innerHTML = h;
   }
-  /* 済んだ支払い（支払済）をまとめる行。開いているときだけ DONE_KEY が入っている（最初はたたむ） */
-  const DONE_KEY = "pay:done-open";
-  const DEF_KEY = "pay:def-fold"; // 翌月へ延滞のまとまり（最初は開く。たたむと入る）
-  function splitDone(its, all) {
-    if (S.filter !== "all" && !all) return { done: [], def: [], rest: its };
-    const isDone = i => i.status === "paid" || i.status === "skipped";
-    return { done: its.filter(isDone), rest: its.filter(i => !isDone(i)) };
-  }
-  function doneHeadHTML(done) {
-    const open = isF(DONE_KEY),
-      paid = done.filter(i => i.status === "paid"),
-      sk = done.length - paid.length;
-    return `<div class="dayhead donehead fh" data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}">${FIC(!open)}<span class="dh-d">✓ 済んだ支払い ${done.length}件</span><span class="dh-m"><span class="dh-done">${sk ? `支払済 ${paid.length}件・スキップ ${sk}件` : ""}</span></span><span class="dh-t num">${yen(paid.reduce((t, i) => t + amtOf(i), 0))}</span></div>`;
-  }
-  /* 一覧の絞り込み：未払・延滞（延滞して払う支払。この月度が期日で別の月度に払うものは「翌月へ延滞」のまとまりに出す） */
-  const FILTER_FN = { unpaid: i => i.status === "planned", late: i => i.kind === "late" };
   /* 最初に出す月度：いまの月度の支払を全部処理し終えていたら（未払が残っていなければ）翌月度 */
   function autoPeriod() {
     const cur = periodOf(today());
@@ -923,20 +874,6 @@
   function enter() {
     if (!ui.manualP) S.period = autoPeriod();
   }
-  /* 日付の見出し：その日の合計と、まだ払っていない分の支払方法ごとの額 */
-  function dayHeadHTML(its, cur) {
-    const day = its.filter(x => x.date === cur && x.status !== "skipped");
-    const sum = day.reduce((s, x) => s + amtOf(x), 0);
-    const un = day.filter(x => x.status === "planned");
-    const byM = {};
-    un.forEach(x => {
-      const m = x.method || "振込・引落なし";
-      byM[m] = (byM[m] || 0) + (x.amount || 0);
-    });
-    const need = Object.entries(byM).sort((a, b) => b[1] - a[1]);
-    const fk = "pay:" + cur;
-    return `<div class="dayhead fh" data-f2="${fk}" role="button" tabindex="0" aria-expanded="${!isF(fk)}">${FIC(isF(fk))}<span class="dh-d">${md(cur)}（${wd(cur)}）</span><span class="dh-m">${need.length ? need.map(([m, v]) => `<span class="mtag">${esc(m)}${need.length > 1 ? ` <b>${yen(v)}</b>` : ""}</span>`).join("") : day.length ? `<span class="dh-done">✓ 支払済</span>` : ""}</span><span class="dh-t num">${yen(sum)}</span></div>`;
-  }
   /* 延滞の支払の名前：「支払い先(延滞する前の期日)」と出す（保存はしない。名前にかっこがあればそのまま） */
   /* 支払の名前：支払い先があればその名前（繰上げ返済はそう付ける）。延滞は「支払い先(延滞する前の期日)」。保存はしない */
   const nameOf = (i, noDue) => {
@@ -944,43 +881,20 @@
     const n = a ? a.name + (isPrepay(i) ? " 繰上げ返済" : "") : i.name || "支払";
     return i.kind === "late" && dueOf(i) && !noDue ? `${n}(${md(dueOf(i))})` : n;
   };
-  /* 状態の表示名。def＝期日の月度に出す「延滞して別の日に払う」行 */
-  function stLbl(i, over, late, def) {
-    if (def) return `延滞 → ${md(i.date)}に${i.status === "paid" ? "支払済" : "支払"}`;
-    if (i.status === "paid") return `支払済 ${i.paidDate ? md(i.paidDate) : ""}`;
-    if (i.status === "skipped") return "スキップ";
-    const due = late && i.dueDate ? `（${md(i.dueDate)}分）` : "";
-    if (late) return (over ? "延滞・期日超過" : "延滞") + due;
-    return over ? "期日超過" : "未払";
-  }
-  /* 支払の行：状態（支払済・延滞・未払）で色と印を変える */
-  function rowHTML(i, showDate, def) {
-    const c = catOf(i);
-    const late = i.kind === "late";
-    const over = !def && i.status === "planned" && i.date < today();
-    const st = def ? "deferred" : i.status === "paid" ? "paid" : i.status === "skipped" ? "skipped" : late ? "late" : "planned";
-    const ico = { paid: "✓", deferred: "→", skipped: "−", late: "!", planned: "" }[st];
-    const lbl = stLbl(i, over, late, def);
-    const d = def ? i.dueDate : i.date;
-    return `<div class="row st-${st}${over ? " over" : ""}${!def && isKari(i) ? " kari" : ""}" data-edit="${i.id}" role="button" tabindex="0">
-      <span class="sico" aria-hidden="true">${ico}</span>
-      <div class="rmain"><div class="nm">${showDate ? `<span class="rdate num">${md(d)}（${wd(d)}）</span>` : ""}<span class="rname">${esc(nameOf(i, def))}</span>${def ? "" : fxTag(i)}</div>
-      <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${!def && i.status === "planned" ? `<span class="fxs">${fxTag(i)}</span>` : ""}${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div></div>
-      <div class="rright"><div class="amt">${yen(amtOf(i))}</div>${!def && i.status === "planned" ? fxBtn(i) : ""}<span class="rgo" aria-hidden="true">›</span></div>
-    </div>`;
-  }
-  /* この期間のお金の流れ：手取り − 前月延滞分 − 区分ごとの支払（カード・消費者金融・その他）= 残るお金
-     前月延滞分は区分に関係なく1行にまとめ、区分の行には入れない（二重に数えない） */
-  const FLOW_ROWS = [["late", "前月延滞分"], ...COLS.map(c => [c, COL_L[c]])];
-  function flowHTML(st) {
-    const live = st.its.filter(i => i.status !== "skipped");
-    const by = c => live.filter(i => (i.kind === "late" ? "late" : colOf(i)) === c).reduce((s, i) => s + amtOf(i), 0);
-    const { inc, cash, rest, real } = moneyOf(st);
-    return `<button class="kv kvbtn" data-inc="${st.p}"><span>手取り（${md(st.s)}）${real ? '<span class="pill done">実績</span>' : '<span class="note">標準</span>'}</span><span class="num">${yen(inc)} <span class="edit">✎</span></span></button>
-  ${FLOW_ROWS.map(([c, l]) => `<div class="kv${c === "late" ? " kv-late" : ""}"><span>− ${l}</span><span class="num">${yen(by(c))}</span></div>`).join("")}
-  <div class="kv total"><span>残るお金</span><span class="num ${rest + cash < 0 ? "t-danger" : "t-ok"}">${yen(rest + cash)}</span></div>
-  <div class="kv"><span>− 現金の支出（明細）</span><span class="num">${yen(cash)}</span></div>
-  <div class="kv total"><span>手元に残るお金</span><span class="num ${rest < 0 ? "t-danger" : "t-ok"}">${yen(rest)}</span></div>`;
+  /* 支払の行：記号（超・延・見・仮・未・済・ス・→）｜日付（PC）｜名前と小さな説明｜状態（PC）｜金額とボタン（スマホ）。def＝期日の月度に出す「翌月へ延滞」の行 */
+  function rowHTML(i, def) {
+    const t = today(),
+      late = i.kind === "late",
+      over = !def && i.status === "planned" && i.date < t,
+      virt = /^v-/.test(i.id);
+    const st = def ? "def" : i.status === "paid" ? "paid" : i.status === "skipped" ? "skip" : over ? "over" : late ? "late" : isKari(i) ? "kari" : "plan";
+    const ic = { def: "→", paid: "済", skip: "ス", over: late ? "延" : "超", late: "延", kari: virt ? "見" : "仮", plan: "未" }[st];
+    const lbl = { def: "", paid: "済", skip: "スキップ", over: "期日超過", late: "延滞", kari: "未払", plan: "未払" }[st];
+    const note = def ? `→ 翌月へ延滞` : st === "kari" ? (virt ? "見込み" : "仮") : "";
+    const d = def ? i.dueDate : i.status === "paid" && i.paidDate ? i.paidDate : i.date;
+    const sub = [md(d), def ? `→ ${md(i.date)}に延滞` : i.method && esc(i.method), over ? `${daysBetween(i.date, t)}日すぎ` : late && !def ? "延滞" : st === "kari" ? note : st === "skip" ? "スキップ" : ""].filter(Boolean).join("・");
+    const btn = def || i.status !== "planned" ? "" : isKari(i) && !over ? `<button type="button" class="u-btn sm" data-fix="${i.id}">確定</button>` : `<button type="button" class="u-btn sm${over ? " pri" : ""}" data-pay="${i.id}">支払う</button>`;
+    return `<div class="pr st-${st}" data-edit="${i.id}" role="button" tabindex="0"><span class="pr-i" aria-hidden="true">${ic}</span><span class="pr-d num">${md(d)}</span><span class="pr-m"><b class="pr-n">${esc(nameOf(i, def))}</b>${note ? `<small class="pr-note">${note}</small>` : ""}<small class="pr-s">${sub}</small></span>${lbl ? `<span class="pr-st">${lbl}</span>` : '<span class="pr-st"></span>'}<span class="pr-r"><b class="pr-a num">${(amtOf(i) || 0).toLocaleString("ja-JP")}</b>${btn}</span></div>`;
   }
 
   /* ---------- 借入・返済：完済への道のり（いちばん上の大きな帯） ---------- */
@@ -1039,7 +953,6 @@
     const acc = accList();
     const t = today();
     const total = acc.filter(a => a.active !== false && a.category !== "personal").reduce((s, a) => s + (a.balance || 0), 0);
-    $("bTotal").innerHTML = `残高の合計 <b class="num">${yen(total)}</b>`;
     /* 次の支払：まだ払っていない支払（見込みも）のうち、いちばん早いもの */
     const [, ne] = periodRange(addMonths(periodOf(t), 1));
     const nexts = {};
@@ -2509,7 +2422,7 @@
   /* ===================== イベント ===================== */
   /* ---------- クリック ---------- */
   document.addEventListener("click", e => {
-    if (!e.target.closest(".pay, #st-pay")) return; // 家計簿の部品は kb.js が受け持つ
+    if (!e.target.closest(".pay, #st-pay, #pyMon")) return; // 家計簿の部品は kb.js が受け持つ
     if ((!S.db || !S.loaded.m || !S.loaded.a) && e.target.closest(ACT_SEL)) {
       e.stopPropagation();
       toast(S.dbFail ? "データに接続できないため、いまは変更できません" : "接続中です。少し待ってからもう一度押してください");
@@ -2544,7 +2457,7 @@
       if (S.ad && $("adBody")) renderAcc();
       return;
     }
-    const t = e.target.closest("button,[data-editacc],[data-acc],[data-charge],.row[data-edit],.trow[data-edit],.td [data-edit],.td[data-edit]");
+    const t = e.target.closest("button,[data-editacc],[data-acc],[data-charge],.pr[data-edit],.trow[data-edit],.td [data-edit]");
     if (!t) return;
     const d = t.dataset;
     /* ヘッダー・通知・シート */
@@ -2672,7 +2585,7 @@
       toggleFold(h.dataset.fold);
     }
     if (e.key === "Enter" && e.target.dataset?.editacc) editAccount(e.target.dataset.editacc);
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".row,.td,.td-top,.wc") && (e.target.dataset.edit || e.target.dataset.acc || e.target.dataset.charge)) {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".pr,.td-top,.wc") && (e.target.dataset.edit || e.target.dataset.acc || e.target.dataset.charge)) {
       e.preventDefault();
       e.target.click();
     }
