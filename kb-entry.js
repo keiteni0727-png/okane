@@ -37,8 +37,6 @@ function openEntry(date, id, rid) {
     entry.d.sub = subFirst(entry.d.category);
     /* 支払い方法の中分類：最後の明細と同じ支払い方法ならその中分類、ちがえば最初の中分類 */
     entry.d.msub = last && last.method === entry.d.method && msubsOf(entry.d.method).includes(last.msub) ? last.msub : msubsOf(entry.d.method)[0] || "";
-    dayFold.delete(entry.d.date);
-    saveDayFold();
   }
   view.armed = null;
   document.documentElement.classList.add("ieopen");

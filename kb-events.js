@@ -311,16 +311,6 @@ function clickLedger(t, d) {
   } else if (d.gap) {
     gapOpen.add(d.gap); // まとめた記録のない日を開く（開いたままにする）
     render();
-  } else if (d.dfold) {
-    if (ledger.sel.size) {
-      const ids = ledger.shown.filter(i => i.date === d.dfold),
-        all = ids.every(i => ledger.sel.has(i.id));
-      ids.forEach(i => (all ? ledger.sel.delete(i.id) : ledger.sel.add(i.id)));
-    } else if (t.hasAttribute("aria-expanded")) {
-      dayFold.has(d.dfold) ? dayFold.delete(d.dfold) : dayFold.add(d.dfold);
-      saveDayFold();
-    } else return true;
-    render();
   } else if (ledger.sel.size && d.day) {
     const ids = ledger.shown.filter(i => i.date === d.day),
       all = ids.every(i => ledger.sel.has(i.id));

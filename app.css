@@ -164,7 +164,7 @@ body:not([data-tab="home"]):not([data-tab="balance"]) #payWrap{display:none}
 .kb .cell{min-width:0} /* 横並びの中で、文字の列を縮められるようにする */
 .kb .empty{padding:16px 0}.kb .mt8{margin-top:8px}.kb .mt12{margin-top:12px}.kb .mt14{margin-top:14px}
 /* 金額は共通の数字書体 */
-.kb .total,.kb .amt,.kb .tiles b,.kb .day span:last-child,.kb #selsum{font-family:var(--u-num);font-weight:600;letter-spacing:-.01em}
+.kb .total,.kb .amt,.kb .tiles b,.kb #selsum{font-family:var(--u-num);font-weight:600;letter-spacing:-.01em}
 
 /* ===== 共通部品 ===== */
 
@@ -179,11 +179,11 @@ body:not([data-tab="home"]):not([data-tab="balance"]) #payWrap{display:none}
 .kb .chip.out{background:none;border:1px solid hsl(var(--h) var(--s,45%) 75%);line-height:1.55}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]) .kb .ico{background:hsl(var(--h) var(--s,35%) 22%)}
-  :root:not([data-theme="light"]) .kb .chip,:root:not([data-theme="light"]) .kb #ie select.ie-in[style]{background-color:hsl(var(--h) var(--s,40%) 24%);color:hsl(var(--h) var(--s,75%) 82%)}
+  :root:not([data-theme="light"]) .kb #list .lic[style],:root:not([data-theme="light"]) .kb .chip,:root:not([data-theme="light"]) .kb #ie select.ie-in[style]{background-color:hsl(var(--h) var(--s,40%) 24%);color:hsl(var(--h) var(--s,75%) 82%)}
   :root:not([data-theme="light"]) .kb .chip.out{background:none;border-color:hsl(var(--h) var(--s,35%) 38%)}
 }
 :root[data-theme="dark"] .kb .ico{background:hsl(var(--h) var(--s,35%) 22%)}
-:root[data-theme="dark"] .kb .chip,:root[data-theme="dark"] .kb #ie select.ie-in[style]{background-color:hsl(var(--h) var(--s,40%) 24%);color:hsl(var(--h) var(--s,75%) 82%)}
+:root[data-theme="dark"] .kb #list .lic[style],:root[data-theme="dark"] .kb .chip,:root[data-theme="dark"] .kb #ie select.ie-in[style]{background-color:hsl(var(--h) var(--s,40%) 24%);color:hsl(var(--h) var(--s,75%) 82%)}
 :root[data-theme="dark"] .kb .chip.out{background:none;border-color:hsl(var(--h) var(--s,35%) 38%)}
 
 /* 丸いチェック */
@@ -204,7 +204,7 @@ body:not([data-tab="home"]):not([data-tab="balance"]) #payWrap{display:none}
 .kb .track{height:6px;border-radius:var(--r-s);background:var(--u-bg);margin-top:5px;overflow:hidden}
 .kb .track span{display:block;height:100%;border-radius:0 var(--r-s) var(--r-s) 0}
 .kb .dl{font-size:var(--fs-xs);font-weight:700}
-.kb .dl.up{color:var(--u-danger)}.kb .dl.dn{color:var(--u-ok)}.kb .dl.eq{color:var(--u-sub)}
+.kb .dl.up{color:var(--u-danger)}.kb .dl.eq{color:var(--u-sub)}
 
 /* ポップアップ・通知 */
 .kb #rbk:not([hidden]){position:fixed;inset:0;background:var(--u-scrim);z-index:40}
@@ -228,12 +228,6 @@ body:not([data-tab="home"]):not([data-tab="balance"]) #payWrap{display:none}
 .kb #msg:empty{display:none}
 .kb #lhead{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--abh));z-index:10;background:var(--u-surface);border-bottom:1px solid var(--u-line);border-radius:var(--r-l) var(--r-l) 0 0}
 
-.kb .day{display:flex;justify-content:space-between;align-items:baseline;font-size:var(--fs-base);font-weight:700;margin:14px -16px 2px;padding:6px 16px;background:var(--u-bg);border-block:1px solid var(--u-line)}
-.kb .day:first-child{margin-top:0;border-top:0}
-.kb .day small{font-size:var(--fs-s);font-weight:600;color:var(--u-sub)}
-.kb .day.sun small{color:var(--u-danger)}
-.kb .day.sat small{color:var(--c-card)}
-.kb .day span:last-child{font-size:var(--fs-m);color:var(--u-sub);font-variant-numeric:tabular-nums}
 .kb .it{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--u-line);cursor:pointer}
 .kb .it:last-child{border-bottom:0}
 .kb .it.on{background:var(--u-accent2);margin:0 -16px;padding:10px 16px}
@@ -729,9 +723,9 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
   
   .kb .totop span{font-size:var(--fs-l)}
   .kb .legend{font-size:var(--fs-base)}
-  .kb .day{font-size:var(--fs-l)}
-  .kb .day small{font-size:var(--fs-base)}
-  .kb .day span:last-child{font-size:var(--fs-l)}
+  
+  
+  
   .kb .tag .mu{font-size:var(--fs-m)}
   .kb #selbar .sbacts button{font-size:var(--fs-base)}
   .kb .tiles span{font-size:var(--fs-m)}
@@ -817,9 +811,6 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
 @media (min-width:900px){
   .kb .rv label.fl{font-size:var(--fs-base)}
   /* 明細の1行を詰める（メモと分類・支払い方法を横に並べる） */
-  .kb #list .itm{display:flex;align-items:center;gap:12px}
-  .kb #list .itm .memo{flex:1;min-width:0}
-  .kb #list .itm .tag{margin-top:0;flex:none;flex-wrap:nowrap}
 }
 
 /* ----- PC（幅1100px以上）：横に広い画面を使って、縦のスクロールを減らす ----- */
@@ -961,22 +952,6 @@ input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-m
 /* PC：支払いの件数・合計は「絞り込み」のすぐ横に（一覧の列の外まで離さない） */
 
 /* ===================== 家計簿：日付を全部並べる・日ごとに＋と折りたたみ ===================== */
-.kb #list .day .dtog{flex:1;min-width:0;display:flex;align-items:center;gap:6px;border:0;background:none;margin:0;font:inherit;font-weight:700;color:var(--u-ink);text-align:left;cursor:pointer;line-height:1.3}
-.kb #list .day .dtog:not([aria-expanded]){cursor:default}
-.kb #list .day .dtog .fic,.kb #list .day .fic-sp{width:12px;flex:none}
-.kb #list .day .dd{white-space:nowrap;font-size:inherit}
-.kb #list .day .dn{font-family:var(--u-num);font-weight:600;color:var(--u-sub)}
-.kb #list .day .tdy{font-style:normal;font-size:var(--fs-xs);font-weight:700;color:var(--u-on);background:var(--u-accent);border-radius:var(--r-full);padding:1px 7px;margin-left:6px;vertical-align:1px}
-.kb #list .day .dsum{flex:none;font-family:var(--u-num);font-weight:600}
-.kb #list .day .dadd{position:relative;flex:none;width:40px;height:28px;margin-left:4px;border:1px solid var(--u-accent);background:var(--u-surface);color:var(--u-accent);border-radius:var(--r-m);font-size:var(--fs-l);font-weight:700;line-height:1;padding:0;display:grid;place-items:center;cursor:pointer}
-.kb #list .day .dadd::after{content:"";position:absolute;inset:-6px 0}
-.kb #list .day.empty{background:transparent}
-.kb #list .day.empty .dd{color:var(--u-sub);font-weight:600}
-.kb #list .day .nobuy{flex:none;height:24px;padding:0 10px;font-size:var(--fs-xs);background:none;border-color:var(--u-line);color:var(--u-sub)}
-.kb #list .day .nobuy.on{background:var(--u-accent2);border-color:transparent;color:var(--u-acct)}
-.kb #list .day.today .dadd{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-on)}
-.kb #list .day+.day{border-top:0}
-.kb #list .day:first-child{margin-top:0}
 
 /* ===================== 設定：エンタメ管理と同じ形（真ん中のパネル・項目の一覧 → 中身の画面） ===================== */
 html.setopen{overflow:hidden}
@@ -1091,22 +1066,44 @@ body{background:var(--u-bg);--u-toast-b:24px}
 .kb #fbarK button{min-height:30px;height:30px;font-size:var(--fs-s)}
 .kb #fbarK .fcnt{font-size:var(--fs-s);color:var(--u-sub)}
 .kb #fbarK .fcnt b{font-size:var(--fs-base);color:var(--u-ink)}
-/* 日付の行 */
-.kb #list .day{align-items:center;gap:4px;margin:0 -16px;min-height:32px;padding:0 10px 0 8px;background:color-mix(in srgb,var(--u-bg) 70%,var(--u-surface));border-block:1px solid var(--u-soft);font-size:var(--fs-s)}
-.kb #list .day:first-child{border-top:0}
-.kb #list .day .dtog{padding:5px 4px;font-size:var(--fs-s)}
-.kb #list .day small{font-size:var(--fs-xs)}
-.kb #list .day .dn{font-size:var(--fs-xs)}
-.kb #list .day .dsum{font-size:var(--fs-s);color:var(--u-ink)}
-.kb #list .day.empty{min-height:26px;color:var(--u-sub)}
-.kb #list .day+.day{margin-top:0}
-/* 1件の行 */
-.kb #list .it{padding:5px 0;gap:10px;border-bottom:1px solid var(--u-soft);min-height:40px}
-.kb #list .it.on{padding:5px 16px}
+/* 明細の一覧：日付の行は小さな文字だけ（左に日付、右にその日の合計と＋）。1件は 分類の色の1文字・メモと小さな「中分類・支払い方法」・金額 */
+.kb #list .day{display:flex;align-items:center;gap:8px;margin:16px 0 0;min-height:30px;font-size:var(--fs-s);color:var(--u-sub)}
+.kb #list .day:first-child{margin-top:2px}
+.kb #list .dd{flex:1;min-width:0;font-weight:600;white-space:nowrap}
+.kb #list .dd small{font-size:inherit}
+.kb #list .day.sun small{color:var(--u-danger)}
+.kb #list .day.sat small{color:var(--c-card)}
+.kb #list .dd em{font-style:normal;font-weight:700;color:var(--u-acct)}
+.kb #list .dsum{font:600 var(--fs-s)/1 var(--u-num)}
+.kb #list .dadd{position:relative;flex:none;width:28px;height:28px;padding:0;border:1px solid var(--u-line);border-radius:50%;background:var(--u-surface);color:var(--u-acct);font:700 var(--fs-base)/1 var(--u-f);cursor:pointer}
+.kb #list .dadd::after{content:"";position:absolute;inset:-8px}
+.kb #list .day.today .dadd{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-on)}
+.kb #list .nobuy{flex:none;height:24px;padding:0 10px;font-size:var(--fs-xs);background:none;border-color:var(--u-line);color:var(--u-sub)}
+.kb #list .nobuy.on{background:var(--u-accent2);border-color:transparent;color:var(--u-acct)}
+.kb #list .day.gap .dtog{display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.kb #list .it3{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--u-soft);cursor:pointer}
+.kb #list .it3.on{margin:0 -16px;padding:6px 16px;background:var(--u-accent2)}
+.kb #list .lic{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r-m);background:var(--u-chip);color:var(--u-sub);font:700 var(--fs-m)/1 var(--u-f)}
+.kb #list .lic[style]{background:hsl(var(--h) var(--s,70%) 92%);color:hsl(var(--h) var(--s,55%) 30%)}
+.kb #list .itm3{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.kb #list .i-t{font-size:var(--fs-base);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb #list .i-s{font-size:var(--fs-xs);color:var(--u-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb #list .i-s:empty{display:none}
+.kb #list .i-k{margin-left:6px;padding:0 6px;border-radius:var(--r-full);background:var(--u-warn2);color:var(--u-warn);font-weight:700}
+.kb #list .amt{flex:none;font:700 var(--fs-l)/1 var(--u-num);text-align:right}
 .kb #list .ck{width:18px;height:18px;min-width:18px;border-width:1.5px}
 .kb #list .ck:checked::after{width:4px;height:8px;border-width:0 2px 2px 0}
-.kb #list .ico{width:28px;height:28px;min-width:28px;border-radius:var(--r-m);font-size:var(--fs-base)}
-.kb #list .amt{font-size:var(--fs-base);min-width:5.5em;text-align:right}
+/* 分けたレシート：お店の行の下に、分けた明細を線でつないで小さく */
+.kb #list .rc.on .rc-h{background:var(--u-accent2)}
+.kb #list .rc-b{margin-left:15px;padding-left:20px;border-left:2px solid var(--u-line)}
+.kb #list .rc-b .it3{min-height:40px;padding:4px 0}
+.kb #list .rc-b .lic{width:24px;height:24px;font-size:var(--fs-xs)}
+.kb #list .rc-b .amt{font-size:var(--fs-base);font-weight:600;color:var(--u-sub)}
+@media (min-width:900px){
+  .kb #list .itm3{flex-direction:row;align-items:center;gap:16px}
+  .kb #list .i-t{flex:1;min-width:0}
+  .kb #list .i-s{flex:none;max-width:50%;font-size:var(--fs-s)}
+}
 
 /* ======================================================================
    グラフ：操作は小さく、数字の帯は支払いと同じ形。見出しは細い線で区切る
@@ -1273,11 +1270,6 @@ body{background:var(--u-bg);--u-toast-b:24px}
 body[data-tab="list"] .kb,body[data-tab="graph"] .kb,body[data-tab="budget"] .kb{font-family:var(--u-f)}
 
 /* 明細の行：絵文字を大きく、札はまるく */
-body[data-tab="list"] .kb #list .ico{width:34px;height:34px;min-width:34px;border-radius:12px;font-size:var(--fs-xl)}
-body[data-tab="list"] .kb #list .amt{font-weight:800;font-size:var(--fs-l)}
-body[data-tab="list"] .kb #list .it{min-height:48px;padding-block:6px}
-body[data-tab="list"] .kb #list .day.empty{min-height:24px;margin-block:0}
-body[data-tab="list"] .kb #list .day .tdy{background:var(--u-accent)}
 
 /* 段階の目標（口座ごとに順番に完済） */
 .pay .g-ttl{font-size:var(--fs-2xl);font-weight:700;line-height:1.2;letter-spacing:-.01em}
@@ -1372,28 +1364,8 @@ body[data-tab="list"] .kb #list .day .tdy{background:var(--u-accent)}
 /* 選択の丸：ふだんは出さない */
 .kb #list:not(.selmode) .ck{display:none}
 /* 日付の行：淡く（文字だけ、細い線） */
-body[data-tab="list"] .kb #list .day{border:0}
-body[data-tab="list"] .kb #list .day:first-child{border-top:0;border-radius:10px 10px 0 0}
-body[data-tab="list"] .kb #list .day .dtog{font-size:var(--fs-s);color:var(--u-ink)}
-body[data-tab="list"] .kb #list .day .dsum{font-size:var(--fs-s);color:var(--u-sub);font-weight:700}
-body[data-tab="list"] .kb #list .day.today .dd{color:var(--u-acct)}
+
 /* 1件の行：1行目＝メモ（なければ分類）、2行目＝分類と支払い方法のラベル */
-.kb #list .it3{gap:12px;padding:8px 0;border-bottom:1px solid var(--u-soft)}
-.kb #list .it3:last-child{border-bottom:0}
-.kb .itm3{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.kb .itm3 .i-t{font-size:var(--fs-base);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kb .itm3 .i-s{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:var(--fs-xs);color:var(--u-sub);min-width:0;white-space:nowrap}
-.kb .itm3 .i-s:empty{display:none}
-.kb .itm3 .i-tl{display:flex;align-items:center;gap:6px;min-width:0}
-.kb .itm3 .i-tl .i-t{flex:0 1 auto;min-width:0}
-.kb .itm3 .i-tl .chip{flex:0 1000 auto;min-width:3.5em}
-.kb .itm3 .chip{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kb .itm3 .i-s .chip{max-width:100%}
-@media (min-width:900px){
-  .kb .itm3{flex-direction:row;align-items:center;gap:14px}
-  .kb .itm3>.i-t,.kb .itm3 .i-tl{flex:1;min-width:0}
-  .kb .itm3 .i-s{flex:none;flex-wrap:nowrap;max-width:60%}
-}
 
 /* 月度の切り替え：いまの月度を見ているときは「当月」ボタンを出さない（押せない飾りに見えるので） */
 .kb button.mcur:disabled{display:none}
@@ -1447,28 +1419,19 @@ body[data-tab="list"] .kb #list .day.today .dd{color:var(--u-acct)}
 /* 入力欄・プルダウンの文字が大きすぎる → 本文と同じ大きさに */
 body[data-tab="list"] .kb input,body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb select{font-size:var(--fs-base)}
 /* 家計簿：日付の行を色の帯にして、明細と区切る */
-body[data-tab="list"] .kb #list .day{background:var(--u-chip);border-top:0}
-body[data-tab="list"] .kb #list .day+.it{border-top:0}
-body[data-tab="list"] .kb #list .it3+.day{margin-top:0}
-body[data-tab="list"] .kb #list .day.today{background:var(--u-accent2)}
+
 /* 一覧の上（絞り込み）と最初の日付の行のあいだを空ける */
 
 /* 日付の行：端まで塗らず、少し内側の角丸の帯に。今日の行と他の行で文字の位置をそろえる */
-body[data-tab="list"] .kb #list .day{padding:0 10px 0 6px;border-radius:10px!important}
-body[data-tab="list"] .kb #list .day .dtog{gap:6px;padding:6px 2px}
-body[data-tab="list"] .kb #list .day .dtog .fic,body[data-tab="list"] .kb #list .day .fic-sp{width:14px;flex:none;display:inline-block}
-body[data-tab="list"] .kb #list .day.empty{background:var(--u-accent2)}
+
 body[data-tab="list"] .kb .card:has(#list){padding-bottom:10px}
 body[data-tab="list"] .kb #list{padding-bottom:0}
 /* 記録のない日（0件）：帯は出さず、うすい文字の細い行で「未入力」とわかるように */
-body[data-tab="list"] .kb #list .day.empty:not(.today){background:none;border:1px dashed var(--u-line)}
-body[data-tab="list"] .kb #list .day.empty:not(.today) .dtog{color:var(--u-sub);font-weight:600;padding:6px 2px}
-body[data-tab="list"] .kb #list .day.empty .dsum{color:var(--u-sub);font-weight:600;font-size:var(--fs-xs)}
+
 /* 家計簿専用の月度の切り替え（明細・グラフ）。共通の月度の帯は家計簿では出さない */
 
 /* 日付の行：0件の日も含めて、上下のすき間と高さをすべて同じに */
-body[data-tab="list"] .kb #list .day,body[data-tab="list"] .kb #list .day.empty:not(.today){margin:6px -6px 2px!important;min-height:34px}
-body[data-tab="list"] .kb #list .day:first-child{margin-top:0!important}
+
 /* 一覧の上（絞り込み）を固定したとき、下のすき間から後ろの行が透けて見えない */
 body[data-tab="list"] .kb #lhead{border-bottom:0;margin-bottom:0;padding-bottom:12px}
 
@@ -1644,9 +1607,8 @@ body[data-tab="plan"] .kb .layout{display:none}
   
   .pay .sheet{max-width:640px}
   .pay .sheet.wide{max-width:980px}
-  .kb #list .it3{min-height:52px}
-  .kb .itm3 .i-t{font-size:var(--fs-l)}
-  .kb #list .amt{font-size:var(--fs-l)}
+  
+  
   .pay .g-ttl{font-size:var(--fs-3xl)}
 }
 @media (min-width:1600px){
@@ -1925,17 +1887,7 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
    ====================================================================== */
 
 /* 一覧：同じレシートを分けた明細のまとまり（上にお店の行、下に分けた明細を線でつないで少し下げる） */
-.kb #list .rc{margin:4px 0;border:1px solid var(--u-line);border-radius:var(--r-m);overflow:hidden}
-.kb #list .rc .rc-h{padding:6px 10px;min-height:0;border-bottom:1px solid var(--u-soft);background:var(--u-chip);cursor:pointer}
-.kb #list .rc.on .rc-h{background:var(--u-accent2)}
-.kb #list .rc-ic{background:var(--u-surface)}
-.kb #list .rc-h .amt{font-weight:800}
-.kb #list .rc-b{margin-left:24px;border-left:2px solid var(--u-line)}
-.kb #list .rc-b .it3{gap:8px;padding:4px 10px;min-height:38px;border-bottom:1px solid var(--u-soft)}
-.kb #list .rc-b .it3:last-child{border-bottom:0}
-.kb #list .rc-b .ico{width:24px;height:24px;min-width:24px;font-size:var(--fs-m)}
-.kb #list .rc-b .i-t{font-size:var(--fs-m)}
-.kb #list .rc-b .amt{font-weight:600;color:var(--u-sub)}
+
 /* レシート画像を画面いっぱいに */
 
 /* ======================================================================
@@ -1981,7 +1933,7 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .kb #v-budget .bg-en .lnk{padding:0;font-size:inherit}
 
 /* ===== 毎月決まって出るお金・家計簿の書き出し（kb2.js）・明細の「仮」 ===== */
-.kb .itm3 .i-k{font-weight:700;color:var(--u-acct);background:var(--u-accent2);border-radius:6px;padding:0 6px}
+
 .kb .st-kari{display:block;width:100%;margin:0 0 12px;border:0;border-radius:10px;padding:6px 10px;background:var(--u-accent2);color:var(--u-acct);font:inherit;font-size:var(--fs-s);font-weight:700;text-align:left;cursor:pointer;max-width:100%}
 .kb .kxf{align-items:center}
 .kb .kxf-d{flex:none;width:40px;text-align:center;font-size:var(--fs-xl);font-weight:700;color:var(--u-acct)}
