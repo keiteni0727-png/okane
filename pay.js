@@ -153,17 +153,6 @@
       .sort((p, q) => Math.abs(pd(p.date) - pd(i.date)) - Math.abs(pd(q.date) - pd(i.date)))[0];
     return prev ? rentIn(prev) : 0;
   }
-  /* その他の内訳の表示：家賃を分ける支払い先は「家賃 ¥x・当月 ¥y」、ほかは「当月利用分」 */
-  function otherSplit(i, acc, withAmt) {
-    if (!hasRent(acc)) return withAmt ? `当月利用分 <b class="num">${yen(i.other)}</b>` : "当月利用分";
-    let rent = i.otherRent,
-      use = i.otherUse;
-    if (rent == null) {
-      rent = Math.min(rentOf(i), i.other || 0);
-      use = Math.max(0, (i.other || 0) - rent);
-    }
-    return `家賃 ${withAmt ? `<b class="num">${yen(rent)}</b>` : yen(rent)}・当月 ${withAmt ? `<b class="num">${yen(use)}</b>` : yen(use)}`;
-  }
   const isDebt = a => !!(a && a.repayType && a.repayType !== "none");
   /* 定額（利息なし）で残高を持つ支払い先（奨学金・個人など）：払った額だけ残高が減る（元金＝払った額） */
   const isFlat = a => !!(a && a.repayType === "none" && a.balance != null);
@@ -874,7 +863,7 @@
     return `<div class="row st-${st}${over ? " over" : ""}${!def && isKari(i) ? " kari" : ""}" data-edit="${i.id}" role="button" tabindex="0">
       <span class="sico" aria-hidden="true">${ico}</span>
       <div class="rmain"><div class="nm">${showDate ? `<span class="rdate num">${md(d)}（${wd(d)}）</span>` : ""}<span class="rname">${esc(i.name)}</span>${def ? "" : fxTag(i)}</div>
-      <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${!def && i.status === "planned" ? `<span class="fxs">${fxTag(i)}</span>` : ""}${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div>${!def && i.accountId && (i.principal || i.interest) ? `<div class="rbd"><span class="pr">元金 <b class="num">${yen(i.principal || 0)}</b></span><span class="in">利息 <b class="num">${yen((i.interest || 0) + (i.lateFee || 0))}</b>${i.lateFee ? `<small>（延滞 ${yen(i.lateFee)}）</small>` : ""}</span>${i.other ? `<span class="ot">${otherSplit(i, S.accounts[i.accountId], true)}</span>` : ""}${bbOf(i) != null ? `<span class="bb">残高 ${yen(bbOf(i))} → <b class="num">${yen(Math.max(0, bbOf(i) - (i.principal || 0)))}</b></span>` : ""}</div>` : ""}</div>
+      <div class="sub"><span class="chip ${colKey(c)}">${CAT[c]?.s || ""}</span>${i.method ? `<span class="smet">${esc(i.method)}</span>` : ""}<span class="slbl">${lbl}</span>${!def && i.status === "planned" ? `<span class="fxs">${fxTag(i)}</span>` : ""}${i.memo ? `<span class="smemo">${esc(i.memo.split(" / ")[0])}</span>` : ""}</div></div>
       <div class="rright"><div class="amt">${yen(amtOf(i))}</div>${!def && i.status === "planned" ? fxBtn(i) : ""}<span class="rgo" aria-hidden="true">›</span></div>
     </div>`;
   }
