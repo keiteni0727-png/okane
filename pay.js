@@ -843,12 +843,12 @@
     const un = day.filter(x => x.status === "planned");
     const byM = {};
     un.forEach(x => {
-      const m = x.method || "未設定";
+      const m = x.method || "支払方法なし";
       byM[m] = (byM[m] || 0) + (x.amount || 0);
     });
     const need = Object.entries(byM).sort((a, b) => b[1] - a[1]);
     const fk = "pay:" + cur;
-    return `<div class="dayhead fh" data-f2="${fk}" role="button" tabindex="0" aria-expanded="${!isF(fk)}">${FIC(isF(fk))}<span class="dh-d">${md(cur)}（${wd(cur)}）</span><span class="dh-m">${need.length ? need.map(([m, v]) => `<span class="mtag">${esc(m)} <b>${yen(v)}</b></span>`).join("") : day.length ? `<span class="dh-done">✓ 支払済</span>` : ""}</span><span class="dh-t num">${yen(sum)}</span></div>`;
+    return `<div class="dayhead fh" data-f2="${fk}" role="button" tabindex="0" aria-expanded="${!isF(fk)}">${FIC(isF(fk))}<span class="dh-d">${md(cur)}（${wd(cur)}）</span><span class="dh-m">${need.length ? need.map(([m, v]) => `<span class="mtag">${esc(m)}${need.length > 1 ? ` <b>${yen(v)}</b>` : ""}</span>`).join("") : day.length ? `<span class="dh-done">✓ 支払済</span>` : ""}</span><span class="dh-t num">${yen(sum)}</span></div>`;
   }
   /* 状態の表示名。def＝期日の月度に出す「延滞して別の日に払う」行 */
   function stLbl(i, over, late, def) {
@@ -1382,8 +1382,8 @@
   <div class="field"><label for="${P}-in">利息<small class="lauto">自動</small><button type="button" class="lautov num" id="${P}-inauto" hidden></button></label><input type="number" id="${P}-in" inputmode="numeric" value="${m.interest ?? ""}"></div>
   <div class="field"><label for="${P}-bb">支払前残高</label><input type="number" id="${P}-bb" inputmode="numeric" data-def="${m.bbDef ?? ""}" value="${m.balanceBefore ?? ""}"></div>
   ${f("-oth", "当月利用分", (m.rentK ? m.otherUse : m.other) || "", "", "0")}
-  ${m.revoOk || m.toRevo ? `<div class="field"><label for="${P}-rv">リボに回した</label><input type="number" id="${P}-rv" inputmode="numeric" placeholder="0" data-v="${m.toRevo || 0}" value="${m.toRevo || ""}"></div>` : ""}
   ${m.rentK ? f("-rent", "家賃", m.otherRent || "", "", "0") : ""}
+  ${m.revoOk || m.toRevo ? `<div class="field"><label for="${P}-rv">リボに回した</label><input type="number" id="${P}-rv" inputmode="numeric" placeholder="0" data-v="${m.toRevo || 0}" value="${m.toRevo || ""}"></div>` : ""}
   ${feeHTML(P, m)}
   <div class="afsum full"><span>リボ <b class="num" id="${P}-revo"></b></span><span>支払後の残高 <b class="num" id="${P}-aft"></b></span></div>
   <div class="diffbox full" id="${P}-diff" hidden></div>`;
@@ -1792,7 +1792,7 @@
     const fx = plan ? `<div class="u-seg efx" role="group" aria-label="金額">${[["0", "仮"], ["1", "確定"]].map(([v, l]) => `<button type="button" data-efx="${v}" aria-pressed="${(v === "1") === fixed}">${l}</button>`).join("")}</div>` : "";
     const sec = (t, body, cls = "") => `<section class="afs${cls ? " " + cls : ""}"><h4>${t}</h4><div class="form af">${body}</div></section>`;
     const t = today();
-    const pdate = plan || it.status === "paid" ? `<div class="field"><label for="e-pdate">払った日</label><input type="date" id="e-pdate" value="${esc(it.paidDate || t)}" max="${t}"></div>` : "";
+    const pdate = plan || it.status === "paid" ? `<div class="field"><label for="e-pdate">${plan ? "支払済にする日" : "払った日"}</label><input type="date" id="e-pdate" value="${esc(it.paidDate || t)}" max="${t}"></div>` : "";
     return `<div class="ad-top"><h3>${f ? esc(it.name) || "支払" : "支払を追加"}</h3>${fx}<button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>${stBar}
   ${sec(
     "支払",
