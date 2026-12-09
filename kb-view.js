@@ -268,18 +268,18 @@ function renderList(mi) {
       if (!byRid[i.rid]) groups.push((byRid[i.rid] = []));
       byRid[i.rid].push(i);
     });
-    /* 同じ日の中は設定の分類の順 → 中分類の順 → 同じ中分類は金額の高い順（分けたレシートは中の明細も同じ順、レシートはいちばん前の分類の位置に） */
+    /* 同じ日の中は設定の分類の順 → 中分類の順 → 同じ中分類は金額の高い順（分割したレシートはいちばん上、中の明細は同じ順） */
     const ci = c => (k => (k < 0 ? 1e4 : k))(CATS.indexOf(c));
     const si = i => (k => (k < 0 ? 1e4 : k))(subsOf(i.category).indexOf(i.sub));
     const byKey = (a, b) => ci(a.category) - ci(b.category) || si(a) - si(b);
     groups.forEach(g => g.sort((a, b) => byKey(a, b) || b.amount - a.amount));
-    groups.sort((a, b) => byKey(a[0], b[0]) || sumOf(b) - sumOf(a));
+    groups.sort((a, b) => (b.length > 1) - (a.length > 1) || byKey(a[0], b[0]) || sumOf(b) - sumOf(a)); // 分割したレシートはいちばん上
     groups.forEach(g => {
       if (g.length < 2) return (html += itemHTML(g[0]));
       const f = g[0];
       const red = entry.open && entry.rid === f.rid; // レシートをまとめて直している：行は残して入力欄を浮かべる
       const on = red || g.every(i => ledger.sel.has(i.id));
-      html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="lic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${g.length}つに分けた</span></div>${amtHTML(sumOf(g), g)}</div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "")).join("")}</div></div>${red ? entryHTML() : ""}`;
+      html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="lic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${g.length}つに分割</span></div>${amtHTML(sumOf(g), g)}</div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "")).join("")}</div></div>${red ? entryHTML() : ""}`;
     });
   };
   /* 週（月曜はじまり）の見出し：期間・その週の合計。押すとその週をたたむ */

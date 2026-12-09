@@ -74,7 +74,7 @@ function entryHTML() {
   <div class="ie-sug" id="ieSug" role="listbox" hidden></div>
   <div id="ieSplit">${splitHTML()}</div>
   <div class="ie-hint" id="ieHint" aria-live="polite">${budgetHintHTML()}</div>
-  <div class="ie-ft">${ed ? `<button type="button" class="u-btn danger" data-iedel="1">削除</button>` : ""}${x.tk ? "" : `<button type="button" class="u-btn" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分けない" : "分ける"}</button>`}<span class="ie-sp"></span><button type="button" class="u-btn pri ie-save" id="ieSave" data-iesave="1">${go}</button></div>
+  <div class="ie-ft">${ed ? `<button type="button" class="u-btn danger" data-iedel="1">削除</button>` : ""}${x.tk ? "" : `<button type="button" class="u-btn" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分割しない" : "分割"}</button>`}<span class="ie-sp"></span><button type="button" class="u-btn pri ie-save" id="ieSave" data-iesave="1">${go}</button></div>
 </div>`;
 }
 /* 開いたままの書きかえ（全体を描き直すと入力中の欄から外れるので、変わったところだけ） */
