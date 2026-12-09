@@ -254,7 +254,7 @@ function renderList(mi) {
   const dayRow = d => {
     const l = by[d] || [],
       w = dow(d);
-    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${!l.length && nobuy.has(d) ? " nb" : ""}${d === td ? " today" : ""}"><span class="dd">${md(d)} <small>${"日月火水木金土"[w]}</small>${d === td ? "<em>・今日</em>" : ""}</span>${l.length ? `<span class="dsum num">${yen(sumOf(l))}</span>` : `<button type="button" class="u-chip sm nobuy${nobuy.has(d) ? " on" : ""}" data-nobuy="${d}" aria-pressed="${nobuy.has(d)}">買い物なし</button>`}<button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
+    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${!l.length && nobuy.has(d) ? " nb" : ""}${d === td ? " today" : ""}"><span class="dd">${md(d)} <small>${"日月火水木金土"[w]}</small>${d === td ? "<em>・今日</em>" : ""}</span>${l.length ? `<span class="dsum num">${yen(sumOf(l))}</span>` : `<button type="button" class="u-chip sm nobuy${nobuy.has(d) ? " on" : ""}" data-nobuy="${d}" aria-pressed="${nobuy.has(d)}">${nobuy.has(d) ? "✓ " : ""}買い物なし</button>`}<button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
     if (adding === d) html += entryHTML();
     /* 同じレシートを分けた明細（rid が同じ）は、1枚のレシートとしてまとめる */
     const groups = [],
@@ -270,7 +270,7 @@ function renderList(mi) {
       if (entry.open && entry.rid === f.rid) return (html += entryHTML()); // レシートをまとめて編集中
       const mets = [...new Map(g.map(i => [i.method + "|" + (i.msub || ""), i])).values()];
       const on = g.every(i => ledger.sel.has(i.id));
-      html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="lic" aria-hidden="true">分</span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${g.length}つに分けた・${mets.map(i => esc(i.msub || i.method)).join("・")}</span></div><span class="amt">${yen(sumOf(g))}</span></div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "")).join("")}</div></div>`;
+      html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="lic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${g.length}つに分けた・${mets.map(i => esc(i.msub || i.method)).join("・")}</span></div><span class="amt">${yen(sumOf(g))}</span></div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "")).join("")}</div></div>`;
     });
   };
   [...days].sort().reverse().forEach(d => {

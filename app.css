@@ -1064,10 +1064,9 @@ body{background:var(--u-bg);--u-toast-b:24px}
 .kb #list .dadd::after{content:"";position:absolute;inset:-8px}
 .kb #list .day.today .dadd{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-on)}
 .kb #list .nobuy{flex:none;height:24px;padding:0 10px;font-size:var(--fs-xs);background:none;border-color:var(--u-line);color:var(--u-sub)}
-.kb #list .nobuy.on{background:var(--u-surface);border-color:var(--u-line);color:var(--u-ink)}
+.kb #list .nobuy.on{background:var(--u-ink);border-color:var(--u-ink);color:var(--u-surface)}
 /* 買い物なしの日：その日の枠ごと灰色 */
-.kb #list .day.nb{padding:0 6px 0 10px;min-height:40px;border-radius:var(--r-m);background:var(--u-chip);color:var(--u-sub)}
-.kb #list .day.nb .dd{opacity:.7}
+.kb #list .day.nb{margin-left:-10px;margin-right:-10px;padding:4px 10px;border-radius:var(--r-m);background:var(--u-chip)}
 .kb #list .day.gap .dtog{display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .kb #list .it3{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--u-soft);cursor:pointer}
 .kb #list .it3.on{margin:0 -16px;padding:6px 16px;background:var(--u-accent2)}
@@ -1082,6 +1081,8 @@ body{background:var(--u-bg);--u-toast-b:24px}
 .kb #list .ck{width:18px;height:18px;min-width:18px;border-width:1.5px}
 .kb #list .ck:checked::after{width:4px;height:8px;border-width:0 2px 2px 0}
 /* 分けたレシート：お店の行の下に、分けた明細を線でつないで小さく */
+/* 分けたレシートの印：レシートの絵（灰色） */
+.kb #list .rc-h .lic svg{width:18px;height:18px}
 .kb #list .rc.on .rc-h{background:var(--u-accent2)}
 .kb #list .rc-b{margin-left:15px;padding-left:20px;border-left:2px solid var(--u-line)}
 .kb #list .rc-b .it3{min-height:40px;padding:4px 0}
