@@ -33,20 +33,20 @@ function setTab(t, fromPop) {
   scrollTo(0, 0);
   if ($("month")) renderMonthBar();
 }
-/* メニュー（PCの左レール・スマホの下ドック）と、中の切り替えで、いまの画面に印をつける。上の帯にはまとまりの名前（家計簿／支払い） */
+/* メニュー（PCは上の帯の 家計簿｜支払い・スマホは下のドック）と、中の切り替えで、いまの画面に印をつける。上の帯にはまとまりの名前（家計簿／支払い） */
 function markTabs(t) {
   markCurrent(".anseg [data-tab], .pseg [data-tab]", "tab", t);
   const g = KBV.includes(t) ? "kb" : "pay";
-  document.querySelectorAll(".sb [data-tab], .tabbar [data-tab]").forEach(b => (b.dataset.tab === g ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
-  const ic = document.querySelector(`.sb [data-tab="${g}"] .mic`);
+  document.querySelectorAll(".htab [data-tab], .tabbar [data-tab]").forEach(b => (b.dataset.tab === g ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  const ic = document.querySelector(`.tabbar [data-tab="${g}"] svg`);
   const hc = $("hcur");
-  if (hc && ic) hc.innerHTML = `<span class="mic" aria-hidden="true">${ic.innerHTML}</span><span class="hname">${g === "kb" ? "家計簿" : "支払い"}</span>`;
+  if (hc && ic) hc.innerHTML = `<span class="mic" aria-hidden="true">${ic.outerHTML}</span><span class="hname">${g === "kb" ? "家計簿" : "支払い"}</span>`;
 }
 /* 家計簿の一番上の支出カード：総額の行だけ出して、内訳・件数などはたたむ（最初はたたむ。この端末に保存） */
 /* 左メニューの分類の項目（家計簿＝明細・グラフ／支払い管理＝今月の支払い・借入・返済）をたたむ／開く。印はエンタメ管理と同じ「›」 */
 /* （左メニューの分類のたたみは、メニューを4つに並べ直したのでなくした） */
 function gearPressed(v) {
-  ["sbgear", "tbgear"].forEach(id => $(id).setAttribute("aria-pressed", v));
+  ["hgear", "tbgear"].forEach(id => $(id).setAttribute("aria-pressed", v));
 }
 /* 設定：スマホ・PCとも真ん中に出すパネル。page を渡すとその画面から開く（エンタメ管理と同じ形） */
 function openRules(page) {

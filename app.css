@@ -1,7 +1,7 @@
 /* ===================== 共通の土台（見た目）：おかね手帳・エンタメ管理で同じファイルを使う =====================
   ・色・書体・角丸。アクセント色（--u-accent / --u-accent2）だけ、アプリ側のCSSで上書きする
   ・アプリの外枠に class="u-app" を付けると、左メニューなどの共通部品が使える */
-:root{--u-bg:#e9edf5;--u-surface:#ffffff;--u-ink:#14213d;--u-sub:#5b6478;--u-line:#dde3ee;--u-soft:#f4f6fa;--u-strong:#c9d0dd;--u-chip:#eef1f6;--u-accent:#f2994a;--u-accent2:#fff1e4;--u-acct:#a8500c;--u-live:#b3261e;--u-live2:#fce8e6;--u-danger:#b3261e;--u-danger2:#fce8e6;--u-ok:#1e6b3a;--u-ok2:#e6f4ea;--u-warn:#8a5a00;--u-warn2:#fff3d6;--u-on:#14213d;--u-hl:#fff1c2;--u-scrim:rgba(20,33,61,.45);--u-shadow:0 12px 36px rgba(20,33,61,.18);--u-r:10px;--u-rl:16px;--u-f:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN",system-ui,sans-serif;--u-disp:var(--u-f);--u-num:"Inter","Noto Sans JP",system-ui,sans-serif;--u-band:#14213d;--u-band2:#24345a;--u-band-ink:#ffffff;--u-band-sub:#aeb8cf;--u-band-line:#3a4a6e;--rail:#14213d;--rail-ink:#aeb8cf;--fs-xs:11px;--fs-s:12px;--fs-m:13px;--fs-base:14px;--fs-l:16px;--fs-xl:20px;--fs-2xl:28px;--fs-3xl:36px;--r-s:6px;--r-m:var(--u-r);--r-l:var(--u-rl);--r-full:999px;--h-s:32px;--h-m:40px;--h-l:48px;--h-chip:28px;--h-in:36px;--c-card:#1e4fb8;--c-loan:#a8500c;--c-other:#5b6478;--c-personal:#7a3f8a;--k-list:#1e6b3a;--k-pay:var(--u-acct);--k-an:#0f6f7a;--seg-top:12px;--seg-h:40px;--gap1:12px;--abh:52px;--tbh:60px;--sbw:0px;--u-navb:max(8px,calc(env(safe-area-inset-bottom,0px) - 12px))}
+:root{--u-bg:#e9edf5;--u-surface:#ffffff;--u-ink:#14213d;--u-sub:#5b6478;--u-line:#dde3ee;--u-soft:#f4f6fa;--u-strong:#c9d0dd;--u-chip:#eef1f6;--u-accent:#f2994a;--u-accent2:#fff1e4;--u-acct:#a8500c;--u-live:#b3261e;--u-live2:#fce8e6;--u-danger:#b3261e;--u-danger2:#fce8e6;--u-ok:#1e6b3a;--u-ok2:#e6f4ea;--u-warn:#8a5a00;--u-warn2:#fff3d6;--u-on:#14213d;--u-hl:#fff1c2;--u-scrim:rgba(20,33,61,.45);--u-shadow:0 12px 36px rgba(20,33,61,.18);--u-r:10px;--u-rl:16px;--u-f:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN",system-ui,sans-serif;--u-disp:var(--u-f);--u-num:"Inter","Noto Sans JP",system-ui,sans-serif;--u-band:#14213d;--u-band2:#24345a;--u-band-ink:#ffffff;--u-band-sub:#aeb8cf;--u-band-line:#3a4a6e;--rail:#14213d;--rail-ink:#aeb8cf;--fs-xs:11px;--fs-s:12px;--fs-m:13px;--fs-base:14px;--fs-l:16px;--fs-xl:20px;--fs-2xl:28px;--fs-3xl:36px;--r-s:6px;--r-m:var(--u-r);--r-l:var(--u-rl);--r-full:999px;--h-s:32px;--h-m:40px;--h-l:48px;--h-chip:28px;--h-in:36px;--c-card:#1e4fb8;--c-loan:#a8500c;--c-other:#5b6478;--c-personal:#7a3f8a;--k-list:#1e6b3a;--k-pay:var(--u-acct);--k-an:#0f6f7a;--seg-top:12px;--seg-h:40px;--gap1:12px;--abh:52px;--tbh:60px;--u-navb:max(8px,calc(env(safe-area-inset-bottom,0px) - 12px))}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--u-bg:#0b1222;--u-surface:#141d33;--u-ink:#e6eaf2;--u-sub:#9aa6bf;--u-line:#26324d;--u-soft:#1a2440;--u-strong:#34415f;--u-chip:#1e2945;--u-accent:#f2994a;--u-accent2:#3a2614;--u-acct:#ffb877;--u-live:#ff8a80;--u-live2:#3a1d1d;--u-danger:#ff8a80;--u-danger2:#3a1d1d;--u-ok:#5cd08f;--u-ok2:#15301f;--u-warn:#e6b04a;--u-warn2:#362c16;--u-on:#14213d;--u-hl:#4a4020;--u-scrim:rgba(4,8,18,.6);--u-shadow:0 12px 36px rgba(0,0,0,.5);--u-band:#16223f;--u-band2:#22304f;--u-band-ink:#ffffff;--u-band-sub:#9aa6bf;--u-band-line:#33415f;--rail:#0e1730;--rail-ink:#9aa6bf;color-scheme:dark;--c-card:#8fb0f0;--c-loan:#ffb877;--c-other:#aab3c0;--c-personal:#d6a3e0;--k-list:#5cd08f;--k-an:#5fc8d4}}
 :root[data-theme="dark"]{--u-bg:#0b1222;--u-surface:#141d33;--u-ink:#e6eaf2;--u-sub:#9aa6bf;--u-line:#26324d;--u-soft:#1a2440;--u-strong:#34415f;--u-chip:#1e2945;--u-accent:#f2994a;--u-accent2:#3a2614;--u-acct:#ffb877;--u-live:#ff8a80;--u-live2:#3a1d1d;--u-danger:#ff8a80;--u-danger2:#3a1d1d;--u-ok:#5cd08f;--u-ok2:#15301f;--u-warn:#e6b04a;--u-warn2:#362c16;--u-on:#14213d;--u-hl:#4a4020;--u-scrim:rgba(4,8,18,.6);--u-shadow:0 12px 36px rgba(0,0,0,.5);--u-band:#16223f;--u-band2:#22304f;--u-band-ink:#ffffff;--u-band-sub:#9aa6bf;--u-band-line:#33415f;--rail:#0e1730;--rail-ink:#9aa6bf;color-scheme:dark;--c-card:#8fb0f0;--c-loan:#ffb877;--c-other:#aab3c0;--c-personal:#d6a3e0;--k-list:#5cd08f;--k-an:#5fc8d4}
 
@@ -2022,7 +2022,7 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 
 /* ======================================================================
    メニューと紺の帯（2026-12 D改。メニュー・上の帯・切り替え・月度の指定はここだけ）
-   ・PC（900px以上）：左に紺のサイドバー（ロゴと名前 → 家計簿・支払い → 下に設定と保存の状態）
+   ・PC（900px以上）：上の帯の左に 家計簿｜支払い の切り替え、右に月度・保存の状態・設定・表示の切り替え（左のメニューは持たない）
    ・スマホ：画面の下に浮いた紺のドック（家計簿・支払い・設定）。追加ボタンは画面ごとに意味が違うのでメニューには置かない
    ・紺の帯：上の帯（今いるまとまり・表示の切り替え）→ 画面の切り替えと月度 →（支払いは のこり などの数字）。
      帯の下の端に最初の白い箱を少し重ねる（--bando 帯の下の余白・--bandv 重ねる量）
@@ -2075,23 +2075,19 @@ body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb .layout{pa
   .bhero .bh-add{align-self:flex-start}
   .bhero:has(.bh-add) .bh-kv{display:none}
 }
-/* PC：左の紺のサイドバー */
-.u-app .sb{display:none}
+/* PC：上の帯の左に 家計簿｜支払い の切り替えと、右に設定（左のメニューは持たない）。スマホは帯にまとまりの名前だけ */
+.kb .htab,.kb .appbar .hgear{display:none}
 @media (min-width:900px){
-  :root{--sbw:208px}
-  body{padding-left:var(--sbw)}
-  .u-app .sb{position:fixed;left:0;top:0;bottom:0;z-index:40;width:var(--sbw);display:flex;flex-direction:column;gap:4px;padding:18px 14px;background:var(--rail);overflow-y:auto}
-  .u-app .sb .sb-brand{display:flex;align-items:center;gap:10px;padding:0 6px 18px;color:#fff;font:700 var(--fs-l)/1.2 var(--u-f)}
-  .u-app .sb .sb-logo{width:32px;height:32px;flex:none}
-  .u-app .sb .sb-it{display:flex;align-items:center;gap:12px;width:100%;height:44px;padding:0 14px;border:0;border-radius:var(--r-m);background:none;color:var(--rail-ink);font:700 var(--fs-base)/1.2 var(--u-f);cursor:pointer;text-align:left}
-  .u-app .sb .sb-it .mic{display:grid;place-items:center}
-  .u-app .sb .sb-it svg{width:20px;height:20px}
-  .u-app .sb .sb-it:hover{color:#fff}
-  .u-app .sb .sb-it[aria-current="page"],.u-app .sb .sb-it[aria-pressed="true"]{background:var(--u-band2);color:#fff;box-shadow:inset 3px 0 0 var(--u-accent)}
-  .u-app .sb .sb-it[aria-current="page"] .mic,.u-app .sb .sb-it[aria-pressed="true"] .mic{color:var(--u-accent)}
-  .u-app .sb .sb-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
-  .u-app .sb .savest{margin:0 14px;color:var(--rail-ink)}
-  .kb #rulepanel.setpanel:not([hidden]){left:calc(var(--sbw) + 12px)}
+  .kb .hcur{display:none}
+  .kb .htab{display:inline-flex;gap:4px;margin-right:auto;padding:4px;border-radius:var(--r-full);background:var(--u-band2)}
+  .kb .htab button{display:flex;align-items:center;gap:6px;height:32px;padding:0 16px;border:0;border-radius:var(--r-full);background:none;color:var(--u-band-sub);font:700 var(--fs-m)/1 var(--u-f);cursor:pointer}
+  .kb .htab svg{width:16px;height:16px}
+  .kb .htab button:hover{color:var(--u-band-ink)}
+  .kb .htab button[aria-current="page"]{background:var(--u-band-ink);color:var(--u-band)}
+  .kb .appbar .hgear{display:grid;flex:none;background:var(--u-band2);color:var(--u-band-sub)}
+  .kb .appbar .hgear svg{width:18px;height:18px}
+  .kb .appbar .hgear[aria-pressed="true"]{background:var(--u-accent);color:var(--u-on)}
+  .kb .appbar #saveSt{display:inline-flex;margin-left:6px;color:var(--u-band-sub);font-size:var(--fs-xs)}
 }
 /* スマホ：下に浮いたドック */
 .u-app .tbwrap{display:none}
@@ -2116,7 +2112,7 @@ body.sel{--u-toast-b:150px}
   .kb #selbar:not([hidden]){left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 8px);padding:10px 12px;border:1px solid var(--u-line);border-radius:var(--r-l)}
 }
 @media (min-width:900px){
-  .kb #selbar:not([hidden]){left:calc(var(--sbw) + (100% - var(--sbw)) / 2);right:auto;transform:translateX(-50%);width:min(780px,calc(100% - var(--sbw) - 32px));bottom:16px;padding:12px 16px;border:1px solid var(--u-line);border-radius:var(--r-l)}
+  .kb #selbar:not([hidden]){left:50%;right:auto;transform:translateX(-50%);width:min(780px,calc(100% - 32px));bottom:16px;padding:12px 16px;border:1px solid var(--u-line);border-radius:var(--r-l)}
 }
 
 /* ---------- 切り替え（2〜5択）：テーマ・集計の単位・期間・「この月だけ／毎月」など。形は共通の .u-seg と同じ ---------- */

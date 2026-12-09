@@ -605,7 +605,7 @@
     const el = $("saveSt");
     if (!el) return;
     const [k, t, why] = S.db ? U.sync.view(S.loaded.m) : S.dbFail ? ["err", "保存できません", ""] : ["wait", "接続中…", ""];
-    [el, $("sbSave")].forEach(e => {
+    [el].forEach(e => {
       if (!e) return;
       e.className = "savest " + SV_CLS[k];
       e.textContent = t;
