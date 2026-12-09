@@ -277,9 +277,8 @@ function renderList(mi) {
       if (g.length < 2) return (html += itemHTML(g[0]));
       const f = g[0];
       const red = entry.open && entry.rid === f.rid; // レシートをまとめて直している：行は残して入力欄を浮かべる
-      const mets = [...new Map(g.map(i => [i.method + "|" + (i.msub || ""), i])).values()];
       const on = red || g.every(i => ledger.sel.has(i.id));
-      html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="lic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${g.length}つに分けた・${mets.map(i => esc(i.msub || i.method)).join("・")}</span></div><span class="amt">${yen(sumOf(g))}</span></div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "")).join("")}</div></div>${red ? entryHTML() : ""}`;
+      html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="lic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${g.length}つに分けた</span></div>${amtHTML(sumOf(g), g)}</div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "")).join("")}</div></div>${red ? entryHTML() : ""}`;
     });
   };
   /* 週（月曜はじまり）の見出し：期間・その週の合計。押すとその週をたたむ */
@@ -308,8 +307,13 @@ function itemHTML(i, rc) {
   const ed = entry.open && entry.mode === "edit" && !entry.rid && i.id === entry.id; // 直している明細：行は残して色を付け、入力欄はその上に浮かべる
   const inRc = rc != null,
     memo = i.memo && i.memo !== i.category && i.memo !== i.sub && (!inRc || i.memo !== rc),
-    sub = [memo ? i.sub || i.category : inRc ? "" : i.category, inRc ? "" : i.msub || i.method].filter(Boolean).join("・");
-  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) || ed ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${licHTML(i.category, i.sub)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}${noSub(i) ? `<span class="i-w" title="中分類が選ばれていません" aria-label="中分類なし">!</span>` : ""}</b><span class="i-s">${esc(sub)}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div><span class="amt">${yen(i.amount)}</span></div>${ed ? entryHTML() : ""}`;
+    sub = memo ? i.sub || i.category : inRc ? "" : i.category;
+  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) || ed ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${licHTML(i.category, i.sub)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}${noSub(i) ? `<span class="i-w" title="中分類が選ばれていません" aria-label="中分類なし">!</span>` : ""}</b><span class="i-s">${esc(sub)}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div>${amtHTML(i.amount, [i])}</div>${ed ? entryHTML() : ""}`;
+}
+/* 金額と、その下に支払い方法の札（中分類の絵文字・中分類の名前。レシートは使った支払い方法をすべて） */
+function amtHTML(a, l) {
+  const ms = [...new Map(l.map(i => [i.method + "|" + (i.msub || ""), i])).values()].map(i => (e => `${e ? e + " " : ""}${i.msub || i.method}`)(micOf(i.method, i.msub)));
+  return `<span class="amtw"><span class="amt">${yen(a)}</span>${ms.map(m => `<span class="i-m">${esc(m)}</span>`).join("")}</span>`;
 }
 function fillMemos() {
   $("memos").innerHTML = recentMemos("", MEMO_LIST)
