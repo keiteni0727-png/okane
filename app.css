@@ -1052,9 +1052,10 @@ body{background:var(--u-bg);--u-toast-b:24px}
 .kb #fbarK .fcnt{font-size:var(--fs-s);color:var(--u-sub)}
 .kb #fbarK .fcnt b{font-size:var(--fs-base);color:var(--u-ink)}
 /* 明細の一覧：日付の行は小さな文字だけ（左に日付、右にその日の合計と＋）。1件は 分類の色の1文字・メモと小さな「中分類・支払い方法」・金額 */
-.kb #list .day{display:flex;align-items:center;gap:8px;margin:16px 0 0;min-height:30px;font-size:var(--fs-s);color:var(--u-sub)}
+/* 日付の行：薄い色の帯（左右に少しはみ出す。中の日付・＋の位置は明細の行とそろう） */
+.kb #list .day{display:flex;align-items:center;gap:8px;margin:14px -10px 0;min-height:36px;padding:4px 10px;border-radius:var(--r-m);background:var(--u-soft);font-size:var(--fs-s);color:var(--u-sub)}
 .kb #list .day:first-child{margin-top:2px}
-.kb #list .dd{flex:1;min-width:0;font-weight:600;white-space:nowrap}
+.kb #list .dd{flex:1;min-width:0;font-weight:700;white-space:nowrap;color:var(--u-ink)}
 .kb #list .dd small{font-size:inherit}
 .kb #list .day.sun small{color:var(--u-danger)}
 .kb #list .day.sat small{color:var(--c-card)}
@@ -1065,10 +1066,12 @@ body{background:var(--u-bg);--u-toast-b:24px}
 .kb #list .day.today .dadd{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-on)}
 .kb #list .nobuy{flex:none;height:24px;padding:0 10px;font-size:var(--fs-xs);background:none;border-color:var(--u-line);color:var(--u-sub)}
 .kb #list .nobuy.on{background:var(--u-ink);border-color:var(--u-ink);color:var(--u-surface)}
-/* 買い物なしの日：その日の枠ごと灰色 */
-.kb #list .day.nb{margin-left:-10px;margin-right:-10px;padding:4px 10px;border-radius:var(--r-m);background:var(--u-chip)}
+/* 買い物なしの日：帯を濃い灰色に、日付は薄く */
+.kb #list .day.nb{background:var(--u-chip)}
+.kb #list .day.nb .dd{color:var(--u-sub)}
 .kb #list .day.gap .dtog{display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .kb #list .it3{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--u-soft);cursor:pointer}
+.kb #list .it3:has(+ .day),.kb #list .rc:has(+ .day) .it3:last-child{border-bottom:0}
 .kb #list .it3.on{margin:0 -16px;padding:6px 16px;background:var(--u-accent2)}
 .kb #list .itm3{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .kb #list .i-t{font-size:var(--fs-base);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
