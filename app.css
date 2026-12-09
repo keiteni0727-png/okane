@@ -1319,15 +1319,17 @@ body[data-tab="list"] .kb,body[data-tab="graph"] .kb,body[data-tab="budget"] .kb
 .kb .ie-amt-t .ie-v{display:block;width:auto}
 .kb .ie-amt-t #ieAmt{position:absolute;inset:0;opacity:0;width:100%}
 /* 札：分類・支払い方法（色つき）、メモ、日付 */
-.kb .ie-main{display:flex;flex-wrap:wrap;gap:8px}
+/* 2列にそろえる：分類｜支払い方法、メモ｜日付（日付がないときはメモを横いっぱい） */
+.kb .ie-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.kb .ie-main>.ie-memo:last-child{grid-column:1/-1}
 .kb #ie .ie-in{width:auto;min-width:0;height:var(--h-in);box-sizing:border-box;padding:0 14px;border:1px solid var(--u-strong);border-radius:var(--r-full);background-color:var(--u-surface);color:var(--u-ink);font:600 var(--fs-m)/1 var(--u-f)}
 .kb #ie .ie-in:focus{border-color:var(--u-accent);outline:0}
-.kb #ie select.ie-in{max-width:100%;padding-right:28px;background-position:right 10px center}
+.kb #ie select.ie-in{max-width:100%;text-overflow:ellipsis;padding-right:28px;background-position:right 10px center}
 /* まだ選んでいない分類・支払い方法は点線の枠 */
 .kb #ie select.ie-in:not([style*="--h"]){border-style:dashed;color:var(--u-sub)}
 .kb #ie select.ie-in[style*="--h"]{border-color:transparent;background-color:hsl(var(--h) var(--s,70%) 92%);color:hsl(var(--h) var(--s,55%) 30%)}
-.kb #ie .ie-memo{flex:1 1 9em;width:9em}
-.kb #ie .ie-date{width:9.4em;padding:0 10px}
+.kb #ie .ie-main .ie-in{width:100%}
+.kb #ie .ie-date{padding:0 10px}
 /* メモの候補（件数つき）：札の下に横に並べる */
 .kb .ie-sug{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .kb .ie-sug[hidden]{display:none}
