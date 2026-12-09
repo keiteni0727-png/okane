@@ -1101,6 +1101,7 @@ body{background:var(--u-bg);--u-toast-b:24px}
 .kb #list .i-k{margin-left:6px;padding:0 6px;border-radius:var(--r-full);background:var(--u-warn2);color:var(--u-warn);font-weight:700}
 .kb #list .amtw{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .kb #list .amt{font:700 var(--fs-l)/1 var(--u-num);text-align:right}
+.kb #list .amt.ok{color:var(--u-ok)}
 /* 金額の下の支払い方法の札 */
 .kb #list .i-m{padding:0 8px;border-radius:var(--r-full);background:var(--u-chip);color:var(--u-sub);font:600 var(--fs-xs)/1.7 var(--u-f);white-space:nowrap}
 .kb #list .ck{width:18px;height:18px;min-width:18px;border-width:1.5px}

@@ -313,8 +313,9 @@ function itemHTML(i, rc) {
 }
 /* 金額と、その下に支払い方法の札（中分類の絵文字・中分類の名前。レシートは使った支払い方法をすべて） */
 function amtHTML(a, l) {
-  const ms = [...new Map(l.map(i => [i.method + "|" + (i.msub || ""), i])).values()].map(i => (e => `${e ? e + " " : ""}${i.msub || i.method}`)(micOf(i.method, i.msub)));
-  return `<span class="amtw"><span class="amt">${yen(a)}</span>${ms.map(m => `<span class="i-m">${esc(m)}</span>`).join("")}</span>`;
+  /* 立替の戻り（マイナスの額・支払い方法なし）は札を「立替の戻り」に */
+  const ms = [...new Map(l.map(i => [i.method + "|" + (i.msub || ""), i])).values()].map(i => (i.amount < 0 && !i.method ? "立替の戻り" : (e => `${e ? e + " " : ""}${i.msub || i.method}`)(micOf(i.method, i.msub))));
+  return `<span class="amtw"><span class="amt${a < 0 ? " ok" : ""}">${yen(a)}</span>${ms.map(m => `<span class="i-m">${esc(m)}</span>`).join("")}</span>`;
 }
 function fillMemos() {
   $("memos").innerHTML = recentMemos("", MEMO_LIST)

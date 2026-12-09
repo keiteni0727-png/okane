@@ -88,7 +88,7 @@ const perDay = (rest, left) => (left > 0 && rest > 0 ? Math.floor(rest / left) :
 function budgetHintHTML() {
   const x = entry.d;
   if (!x) return "";
-  const a = Math.round(Number(x.amount) || 0),
+  const a = (x.tk ? -1 : 1) * Math.round(Number(x.amount) || 0),
     ac = entry.split ? splitSumOf(x.category) : a; // 分類の予算には、分けているときはその分類の行の分だけ
   /* 編集のときは元の明細（レシートごとなら分けた明細すべて）を引いてから足す */
   const origs = entry.mode !== "edit" ? [] : items.filter(i => (entry.rid ? i.rid === entry.rid : i.id === entry.id)),

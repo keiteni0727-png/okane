@@ -23,7 +23,8 @@ function openEntry(date, id, rid) {
   } else if (id) {
     const src = items.find(i => i.id === id);
     if (!src) return;
-    Object.assign(entry, { open: true, mode: "edit", id, d: { ...src }, catTouched: true, split: null });
+    /* 立替の戻り（tk）はマイナスで保存してある。欄にはプラスで出す */
+    Object.assign(entry, { open: true, mode: "edit", id, d: { ...src, amount: Math.abs(src.amount), tk: src.amount < 0 || undefined }, catTouched: true, split: null });
   } else {
     /* 開いたときは分類も支払い方法も空（決めつけて登録しない） */
     Object.assign(entry, { open: true, mode: "add", id: null, d: { ...blank(), date: date || today(), amount: 0, category: "", sub: "", method: "", msub: "" }, catTouched: false, split: null });
@@ -62,17 +63,18 @@ function entryHTML() {
   const title = entry.rid ? "レシートを直す" : ed ? "明細を直す" : `${md(x.date)}（${"日月火水木金土"[dow(x.date)]}）に追加`;
   return `<div class="ie${ed ? " ie-ed" : ""}${entry.split ? " ie-spl" : ""}" id="ie" data-calcside="1" data-calckeep="1" role="dialog" aria-label="${esc(title)}">
   <div class="ie-hd"><b>${esc(title)}</b><button type="button" class="u-btn icon sm" data-iex="1" aria-label="閉じる">✕</button></div>
+  ${entry.split || entry.rid ? "" : `<div class="u-seg ie-kind" role="group" aria-label="種類"><button type="button" data-iekind="0" aria-pressed="${!x.tk}">支出</button><button type="button" data-iekind="1" aria-pressed="${!!x.tk}">立替の戻り</button></div>`}
   <label class="ie-amt${U.TOUCH ? " ie-amt-t" : ""}"><small>${entry.split ? "合計" : "金額"}</small><span class="ie-ex" id="ieEx" aria-hidden="true"></span><span class="ie-y" aria-hidden="true">¥</span><span class="ie-v num" id="ieV" aria-hidden="true">${x.amount ? Number(x.amount).toLocaleString("ja-JP") : "0"}</span><input type="number" id="ieAmt" class="num" inputmode="numeric" value="${x.amount || ""}" placeholder="0" aria-label="${entry.split ? "レシートの合計" : "金額"}" autocomplete="off" data-calcgo="${go}"></label>
   <div class="ie-main">
     ${entry.split ? "" : `<select id="ieCs" class="ie-in ie-cs" style="${hsv(x.category)}" aria-label="分類">${csOpts(x.category, x.sub, "分類", true)}</select>`}
-    <select id="ieMs" class="ie-in ie-ms" style="${hsv(x.method)}" aria-label="支払い方法">${msOpts(x.method, x.msub, "支払い方法", true)}</select>
-    <input type="text" id="ieMemo" class="ie-in ie-memo" value="${esc(x.memo || "")}" placeholder="${entry.split ? "お店の名前" : "メモ"}" aria-label="${entry.split ? "お店の名前" : "メモ"}" autocomplete="off" enterkeyhint="done" role="combobox" aria-autocomplete="list" aria-controls="ieSug" aria-expanded="false">
+    ${x.tk ? "" : `<select id="ieMs" class="ie-in ie-ms" style="${hsv(x.method)}" aria-label="支払い方法">${msOpts(x.method, x.msub, "支払い方法", true)}</select>`}
+    <input type="text" id="ieMemo" class="ie-in ie-memo" value="${esc(x.memo || "")}" placeholder="${entry.split ? "お店の名前" : x.tk ? "だれから" : "メモ"}" aria-label="${entry.split ? "お店の名前" : "メモ"}" autocomplete="off" enterkeyhint="done" role="combobox" aria-autocomplete="list" aria-controls="ieSug" aria-expanded="false">
     ${ed ? `<input type="date" id="ieDate" class="ie-in ie-date" value="${esc(x.date)}" max="${today()}" aria-label="日付">` : ""}
   </div>
   <div class="ie-sug" id="ieSug" role="listbox" hidden></div>
   <div id="ieSplit">${splitHTML()}</div>
   <div class="ie-hint" id="ieHint" aria-live="polite">${budgetHintHTML()}</div>
-  <div class="ie-ft">${ed ? `<button type="button" class="u-btn danger" data-iedel="1">削除</button>` : ""}<button type="button" class="u-btn" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分けない" : "分ける"}</button><span class="ie-sp"></span><button type="button" class="u-btn pri ie-save" id="ieSave" data-iesave="1">${go}</button></div>
+  <div class="ie-ft">${ed ? `<button type="button" class="u-btn danger" data-iedel="1">削除</button>` : ""}${x.tk ? "" : `<button type="button" class="u-btn" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分けない" : "分ける"}</button>`}<span class="ie-sp"></span><button type="button" class="u-btn pri ie-save" id="ieSave" data-iesave="1">${go}</button></div>
 </div>`;
 }
 /* 開いたままの書きかえ（全体を描き直すと入力中の欄から外れるので、変わったところだけ） */
@@ -182,7 +184,13 @@ function entrySave() {
     toast(bad.c ? "分類の中分類を選んでください" : "分類を選んでください");
     return;
   }
-  if (lack(x.method, x.msub, msubsOf)) {
+  if (x.tk) {
+    /* 立替の戻り：支払い方法は持たず、マイナスの額でその分類の支出から引く */
+    x.amount = -a;
+    x.method = "";
+    delete x.msub;
+  } else delete x.tk;
+  if (!x.tk && lack(x.method, x.msub, msubsOf)) {
     toast(x.method ? "支払い方法の中分類を選んでください" : "支払い方法を選んでください");
     return;
   }
@@ -216,7 +224,7 @@ function entrySave() {
     items = items.concat(it);
     learn(it);
     save();
-    toast(`${md(x.date)} に ${yen(a)} を記録しました${budgetToast([it])}`);
+    toast(`${md(x.date)} に${x.tk ? "立替の戻り" : ""} ${yen(a)} を記録しました${budgetToast([it])}`);
   }
   if (!inPeriod(x.date, view.month)) view.month = FIN.periodOf(x.date);
   closeEntry();
@@ -226,11 +234,15 @@ function entrySave() {
 document.addEventListener("click", e => {
   const f = e.target.closest("#ie");
   if (!f) return;
-  const b = e.target.closest("[data-iesave],[data-iex],[data-iedel],[data-iesplit],[data-sladd],[data-sld]");
+  const b = e.target.closest("[data-iesave],[data-iex],[data-iedel],[data-iesplit],[data-sladd],[data-sld],[data-iekind]");
   if (!b) return;
   const d = b.dataset;
   e.stopPropagation();
-  if (d.iesave) entrySave();
+  if (d.iekind) {
+    entry.d.memo = ($("ieMemo")?.value || "").trim();
+    entry.d.tk = d.iekind === "1" || undefined;
+    paintSplit();
+  } else if (d.iesave) entrySave();
   else if (d.iex) closeEntry();
   else if (d.iesplit || d.sladd || d.sld) {
     entry.d.memo = ($("ieMemo")?.value || "").trim();

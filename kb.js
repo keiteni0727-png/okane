@@ -26,7 +26,7 @@ const MEMO_LIST = 60; // 入力候補（datalist）に入れるメモの数
 
 /* ===================== 小さな関数 ===================== */
 const $ = id => document.getElementById(id);
-const yen = n => "¥" + Number(n || 0).toLocaleString("ja-JP");
+const yen = n => (n < 0 ? "-¥" : "¥") + Math.abs(Number(n || 0)).toLocaleString("ja-JP");
 const today = () => {
   const d = new Date();
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
