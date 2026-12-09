@@ -25,18 +25,8 @@ function openEntry(date, id, rid) {
     if (!src) return;
     Object.assign(entry, { open: true, mode: "edit", id, d: { ...src }, catTouched: true, split: null });
   } else {
-    const last = items.length ? [...items].sort((a, b) => (a.date < b.date ? 1 : -1))[0] : null;
-    Object.assign(entry, {
-      open: true,
-      mode: "add",
-      id: null,
-      d: { ...blank(), date: date || today(), amount: 0, category: catOrder()[0], method: last && METHODS.includes(last.method) ? last.method : METHODS[0] },
-      catTouched: false,
-      split: null,
-    });
-    entry.d.sub = subFirst(entry.d.category);
-    /* 支払い方法の中分類：最後の明細と同じ支払い方法ならその中分類、ちがえば最初の中分類 */
-    entry.d.msub = last && last.method === entry.d.method && msubsOf(entry.d.method).includes(last.msub) ? last.msub : msubsOf(entry.d.method)[0] || "";
+    /* 開いたときは分類も支払い方法も空（決めつけて登録しない） */
+    Object.assign(entry, { open: true, mode: "add", id: null, d: { ...blank(), date: date || today(), amount: 0, category: "", sub: "", method: "", msub: "" }, catTouched: false, split: null });
   }
   view.armed = null;
   document.documentElement.classList.add("ieopen");
@@ -74,8 +64,8 @@ function entryHTML() {
   <div class="ie-hd"><b>${esc(title)}</b><button type="button" class="u-btn icon sm" data-iex="1" aria-label="閉じる">✕</button></div>
   <label class="ie-amt${U.TOUCH ? " ie-amt-t" : ""}"><small>${entry.split ? "合計" : "金額"}</small><span class="ie-ex" id="ieEx" aria-hidden="true"></span><span class="ie-y" aria-hidden="true">¥</span><span class="ie-v num" id="ieV" aria-hidden="true">${x.amount ? Number(x.amount).toLocaleString("ja-JP") : "0"}</span><input type="number" id="ieAmt" class="num" inputmode="numeric" value="${x.amount || ""}" placeholder="0" aria-label="${entry.split ? "レシートの合計" : "金額"}" autocomplete="off" data-calcgo="${go}"></label>
   <div class="ie-main">
-    ${entry.split ? "" : `<select id="ieCs" class="ie-in ie-cs" style="${hs(x.category)}" aria-label="分類">${csOpts(x.category, x.sub)}</select>`}
-    <select id="ieMs" class="ie-in ie-ms" style="${hs(x.method)}" aria-label="支払い方法">${msOpts(x.method, x.msub)}</select>
+    ${entry.split ? "" : `<select id="ieCs" class="ie-in ie-cs" style="${hsv(x.category)}" aria-label="分類">${csOpts(x.category, x.sub, "分類", true)}</select>`}
+    <select id="ieMs" class="ie-in ie-ms" style="${hsv(x.method)}" aria-label="支払い方法">${msOpts(x.method, x.msub, "支払い方法", true)}</select>
     <input type="text" id="ieMemo" class="ie-in ie-memo" value="${esc(x.memo || "")}" placeholder="${entry.split ? "お店の名前" : "メモ"}" aria-label="${entry.split ? "お店の名前" : "メモ"}" autocomplete="off" enterkeyhint="done" role="combobox" aria-autocomplete="list" aria-controls="ieSug" aria-expanded="false">
     ${ed ? `<input type="date" id="ieDate" class="ie-in ie-date" value="${esc(x.date)}" max="${today()}" aria-label="日付">` : ""}
   </div>
@@ -97,7 +87,7 @@ function paintHint() {
 
 /* ---------- レシートを分ける ---------- */
 /* 内訳の行 {c: 大分類, s: 中分類, a: 金額, t: 自分で打った}。自分で打っていない最後の行に、合計との差が自動で入る */
-const splitOpts = (c0, s0) => csOpts(c0, s0);
+const splitOpts = (c0, s0) => csOpts(c0, s0, "分類", true);
 const autoIdx = () => {
   const sp = entry.split || [];
   for (let k = sp.length - 1; k >= 0; k--) if (!sp[k].t) return k;
@@ -118,7 +108,7 @@ function splitHTML() {
   if (!sp) return "";
   return `<div class="ie-split" role="group" aria-label="内訳">${sp
     .map(
-      (l, k) => `<div class="ie-sl"><select data-slc="${k}" class="ie-in" style="${hs(l.c)}" aria-label="分類">${splitOpts(l.c, l.s)}</select><label class="ie-sla${l.t ? "" : " auto"}"><span aria-hidden="true">¥</span><input type="number" inputmode="numeric" id="ieSl${k}" data-sla="${k}" value="${l.a || ""}" placeholder="0" aria-label="金額" autocomplete="off"></label><button type="button" class="u-btn icon sm txt" data-sld="${k}" aria-label="この行を消す">✕</button></div>`,
+      (l, k) => `<div class="ie-sl"><select data-slc="${k}" class="ie-in" style="${hsv(l.c)}" aria-label="分類">${splitOpts(l.c, l.s)}</select><label class="ie-sla${l.t ? "" : " auto"}"><span aria-hidden="true">¥</span><input type="number" inputmode="numeric" id="ieSl${k}" data-sla="${k}" value="${l.a || ""}" placeholder="0" aria-label="金額" autocomplete="off"></label><button type="button" class="u-btn icon sm txt" data-sld="${k}" aria-label="この行を消す">✕</button></div>`,
     )
     .join("")}<div class="ie-sft"><button type="button" class="ie-sadd" data-sladd="1">＋ 行を足す</button><span class="ie-sdiff" id="ieSDiff"></span></div></div>`;
 }
@@ -139,15 +129,10 @@ function paintSplit() {
   f.outerHTML = entryHTML();
   paintSplitRest();
 }
-/* 分け始め：今の分類の行（自分で打つ）と、同じ大分類のほかの中分類の行（残りが自動で入る） */
+/* 分け始め：今の分類の行（自分で打つ）と、空の行（残りが自動で入る。分類は自分で選ぶ） */
 function splitStart() {
   const { category: c, sub } = entry.d;
-  const os = subsOf(c).find(s => s !== sub);
-  const o = os ? { c, s: os } : (() => {
-    const oc = catOrder().find(x => x !== c) || c;
-    return { c: oc, s: subFirst(oc) };
-  })();
-  entry.split = [{ c, s: sub || "", a: 0, t: true }, { ...o, a: 0, t: false }];
+  entry.split = [{ c, s: sub || "", a: 0, t: true }, { c: "", s: "", a: 0, t: false }];
   autoFill();
 }
 /* 保存するときの明細。分けていない（金額のある行が1つ以下）ときは null、内訳の合計が合わないときは false */
@@ -189,6 +174,18 @@ function entrySave() {
   if (!subsOf(x.category).includes(x.sub)) delete x.sub;
   if (!msubsOf(x.method).includes(x.msub)) delete x.msub;
   delete x.img; // レシート画像は使わない（前の版の印は保存し直すときに外す）
+  /* 分類・支払い方法は必ず選ぶ。中分類のある大分類は中分類まで */
+  const lack = (c, sb, subs) => !c || (subs(c).length && !sb);
+  const lines = entry.split ? entry.split.filter(l => l.a > 0) : null;
+  const bad = (lines || [{ c: x.category, s: x.sub }]).find(l => lack(l.c, l.s, subsOf));
+  if (bad) {
+    toast(bad.c ? "分類の中分類を選んでください" : "分類を選んでください");
+    return;
+  }
+  if (lack(x.method, x.msub, msubsOf)) {
+    toast(x.method ? "支払い方法の中分類を選んでください" : "支払い方法を選んでください");
+    return;
+  }
   const sp = splitItems(x); // レシートを分けているときは分けた明細
   if (sp === false) return;
   if (sp) {
@@ -311,17 +308,17 @@ document.addEventListener("change", e => {
   } else if (t.id === "ieCs" && entry.open) {
     [entry.d.category, entry.d.sub] = csSplit(t.value);
     entry.catTouched = true;
-    t.setAttribute("style", hs(entry.d.category));
+    t.setAttribute("style", hsv(entry.d.category));
     paintEntry();
   } else if (t.id === "ieMs" && entry.open) {
     [entry.d.method, entry.d.msub] = csSplit(t.value);
-    t.setAttribute("style", hs(entry.d.method));
+    t.setAttribute("style", hsv(entry.d.method));
     paintHint();
   } else if (entry.split && t.dataset.slc != null) {
     const k = +t.dataset.slc,
       l = entry.split[k];
     [l.c, l.s] = csSplit(t.value);
-    t.setAttribute("style", hs(l.c));
+    t.setAttribute("style", hsv(l.c));
     if (k === 0) [entry.d.category, entry.d.sub] = [l.c, l.s];
     paintHint();
   }

@@ -173,14 +173,16 @@ UI.filter.define("kb", {
     const used = (k, list) => list.filter(v => cnt(k, v) || ledger.filter[k === "category" ? "c" : "m"] === v);
     return {
       rows: [
-        { k: "c", label: "分類", cur: ledger.filter.c, all: mi.length, opts: used("category", CATS).map(v => ({ v, label: `${emo(v)} ${v}`, n: cnt("category", v) })) },
+        { k: "c", label: "分類", cur: ledger.filter.c, all: mi.length, opts: used("category", CATS).map(v => ({ v, label: v, n: cnt("category", v) })) },
         ...(ledger.filter.c && subsOf(ledger.filter.c).length
           ? [{ k: "s", label: "中分類", cur: ledger.filter.s || "", all: mi.filter(i => i.category === ledger.filter.c).length, opts: subsOf(ledger.filter.c).filter(v => mi.some(i => i.category === ledger.filter.c && i.sub === v) || ledger.filter.s === v).map(v => ({ v, label: v, n: mi.filter(i => i.category === ledger.filter.c && i.sub === v).length })) }]
           : []),
-        { k: "m", label: "支払い方法", cur: ledger.filter.m, all: mi.length, opts: used("method", METHODS).map(v => ({ v, label: `${emo(v)} ${v}`, n: cnt("method", v) })) },
+        { k: "m", label: "支払い方法", cur: ledger.filter.m, all: mi.length, opts: used("method", METHODS).map(v => ({ v, label: v, n: cnt("method", v) })) },
         ...(ledger.filter.m && msubsOf(ledger.filter.m).length
           ? [{ k: "ms", label: "支払い方法の中分類", cur: ledger.filter.ms || "", all: mi.filter(i => i.method === ledger.filter.m).length, opts: msubsOf(ledger.filter.m).filter(v => mi.some(i => i.method === ledger.filter.m && i.msub === v) || ledger.filter.ms === v).map(v => ({ v, label: v, n: mi.filter(i => i.method === ledger.filter.m && i.msub === v).length })) }]
           : []),
+        /* 中分類を選んでいない明細（前の版の分）だけ */
+        ...(mi.some(noSub) || ledger.filter.x ? [{ k: "x", label: "中分類の未選択", cur: ledger.filter.x, all: mi.length, opts: [{ v: "1", label: "中分類なし", n: mi.filter(noSub).length }] }] : []),
       ],
       n: (ledger.shown || []).length,
       unit: "件",
@@ -197,6 +199,7 @@ UI.filter.define("kb", {
     ledger.filter.s = "";
     ledger.filter.m = "";
     ledger.filter.ms = "";
+    ledger.filter.x = "";
     render();
   },
 });
@@ -210,10 +213,11 @@ function renderList(mi) {
       (!ledger.filter.s || i.sub === ledger.filter.s) &&
       (!ledger.filter.m || i.method === ledger.filter.m) &&
       (!ledger.filter.ms || i.msub === ledger.filter.ms) &&
+      (!ledger.filter.x || noSub(i)) &&
       (!q || ((i.memo || "") + i.category + (i.sub || "") + i.method + (i.msub || "") + i.amount).toLowerCase().includes(q)),
   );
   ledger.mi = mi;
-  const conds = [ledger.filter.c ? catLabel(ledger.filter.c, ledger.filter.s) : "", ledger.filter.m ? metLabel(ledger.filter.m, ledger.filter.ms) : ""].filter(Boolean).map(v => `${emo(v.split(" › ")[0])} ${v}`);
+  const conds = [ledger.filter.c ? catLabel(ledger.filter.c, ledger.filter.s) : "", ledger.filter.m ? metLabel(ledger.filter.m, ledger.filter.ms) : "", ledger.filter.x ? "中分類なし" : ""].filter(Boolean);
   const selOn = ledger.selMode || ledger.sel.size > 0;
   $("list").classList.toggle("selmode", selOn);
   $("fbarK").innerHTML = `<div class="fline">${UI.filter.btn("kb", conds.length)}<button type="button" class="selbtn${selOn ? " on" : ""}" data-selmode="1" aria-pressed="${selOn}">${selOn ? "選択をやめる" : "選択"}</button><span class="fcnt">${fl.length}件${conds.length ? `<b class="num">${yen(sumOf(fl))}</b>` : ""}</span></div>`;
@@ -221,7 +225,7 @@ function renderList(mi) {
   ledger.shown = fl;
   if (UI.filter.isOpen("kb")) UI.filter.refresh();
   /* 並べる日付：絞り込みなし＝月度の初日から今日まで（過去の月度は最後の日まで）全部。記録のない日もわかるように出す。絞り込み中は明細のある日だけ */
-  const fon = !!(ledger.filter.c || ledger.filter.m || q);
+  const fon = !!(ledger.filter.c || ledger.filter.m || ledger.filter.x || q);
   const days = new Set(fl.map(i => i.date));
   if (!fon) {
     const [ps, pe] = FIN.periodRange(view.month);
@@ -250,7 +254,7 @@ function renderList(mi) {
   const dayRow = d => {
     const l = by[d] || [],
       w = dow(d);
-    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${d === td ? " today" : ""}"><span class="dd">${md(d)} <small>${"日月火水木金土"[w]}</small>${d === td ? "<em>・今日</em>" : ""}</span>${l.length ? `<span class="dsum num">${yen(sumOf(l))}</span>` : `<button type="button" class="u-chip sm nobuy${nobuy.has(d) ? " on" : ""}" data-nobuy="${d}" aria-pressed="${nobuy.has(d)}">買い物なし</button>`}<button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
+    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${!l.length && nobuy.has(d) ? " nb" : ""}${d === td ? " today" : ""}"><span class="dd">${md(d)} <small>${"日月火水木金土"[w]}</small>${d === td ? "<em>・今日</em>" : ""}</span>${l.length ? `<span class="dsum num">${yen(sumOf(l))}</span>` : `<button type="button" class="u-chip sm nobuy${nobuy.has(d) ? " on" : ""}" data-nobuy="${d}" aria-pressed="${nobuy.has(d)}">買い物なし</button>`}<button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
     if (adding === d) html += entryHTML();
     /* 同じレシートを分けた明細（rid が同じ）は、1枚のレシートとしてまとめる */
     const groups = [],
@@ -283,7 +287,7 @@ function itemHTML(i, rc) {
   const inRc = rc != null,
     memo = i.memo && i.memo !== i.category && i.memo !== i.sub && (!inRc || i.memo !== rc),
     sub = [memo ? i.sub || i.category : inRc ? "" : i.category, inRc ? "" : i.msub || i.method].filter(Boolean).join("・");
-  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}><span class="lic" style="${hs(i.category)}" aria-hidden="true">${esc([...(i.category || "?")][0])}</span><div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}</b><span class="i-s">${esc(sub)}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
+  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}><span class="lic" style="${hs(i.category)}" aria-hidden="true">${esc([...(i.category || "?")][0])}</span><div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}${noSub(i) ? `<span class="i-w" title="中分類が選ばれていません" aria-label="中分類なし">!</span>` : ""}</b><span class="i-s">${esc(sub)}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
 }
 function fillMemos() {
   $("memos").innerHTML = recentMemos("", MEMO_LIST)
@@ -670,7 +674,7 @@ function mUse(kind, n) {
 const LABEL_HUES = [0, 22, 42, 90, 130, 165, 190, 212, 240, 270, 300, 330, -1];
 function palHTML(x) {
   const cur = hue(x.n);
-  return `<div class="mpal" role="group" aria-label="${esc(x.n)}のラベルの色">${LABEL_HUES.map(h => `<button type="button" class="mpal-c" data-mpal="${h}" style="--h:${h < 0 ? 0 : h};${h < 0 ? "--s:8%;" : ""}" aria-pressed="${cur === h}" aria-label="${h < 0 ? "灰色" : "色 " + h}"></button>`).join("")}<span class="chip" style="${hs(x.n)}">${esc(x.n)}</span></div>`;
+  return `<div class="mpal" role="group" aria-label="${esc(x.n)}のラベルの色">${LABEL_HUES.map(h => `<button type="button" class="mpal-c" data-mpal="${h}" style="--h:${h < 0 ? 0 : h};${h < 0 ? "--s:8%;" : ""}" aria-pressed="${cur === h}" aria-label="${h < 0 ? "灰色" : "色 " + h}"></button>`).join("")}</div>`;
 }
 function renderMaster() {
   const L = MASTER[setting.kind];
@@ -681,11 +685,13 @@ function renderMaster() {
   $("mlist").innerHTML = L.map((x, i) => {
     const u = mUse(setting.kind, x.n),
       used = u.c > 0;
-    if (!ed)
-      return `<div class="mrow view" data-sortrow data-mi="${i}">${GRIP("kbm")}<button type="button" class="me" style="${hs(x.n)}" data-mcol="${i}" aria-expanded="${setting.colorOf === i}" aria-label="${esc(x.n)}のラベルの色を選ぶ">${esc(x.e)}</button><span class="mn">${esc(x.n)}</span><span class="cnt">明細 ${u.c}件</span>${
-        (ss => `<button type="button" class="msub" data-subof="${esc(x.n)}" data-subk="${setting.kind}"><span class="msub-l">${ss.length ? esc(ss.join("・")) : "中分類なし"}</span><span class="msub-g">中分類 ${ss.length} ›</span></button>`)(setting.kind === "cats" ? subsOf(x.n) : msubsOf(x.n))
-      }${setting.colorOf === i ? palHTML(x) : ""}</div>`;
-    return `<div class="mrow${used ? " used" : ""}" data-sortrow data-mi="${i}">${GRIP("kbm")}<input type="text" class="me" data-me="${i}" value="${esc(x.e)}" maxlength="4" style="${hs(x.n)}" aria-label="${esc(x.n)}のアイコン"><input type="text" class="mn" data-mn="${i}" value="${esc(x.n)}" aria-label="名前"><button class="u-btn sm txt danger" data-mdel="${i}">削除</button><div class="info"><span class="cnt">明細 ${u.c}件</span></div></div>`;
+    /* 色つきの1文字（一覧の行と同じ）。見るときは押すと色を選ぶ、行の残りを押すと中分類 */
+    const ic = `${esc([...x.n][0] || "?")}`;
+    if (!ed) {
+      const ss = setting.kind === "cats" ? subsOf(x.n) : msubsOf(x.n);
+      return `<div class="mrow view" data-sortrow data-mi="${i}">${GRIP("kbm")}<button type="button" class="lic me" style="${hs(x.n)}" data-mcol="${i}" aria-expanded="${setting.colorOf === i}" aria-label="${esc(x.n)}の色を選ぶ">${ic}</button><button type="button" class="msub" data-subof="${esc(x.n)}" data-subk="${setting.kind}"><span class="mtx"><b class="mn">${esc(x.n)}</b><small class="msub-l">${ss.length ? esc(ss.join("・")) : "中分類なし"}</small></span><span class="cnt">${u.c}件</span>${SET_CV}</button>${setting.colorOf === i ? palHTML(x) : ""}</div>`;
+    }
+    return `<div class="mrow${used ? " used" : ""}" data-sortrow data-mi="${i}">${GRIP("kbm")}<span class="lic me" style="${hs(x.n)}" aria-hidden="true">${ic}</span><input type="text" class="mn" data-mn="${i}" value="${esc(x.n)}" aria-label="名前"><span class="cnt">${u.c}件</span><button class="u-btn sm txt danger" data-mdel="${i}">削除</button></div>`;
   }).join("");
   const mg = setting.merge;
   $("mconf").innerHTML = mg && mg.del

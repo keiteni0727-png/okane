@@ -41,7 +41,7 @@ function iconOpts(list, selected, first) {
   const head = first != null ? `<option value="">${first}</option>` : "";
   return (
     head +
-    list.map(x => `<option value="${esc(x)}"${x === selected ? " selected" : ""}>${emo(x)} ${esc(x)}</option>`).join("")
+    list.map(x => `<option value="${esc(x)}"${x === selected ? " selected" : ""}>${esc(x)}</option>`).join("")
   );
 }
 /* 切り替えボタンのうち、data-<key> が value のものだけを「選択中」にする */
@@ -139,16 +139,14 @@ function hs(n) {
     st = satOf(n);
   return `--h:${h < 0 ? 0 : h};${h < 0 ? "--s:8%;" : st != null ? `--s:${st}%;` : ""}`;
 }
-const emo = n => {
-  const m = mFind(n);
-  return (m && m.e) || EMO[n] || "🏷️";
-};
+/* 空のとき（まだ選んでいない）は色を付けない */
+const hsv = n => (n ? hs(n) : "");
 function chip(n, e) {
-  return `<span class="chip${e ? " out" : ""}" style="${hs(n)}">${e ? emo(n) + " " : ""}${esc(n)}</span>`;
+  return `<span class="chip${e ? " out" : ""}" style="${hs(n)}">${esc(n)}</span>`;
 }
 const mchip = n => chip(n, 1);
 function ico(n, sm) {
-  return `<span class="ico${sm ? " sm" : ""}" style="${hs(n)}" aria-hidden="true">${emo(n)}</span>`;
+  return `<span class="lic${sm ? " sm" : ""}" style="${hs(n)}" aria-hidden="true">${esc([...(n || "?")][0])}</span>`;
 }
 function bcol(n) {
   const h = hue(n),
@@ -175,7 +173,7 @@ const view = {
 Object.defineProperty(view, "month", { get: () => FIN.period, set: v => (FIN.period = v) });
 /* 明細画面 */
 const ledger = {
-  filter: { q: "", c: "", s: "", m: "", ms: "" }, // 検索・分類（大・中）・支払い方法（大・中）の絞り込み
+  filter: { q: "", c: "", s: "", m: "", ms: "", x: "" }, // 検索・分類（大・中）・支払い方法（大・中）・中分類なし（x）の絞り込み
   shown: [], // 絞り込み後に一覧に出ている明細
   sel: new Set(), // チェックした明細のID
   bf: "", // 選んだ明細の下のバーで開いている編集欄（cs 分類 / method 支払い方法 / date 日付 / memo メモ）
@@ -252,15 +250,19 @@ const mlKey = (m, s) => `${m}|${s || ""}`;
 const linkOf = i => (i.msub && KS && KS.mlink && KS.mlink[mlKey(i.method, i.msub)]) || "";
 const linksOf = acc => Object.keys((KS && KS.mlink) || {}).filter(k => KS.mlink[k] === acc).map(k => metLabel(...csSplit(k)));
 /* 大分類と中分類を選ぶ欄の中身（大分類だけ・中分類つき）。分類は csOpts、支払い方法は msOpts */
-const csOpts = (c0, s0, none) => treeOpts(CATS, subsOf, c0, s0, none);
-const msOpts = (m0, s0, none) => treeOpts(METHODS, msubsOf, m0, s0, none);
-function treeOpts(list, subs, c0, s0, none) {
+/* strict：中分類のある大分類は中分類まで選ぶ（「中分類なし」を出さない。明細の入力欄）。中分類なしの今の値は none の行に「食費 › 中分類を選ぶ」と出す */
+const csOpts = (c0, s0, none, strict) => treeOpts(CATS, subsOf, c0, s0, none, strict);
+const msOpts = (m0, s0, none, strict) => treeOpts(METHODS, msubsOf, m0, s0, none, strict);
+/* 中分類のある大分類なのに中分類を選んでいない明細（前に入れたもの）。一覧に印を付け、絞り込める */
+const noSub = i => !!((subsOf(i.category).length && !i.sub) || (msubsOf(i.method).length && !i.msub));
+function treeOpts(list, subs, c0, s0, none, strict) {
+  const miss = strict && c0 && !s0 && subs(c0).length;
   return (
-    (none != null ? `<option value=""${!c0 ? " selected" : ""}>${esc(none)}</option>` : "") +
+    (none != null ? `<option value=""${!c0 || miss ? " selected" : ""}${strict ? " hidden" : ""}>${esc(miss ? `${c0} › 中分類を選ぶ` : none)}</option>` : "") +
     list.map(c => {
       const ss = subs(c);
       const one = (s, lab) => `<option value="${esc(csVal(c, s))}"${c === c0 && (s || "") === (s0 || "") ? " selected" : ""}>${lab}</option>`;
-      return `<optgroup label="${esc(emo(c) + " " + c)}">${one("", `${esc(c)}${ss.length ? "（中分類なし）" : ""}`)}${ss.map(s => one(s, esc(`${c} › ${s}`))).join("")}</optgroup>`;
+      return `<optgroup label="${esc(c)}">${strict && ss.length ? "" : one("", `${esc(c)}${ss.length ? "（中分類なし）" : ""}`)}${ss.map(s => one(s, esc(`${c} › ${s}`))).join("")}</optgroup>`;
     }).join("")
   );
 }

@@ -102,8 +102,8 @@ function budgetHintHTML() {
       left = FIN.periodDays(now) - FIN.dayIndex(today(), now);
     out.push(
       rest >= 0
-        ? `<span>${emo(x.category)} ${esc(x.category)}の予算 残り <b class="num">${yen(rest)}</b>${left > 0 ? `<small>（1日 ${yen(perDay(rest, left))}）</small>` : ""}</span>`
-        : `<span class="bad">${emo(x.category)} ${esc(x.category)}の予算を <b class="num">${yen(-rest)}</b> 超えます</span>`,
+        ? `<span>${esc(x.category)}の予算 残り <b class="num">${yen(rest)}</b>${left > 0 ? `<small>（1日 ${yen(perDay(rest, left))}）</small>` : ""}</span>`
+        : `<span class="bad">${esc(x.category)}の予算を <b class="num">${yen(-rest)}</b> 超えます</span>`,
     );
   }
   /* カード：今回の締めの分に入るときだけ */
@@ -210,7 +210,7 @@ function bgCardsHTML() {
 function cardBlockHTML(d) {
   const { n, c, cur, used, prevUsed } = d;
   const msg = prevUsed ? `<p class="mu fd-note">前回の締めは ${yen(prevUsed)}</p>` : "";
-  return `<div class="bg-card"><div class="bg-ch"><span class="ico" aria-hidden="true">💳</span><div class="cell"><b>${esc(n)}</b><small class="mu">${dayLabel(c.close)}締め・${c.off === 2 ? "翌々月" : "翌月"}${dayLabel(c.pay)}払い・${esc(linksOf(d.id).join("・"))}</small></div><button type="button" class="lnk" data-bgacc="${esc(d.id)}">設定</button></div>
+  return `<div class="bg-card"><div class="bg-ch">${ico(n)}<div class="cell"><b>${esc(n)}</b><small class="mu">${dayLabel(c.close)}締め・${c.off === 2 ? "翌々月" : "翌月"}${dayLabel(c.pay)}払い・${esc(linksOf(d.id).join("・"))}</small></div><button type="button" class="lnk" data-bgacc="${esc(d.id)}">設定</button></div>
     <div class="nm bg-cn"><span class="bg-cl">今回の締め<small class="mu">${md(cur.start)}〜${md(cur.end)}・${md(cur.pay)}に払う</small></span><span class="num"><b>${yen(used)}</b></span></div>
     ${msg}</div>`;
 }

@@ -165,8 +165,7 @@ function mDelete(i, btn) {
   render();
 }
 function mAdd() {
-  const n = $("maddn").value.trim(),
-    e = $("madde").value.trim();
+  const n = $("maddn").value.trim();
   if (!n) {
     setM("名前を入力してください", 1);
     return;
@@ -175,11 +174,10 @@ function mAdd() {
     setM(`「${n}」は既にあります`, 1);
     return;
   }
-  MASTER[setting.kind].push({ n, e: e || "🏷️", h: n in CH ? CH[n] : hashHue(n) });
+  MASTER[setting.kind].push({ n, h: n in CH ? CH[n] : hashHue(n) });
   applyMaster();
   saveMaster();
   $("maddn").value = "";
-  $("madde").value = "";
   setM(`「${n}」を追加しました`);
   render();
 }
@@ -430,13 +428,6 @@ document.addEventListener("change", e => {
     renderGraph();
   } else if (d.mn !== undefined) {
     mRename(+d.mn, v);
-  } else if (d.me !== undefined) {
-    const x = MASTER[setting.kind][+d.me];
-    if (x) {
-      x.e = v.trim() || "🏷️";
-      saveMaster();
-      render();
-    }
   }
 });
 
@@ -457,13 +448,13 @@ document.addEventListener("keydown", e => {
   ledger.bf = "";
   updateSel();
 });
-/* ---------- Enter：マスタの名前・アイコンは確定 ---------- */
+/* ---------- Enter：マスタの名前は確定 ---------- */
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
   if (e.target.closest && e.target.closest(".pay, #st-pay")) return;
   const t = e.target,
     d = t.dataset || {};
-  if (d.mn !== undefined || d.me !== undefined) {
+  if (d.mn !== undefined) {
     e.preventDefault();
     t.blur();
   } else if (t.id === "maddn") {
