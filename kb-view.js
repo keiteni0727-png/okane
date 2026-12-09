@@ -264,6 +264,11 @@ function renderList(mi) {
       if (!byRid[i.rid]) groups.push((byRid[i.rid] = []));
       byRid[i.rid].push(i);
     });
+    /* 同じ日の中は設定の分類の順 → 同じ分類は金額の高い順（分けたレシートは中の明細も同じ順、レシートはいちばん前の分類の位置に） */
+    const ci = c => (k => (k < 0 ? 1e4 : k))(CATS.indexOf(c));
+    const byCat = (a, b) => ci(a.category) - ci(b.category) || b.amount - a.amount;
+    groups.forEach(g => g.sort(byCat));
+    groups.sort((a, b) => ci(a[0].category) - ci(b[0].category) || sumOf(b) - sumOf(a));
     groups.forEach(g => {
       if (g.length < 2) return (html += itemHTML(g[0]));
       const f = g[0];
