@@ -247,6 +247,12 @@ const metLabel = (m, s) => (s ? `${m} › ${s}` : m);
 /* 支払い方法 → 支払い先（支払いの画面。KS.mlink {"大分類|中分類": 支払い先ID}）
    締め日は支払い先の側で決める。中分類なしはつながない */
 const mlKey = (m, s) => `${m}|${s || ""}`;
+/* 一覧の行の印：中分類に絵文字があればそれ、なければ大分類の頭文字 */
+const sicOf = (c, s) => (s && KS.sicon && KS.sicon[csVal(c, s)]) || "";
+const licHTML = (c, s, cls = "") => {
+  const e = sicOf(c, s);
+  return `<span class="lic${e ? " emo" : ""}${cls}" style="${hs(c)}" aria-hidden="true">${esc(e || [...(c || "?")][0])}</span>`;
+};
 const linkOf = i => (i.msub && KS && KS.mlink && KS.mlink[mlKey(i.method, i.msub)]) || "";
 const linksOf = acc => Object.keys((KS && KS.mlink) || {}).filter(k => KS.mlink[k] === acc).map(k => metLabel(...csSplit(k)));
 /* 大分類と中分類を選ぶ欄の中身（大分類だけ・中分類つき）。分類は csOpts、支払い方法は msOpts */
@@ -283,6 +289,9 @@ function normKS(x) {
     if (/^\d{4}-\d{2}$/.test(f.until)) r.until = f.until;
     o.fixed.push(r);
   });
+  /* 中分類の絵文字（"大分類|中分類" → 絵文字）。一覧の行の印に出す */
+  o.sicon = {};
+  if (x.sicon && typeof x.sicon === "object") Object.keys(x.sicon).forEach(k => csSplit(k)[1] && str(x.sicon[k]) && (o.sicon[k] = [...str(x.sicon[k])].slice(0, 4).join("")));
   o.nobuy = uniq(x.nobuy).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort(); // 何も買わなかった日
   return o;
 }

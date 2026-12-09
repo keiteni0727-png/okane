@@ -459,7 +459,7 @@ function subHTML() {
     return `<select class="kxs-lk" data-kxslk="${esc(sb)}" aria-label="つなぐ支払い先"><option value="">つなげない</option>${accs.map(a => `<option value="${esc(a.id)}"${a.id === v ? " selected" : ""}>${esc(a.name)}</option>`).join("")}${v && !accs.some(a => a.id === v) ? `<option value="${esc(v)}" selected>（見つからない支払い先）</option>` : ""}</select>`;
   };
   const rows = L.map(
-    (sb, k) => `<div class="setrow static kxs-r" data-sortrow data-si="${k}">${GRIP("kbsub")}<input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前">${lk(sb)}<span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="u-btn sm txt danger" data-kxsdel="${k}">削除</button></div>`,
+    (sb, k) => `<div class="setrow static kxs-r" data-sortrow data-si="${k}">${GRIP("kbsub")}${met ? "" : `<input type="text" class="lic kxs-ic" data-kxsic="${esc(sb)}" value="${esc(sicOf(c, sb))}" placeholder="${esc([...c][0])}" maxlength="4" style="${hs(c)}" aria-label="${esc(sb)}の絵文字" autocomplete="off">`}<input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前">${lk(sb)}<span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="u-btn sm txt danger" data-kxsdel="${k}">削除</button></div>`,
   ).join("");
   const dl = kx.sdel;
   const conf = dl
@@ -481,6 +481,11 @@ function subMoveRefs(c, old, to) {
     return x;
   });
   KS.fixed.forEach(f => f[K.fk] === c && f[K.fs] === old && (f[K.fs] = to));
+  if (kx.subK === "cats" && KS.sicon) {
+    const a = csVal(c, old), b = csVal(c, to);
+    if (to && KS.sicon[a] && !KS.sicon[b]) KS.sicon[b] = KS.sicon[a];
+    delete KS.sicon[a];
+  }
   if (kx.subK === "mets" && KS.mlink) {
     const a = mlKey(c, old), b = mlKey(c, to);
     if (to && KS.mlink[a] && !KS.mlink[b]) KS.mlink[b] = KS.mlink[a];
@@ -579,6 +584,16 @@ document.addEventListener("change", e => {
   if (!t.closest || !t.closest("#st-kb2") || setting.tab !== "sub") return;
   if (t.dataset.kxsn !== undefined) subRename(+t.dataset.kxsn, t.value);
   else if (t.id === "kxsto" && kx.sdel) kx.sdel.to = t.value;
+  else if (t.dataset.kxsic !== undefined) {
+    /* 中分類の絵文字：空にすると大分類の頭文字にもどる */
+    const k = csVal(kx.subOf, t.dataset.kxsic), v = [...t.value.trim()].slice(0, 4).join("");
+    KS.sicon = KS.sicon || {};
+    if (v) KS.sicon[k] = v;
+    else delete KS.sicon[k];
+    saveKS();
+    render();
+    kRe();
+  }
   else if (t.dataset.kxslk !== undefined) {
     const k = mlKey(kx.subOf, t.dataset.kxslk);
     KS.mlink = KS.mlink || {};
@@ -595,7 +610,7 @@ document.addEventListener("keydown", e => {
   if (e.target.id === "kxsadd") {
     e.preventDefault();
     subAdd();
-  } else if (e.target.dataset && e.target.dataset.kxsn !== undefined) e.target.blur();
+  } else if (e.target.dataset && (e.target.dataset.kxsn !== undefined || e.target.dataset.kxsic !== undefined)) e.target.blur();
 });
 
 /* クラウドに接続できなかったとき（kb.js の initSync）は、ここで自動入力する */

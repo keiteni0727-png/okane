@@ -181,6 +181,10 @@ body:not([data-tab="home"]):not([data-tab="balance"]) #payWrap{display:none}
 /* 分類・支払い方法の印：色つきの1文字（一覧・設定・予算・グラフで同じ。絵文字は使わない） */
 .kb .lic{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r-m);background:var(--u-chip);color:var(--u-sub);font:700 var(--fs-m)/1 var(--u-f)}
 .kb .lic[style]{background:hsl(var(--h) var(--s,70%) 92%);color:hsl(var(--h) var(--s,55%) 30%)}
+/* 中分類の絵文字（設定で中分類ごとに決める）。設定の欄は空なら点線で頭文字を薄く */
+.kb .lic.emo{font-size:var(--fs-l)}
+.kb .kxs-r input.kxs-ic{flex:none;width:32px;height:32px;padding:0;line-height:30px;border:1px dashed transparent;text-align:center;font-size:var(--fs-l)}
+.kb .kxs-r input.kxs-ic:placeholder-shown{border-color:var(--u-strong);font-size:var(--fs-m)}
 .kb .lic.sm{width:24px;height:24px;border-radius:var(--r-s);font-size:var(--fs-xs)}
 .kb .chip{display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-xs);font-weight:700;line-height:1.7;padding:0 8px;border-radius:var(--r-full);white-space:nowrap;background:hsl(var(--h) var(--s,70%) 92%);color:hsl(var(--h) var(--s,55%) 28%)}
 .kb .chip.out{background:none;border:1px solid hsl(var(--h) var(--s,45%) 75%);line-height:1.55}

@@ -287,7 +287,7 @@ function itemHTML(i, rc) {
   const inRc = rc != null,
     memo = i.memo && i.memo !== i.category && i.memo !== i.sub && (!inRc || i.memo !== rc),
     sub = [memo ? i.sub || i.category : inRc ? "" : i.category, inRc ? "" : i.msub || i.method].filter(Boolean).join("・");
-  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}><span class="lic" style="${hs(i.category)}" aria-hidden="true">${esc([...(i.category || "?")][0])}</span><div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}${noSub(i) ? `<span class="i-w" title="中分類が選ばれていません" aria-label="中分類なし">!</span>` : ""}</b><span class="i-s">${esc(sub)}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
+  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${licHTML(i.category, i.sub)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}${noSub(i) ? `<span class="i-w" title="中分類が選ばれていません" aria-label="中分類なし">!</span>` : ""}</b><span class="i-s">${esc(sub)}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div><span class="amt">${yen(i.amount)}</span></div>`;
 }
 function fillMemos() {
   $("memos").innerHTML = recentMemos("", MEMO_LIST)
