@@ -253,9 +253,12 @@ function renderList(mi) {
   /* 日付の行：左に日付（今日は「・今日」）、右にその日の合計（記録のない日は「買い物なし」）と＋ */
   const dayRow = d => {
     const l = by[d] || [],
-      w = dow(d);
-    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " none"}${!l.length && nobuy.has(d) ? " nb" : ""}${d === td ? " today" : ""}"><span class="dd">${md(d)} <small>${"日月火水木金土"[w]}</small>${d === td ? "<em>・今日</em>" : ""}</span>${l.length ? `<span class="dsum num">${yen(sumOf(l))}</span>` : `<button type="button" class="u-chip sm nobuy${nobuy.has(d) ? " on" : ""}" data-nobuy="${d}" aria-pressed="${nobuy.has(d)}">${nobuy.has(d) ? "✓ " : ""}買い物なし</button>`}<button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
+      w = dow(d),
+      shut = l.length && kbFold.d.has(d) && adding !== d; // たたんだ日（追加中の日は開く）
+    const dl = `${md(d)} <small>${"日月火水木金土"[w]}</small>${d === td ? "<em>・今日</em>" : ""}`;
+    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " none"}${!l.length && nobuy.has(d) ? " nb" : ""}${d === td ? " today" : ""}">${l.length ? `<button type="button" class="dtog" data-dfold="${d}" aria-expanded="${!shut}">${FOLD_IC}<span class="dd">${dl}${shut ? `<span class="dn">${l.length}件</span>` : ""}</span></button>` : `<span class="dtog">${FOLD_IC}<span class="dd">${dl}</span></span>`}${l.length ? `<span class="dsum num">${yen(sumOf(l))}</span>` : `<button type="button" class="u-chip sm nobuy${nobuy.has(d) ? " on" : ""}" data-nobuy="${d}" aria-pressed="${nobuy.has(d)}">${nobuy.has(d) ? "✓ " : ""}買い物なし</button>`}<button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
     if (adding === d) html += entryHTML();
+    if (shut) return;
     /* 同じレシートを分けた明細（rid が同じ）は、1枚のレシートとしてまとめる */
     const groups = [],
       byRid = {};
@@ -278,7 +281,20 @@ function renderList(mi) {
       html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="lic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${g.length}つに分けた・${mets.map(i => esc(i.msub || i.method)).join("・")}</span></div><span class="amt">${yen(sumOf(g))}</span></div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "")).join("")}</div></div>`;
     });
   };
+  /* 週（月曜はじまり）の見出し：期間・その週の合計。押すとその週をたたむ */
+  let wk = null;
+  const wsum = {};
+  fl.forEach(i => (wsum[monOf(i.date)] = (wsum[monOf(i.date)] || 0) + i.amount));
   [...days].sort().reverse().forEach(d => {
+    const m = monOf(d);
+    if (m !== wk) {
+      flush();
+      wk = m;
+      const sun = FIN.ds(new Date(FIN.pd(m).getTime() + 6 * 864e5)),
+        shut = kbFold.w.has(m) && !(adding && monOf(adding) === m);
+      html += `<div class="wk"><button type="button" class="wtog" data-wfold="${m}" aria-expanded="${!shut}">${FOLD_IC}<b>${md(m)}〜${md(sun)}</b></button><span class="wsum num">${yen(wsum[m] || 0)}</span></div>`;
+    }
+    if (kbFold.w.has(m) && !(adding && monOf(adding) === m)) return;
     if (!fon && !(by[d] || []).length && d !== td && d !== adding && !nobuy.has(d)) return gap.push(d);
     flush();
     dayRow(d);

@@ -181,6 +181,12 @@ const ledger = {
 /* 明細の入力欄（kb-entry.js）：開いているか・追加か編集か・編集中の明細ID・中身 d・分類を自分で選んだか */
 const entry = { open: false, mode: "add", id: null, rid: null, d: null, catTouched: false, split: null }; // rid：レシートをまとめて編集しているときの印 / split：分けた行 [{c: 大分類, s: 中分類, a: 金額}] / imgNew：保存前の画像 {id, data}
 const gapOpen = new Set(); // 明細の一覧で開いた「記録なし」のまとまり（いちばん古い日）
+/* 明細の一覧でたたんだ日（d：日付）と週（w：その週の月曜日）。この端末に保存 */
+const KFOLD = "okane.kbfold";
+const kbFold = (o => ({ d: new Set(o.d || []), w: new Set(o.w || []) }))(lsGet(KFOLD, {}) || {});
+const saveFold = () => lsSet(KFOLD, { d: [...kbFold.d].slice(-400), w: [...kbFold.w].slice(-100) });
+/* その日の週の月曜日（週は月曜はじまり） */
+const monOf = d => FIN.ds(new Date(FIN.pd(d).getTime() - ((dow(d) + 6) % 7) * 864e5));
 /* グラフ画面 */
 const graph = { by: "category", per: "3", sel: "", m: "" }; // 集計の単位・期間・絞り込んだ項目・選んだ月/日
 /* 設定 */

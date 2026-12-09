@@ -306,6 +306,12 @@ function clickLedger(t, d) {
     KS.nobuy = [...l].sort();
     saveKS();
     render();
+  } else if (d.dfold || d.wfold) {
+    /* 日・週をたたむ／開く（この端末に保存） */
+    const s = d.dfold ? kbFold.d : kbFold.w, k = d.dfold || d.wfold;
+    s.has(k) ? s.delete(k) : s.add(k);
+    saveFold();
+    renderList(ledger.mi || []);
   } else if (d.gap) {
     gapOpen.add(d.gap); // まとめた記録のない日を開く（開いたままにする）
     render();

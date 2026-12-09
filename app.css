@@ -1079,9 +1079,18 @@ body{background:var(--u-bg);--u-toast-b:24px}
 /* 買い物なしの日：帯を濃い灰色に、日付は薄く */
 .kb #list .day.nb{background:var(--u-strong)}
 .kb #list .day.nb .dd{color:var(--u-sub)}
-.kb #list .day.gap .dtog{display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+/* 日・週の折りたたみ：日付の左に折りたたみの印（明細のない日は印を薄く、押せない） */
+.kb #list .dtog{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.kb #list span.dtog{cursor:default}
+.kb #list span.dtog .fic{visibility:hidden}
+.kb #list .dd .dn{margin-left:8px;font-weight:400;color:var(--u-sub)}
+.kb #list .wk{display:flex;align-items:center;gap:8px;margin:22px 0 0;padding:0 0 6px;border-bottom:2px solid var(--u-line);font-size:var(--fs-m);color:var(--u-ink)}
+.kb #list .wk:first-child{margin-top:4px}
+.kb #list .wtog{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:700 var(--fs-m)/1.4 var(--u-f);text-align:left;cursor:pointer}
+.kb #list .wsum{font:700 var(--fs-m)/1 var(--u-num)}
+.kb #list .wk+.day{margin-top:8px}
 .kb #list .it3{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--u-soft);cursor:pointer}
-.kb #list .it3:has(+ .day),.kb #list .rc:has(+ .day) .it3:last-child{border-bottom:0}
+.kb #list .it3:is(:has(+ .day),:has(+ .wk)),.kb #list .rc:is(:has(+ .day),:has(+ .wk)) .it3:last-child{border-bottom:0}
 .kb #list .it3.on{margin:0 -16px;padding:6px 16px;background:var(--u-accent2)}
 .kb #list .itm3{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .kb #list .i-t{font-size:var(--fs-base);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
