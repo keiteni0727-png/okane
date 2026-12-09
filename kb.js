@@ -255,6 +255,8 @@ const metLabel = (m, s) => (s ? `${m} › ${s}` : m);
 const mlKey = (m, s) => `${m}|${s || ""}`;
 /* 一覧の行の印：中分類に絵文字があればそれ、なければ大分類の頭文字 */
 const sicOf = (c, s) => (s && KS.sicon && KS.sicon[csVal(c, s)]) || "";
+/* 支払い方法の中分類の絵文字（"大分類|中分類" → 絵文字） */
+const micOf = (m, s) => (s && KS.micon && KS.micon[csVal(m, s)]) || "";
 const licHTML = (c, s, cls = "") => {
   const e = sicOf(c, s);
   return `<span class="lic${e ? " emo" : ""}${cls}" style="${hs(c)}" aria-hidden="true">${esc(e || [...(c || "?")][0])}</span>`;
@@ -263,18 +265,19 @@ const linkOf = i => (i.msub && KS && KS.mlink && KS.mlink[mlKey(i.method, i.msub
 const linksOf = acc => Object.keys((KS && KS.mlink) || {}).filter(k => KS.mlink[k] === acc).map(k => metLabel(...csSplit(k)));
 /* 大分類と中分類を選ぶ欄の中身（大分類だけ・中分類つき）。分類は csOpts、支払い方法は msOpts */
 /* strict：中分類のある大分類は中分類まで選ぶ（「中分類なし」を出さない。明細の入力欄）。中分類なしの今の値は none の行に「食費 › 中分類を選ぶ」と出す */
-const csOpts = (c0, s0, none, strict) => treeOpts(CATS, subsOf, c0, s0, none, strict);
-const msOpts = (m0, s0, none, strict) => treeOpts(METHODS, msubsOf, m0, s0, none, strict);
+const csOpts = (c0, s0, none, strict) => treeOpts(CATS, subsOf, c0, s0, none, strict, sicOf);
+const msOpts = (m0, s0, none, strict) => treeOpts(METHODS, msubsOf, m0, s0, none, strict, micOf);
 /* 中分類のある大分類なのに中分類を選んでいない明細（前に入れたもの）。一覧に印を付け、絞り込める */
 const noSub = i => !!((subsOf(i.category).length && !i.sub) || (msubsOf(i.method).length && !i.msub));
-function treeOpts(list, subs, c0, s0, none, strict) {
+/* 中分類の絵文字があれば「食費 › 🍙 食料品」のように名前の前に出す（選ぶ一覧にも出る） */
+function treeOpts(list, subs, c0, s0, none, strict, icOf) {
   const miss = strict && c0 && !s0 && subs(c0).length;
   return (
     (none != null ? `<option value=""${!c0 || miss ? " selected" : ""}${strict ? " hidden" : ""}>${esc(miss ? `${c0} › 中分類を選ぶ` : none)}</option>` : "") +
     list.map(c => {
       const ss = subs(c);
       const one = (s, lab) => `<option value="${esc(csVal(c, s))}"${c === c0 && (s || "") === (s0 || "") ? " selected" : ""}>${lab}</option>`;
-      return `<optgroup label="${esc(c)}">${strict && ss.length ? "" : one("", `${esc(c)}${ss.length ? "（中分類なし）" : ""}`)}${ss.map(s => one(s, esc(`${c} › ${s}`))).join("")}</optgroup>`;
+      return `<optgroup label="${esc(c)}">${strict && ss.length ? "" : one("", `${esc(c)}${ss.length ? "（中分類なし）" : ""}`)}${ss.map(s => one(s, esc(`${c} › ${(icOf && icOf(c, s)) ? icOf(c, s) + " " : ""}${s}`))).join("")}</optgroup>`;
     }).join("")
   );
 }
@@ -296,8 +299,10 @@ function normKS(x) {
     o.fixed.push(r);
   });
   /* 中分類の絵文字（"大分類|中分類" → 絵文字）。一覧の行の印に出す */
-  o.sicon = {};
-  if (x.sicon && typeof x.sicon === "object") Object.keys(x.sicon).forEach(k => csSplit(k)[1] && str(x.sicon[k]) && (o.sicon[k] = [...str(x.sicon[k])].slice(0, 4).join("")));
+  ["sicon", "micon"].forEach(f => {
+    o[f] = {};
+    if (x[f] && typeof x[f] === "object") Object.keys(x[f]).forEach(k => csSplit(k)[1] && str(x[f][k]) && (o[f][k] = [...str(x[f][k])].slice(0, 4).join("")));
+  });
   o.nobuy = uniq(x.nobuy).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort(); // 何も買わなかった日
   return o;
 }

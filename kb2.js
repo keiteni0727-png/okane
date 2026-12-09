@@ -459,13 +459,13 @@ function subHTML() {
     return `<select class="kxs-lk" data-kxslk="${esc(sb)}" aria-label="つなぐ支払い先"><option value="">つなげない</option>${accs.map(a => `<option value="${esc(a.id)}"${a.id === v ? " selected" : ""}>${esc(a.name)}</option>`).join("")}${v && !accs.some(a => a.id === v) ? `<option value="${esc(v)}" selected>（見つからない支払い先）</option>` : ""}</select>`;
   };
   const rows = L.map(
-    (sb, k) => `<div class="setrow static kxs-r" data-sortrow data-si="${k}">${GRIP("kbsub")}${met ? "" : `<label class="kxs-icw"><span class="lic" style="${hs(c)}" aria-hidden="true">${esc([...c][0])}</span><input type="text" class="kxs-ic" data-kxsic="${esc(sb)}" value="${esc(sicOf(c, sb))}" placeholder=" " maxlength="4" aria-label="${esc(sb)}の絵文字" autocomplete="off"></label>`}<input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前">${lk(sb)}<span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="u-btn sm txt danger" data-kxsdel="${k}">削除</button></div>`,
+    (sb, k) => `<div class="setrow static kxs-r${met ? " kxs-met" : ""}" data-sortrow data-si="${k}">${GRIP("kbsub")}<label class="kxs-icw"><span class="lic" style="${hs(c)}" aria-hidden="true">${esc([...c][0])}</span><input type="text" class="kxs-ic" data-kxsic="${esc(sb)}" value="${esc((met ? micOf : sicOf)(c, sb))}" placeholder=" " maxlength="4" aria-label="${esc(sb)}の絵文字" autocomplete="off"></label><input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前">${lk(sb)}<span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="u-btn sm txt danger" data-kxsdel="${k}">削除</button></div>`,
   ).join("");
   const dl = kx.sdel;
   const conf = dl
     ? `<div class="mcf">「${esc(dl.old)}」を削除します。明細 ${subCnt(c, dl.old)}件を移す先<label class="mcto"><select id="kxsto">${[...L.filter(x => x !== dl.old), ""].map(x => `<option value="${esc(x)}"${x === dl.to ? " selected" : ""}>${x ? esc(x) : "中分類なし"}</option>`).join("")}</select></label><div class="row"><button type="button" class="u-btn pri danger" data-kxsok="1">移して削除する</button><button type="button" class="u-btn txt" data-kxsno="1">やめる</button></div></div>`
     : "";
-  return `<div class="setgrp"><div class="kxs-l">${rows}</div>${rows ? "" : `<div class="setrow static"><span class="setl mu">中分類はありません</span></div>`}${none ? `<div class="setrow static kxs-r kxs-none"><span class="mgrip kxs-gh" aria-hidden="true">⠿</span>${met ? "" : `<span class="kxs-icw kxs-gh" aria-hidden="true"></span>`}<span class="kxs-n mu">中分類なし</span><span class="kxs-c mu">${none}件</span><span class="u-btn sm txt kxs-gh" aria-hidden="true">削除</span></div>` : ""}</div>
+  return `<div class="setgrp"><div class="kxs-l">${rows}</div>${rows ? "" : `<div class="setrow static"><span class="setl mu">中分類はありません</span></div>`}${none ? `<div class="setrow static kxs-r kxs-none"><span class="mgrip kxs-gh" aria-hidden="true">⠿</span><span class="kxs-icw kxs-gh" aria-hidden="true"></span><span class="kxs-n mu">中分類なし</span><span class="kxs-c mu">${none}件</span><span class="u-btn sm txt kxs-gh" aria-hidden="true">削除</span></div>` : ""}</div>
   ${conf}
   <div class="madd setadd"><input type="text" id="kxsadd" placeholder="新しい中分類の名前" aria-label="新しい中分類の名前" autocomplete="off"><button type="button" class="u-btn" data-kxsaddb="1">＋ 追加</button></div>`;
 }
@@ -481,10 +481,11 @@ function subMoveRefs(c, old, to) {
     return x;
   });
   KS.fixed.forEach(f => f[K.fk] === c && f[K.fs] === old && (f[K.fs] = to));
-  if (kx.subK === "cats" && KS.sicon) {
+  const ic = KS[kx.subK === "mets" ? "micon" : "sicon"];
+  if (ic) {
     const a = csVal(c, old), b = csVal(c, to);
-    if (to && KS.sicon[a] && !KS.sicon[b]) KS.sicon[b] = KS.sicon[a];
-    delete KS.sicon[a];
+    if (to && ic[a] && !ic[b]) ic[b] = ic[a];
+    delete ic[a];
   }
   if (kx.subK === "mets" && KS.mlink) {
     const a = mlKey(c, old), b = mlKey(c, to);
@@ -587,9 +588,10 @@ document.addEventListener("change", e => {
   else if (t.dataset.kxsic !== undefined) {
     /* 中分類の絵文字：空にすると大分類の頭文字にもどる */
     const k = csVal(kx.subOf, t.dataset.kxsic), v = [...t.value.trim()].slice(0, 4).join("");
-    KS.sicon = KS.sicon || {};
-    if (v) KS.sicon[k] = v;
-    else delete KS.sicon[k];
+    const f = kx.subK === "mets" ? "micon" : "sicon";
+    KS[f] = KS[f] || {};
+    if (v) KS[f][k] = v;
+    else delete KS[f][k];
     saveKS();
     render();
     kRe();

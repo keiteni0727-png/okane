@@ -1972,7 +1972,9 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .kb .kxs-l+.setrow{border-top:1px solid var(--u-soft)}
 .kb .kxs-r.dragging{background:var(--u-chip)}
 .kb .kxs-r .kxs-n{flex:1;min-width:0;font-weight:700}
-.kb .kxs-lk{flex:none;width:8.5em;height:32px;padding:0 8px;border:1px solid var(--u-line);border-radius:var(--r-s);background:var(--u-surface);color:var(--u-ink);font-size:var(--fs-s)}
+/* 支払い方法の中分類：つなぐ支払い先は名前の下の段に（名前の位置にそろえる） */
+.kb .kxs-r.kxs-met{flex-wrap:wrap;row-gap:4px}
+.kb .kxs-lk{order:9;flex:0 0 calc(100% - 72px);width:auto;margin-left:72px;height:32px;padding:0 8px;border:1px solid var(--u-line);border-radius:var(--r-s);background:var(--u-surface);color:var(--u-ink);font-size:var(--fs-s)}
 .kb .kxs-c{flex:none;font-size:var(--fs-xs);font-family:var(--u-num)}
 
 /* グラフ：中分類の内訳（アイコンなし） */
