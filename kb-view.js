@@ -247,14 +247,14 @@ function renderList(mi) {
     if (!g.length) return;
     const key = g[g.length - 1];
     if (g.length > 1 && !gapOpen.has(key))
-      return (html += `<div class="day empty gap"><button type="button" class="dtog" data-gap="${key}" aria-expanded="false">${FOLD_IC}<span class="dd">${md(g[g.length - 1])}〜${md(g[0])}</span><span class="dn">記録なし ${g.length}日</span></button></div>`);
+      return (html += `<div class="day none gap"><button type="button" class="dtog" data-gap="${key}" aria-expanded="false">${FOLD_IC}<span class="dd">${md(g[g.length - 1])}〜${md(g[0])}</span><span class="dn">記録なし ${g.length}日</span></button></div>`);
     g.forEach(dayRow);
   };
   /* 日付の行：左に日付（今日は「・今日」）、右にその日の合計（記録のない日は「買い物なし」）と＋ */
   const dayRow = d => {
     const l = by[d] || [],
       w = dow(d);
-    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " empty"}${!l.length && nobuy.has(d) ? " nb" : ""}${d === td ? " today" : ""}"><span class="dd">${md(d)} <small>${"日月火水木金土"[w]}</small>${d === td ? "<em>・今日</em>" : ""}</span>${l.length ? `<span class="dsum num">${yen(sumOf(l))}</span>` : `<button type="button" class="u-chip sm nobuy${nobuy.has(d) ? " on" : ""}" data-nobuy="${d}" aria-pressed="${nobuy.has(d)}">${nobuy.has(d) ? "✓ " : ""}買い物なし</button>`}<button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
+    html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " none"}${!l.length && nobuy.has(d) ? " nb" : ""}${d === td ? " today" : ""}"><span class="dd">${md(d)} <small>${"日月火水木金土"[w]}</small>${d === td ? "<em>・今日</em>" : ""}</span>${l.length ? `<span class="dsum num">${yen(sumOf(l))}</span>` : `<button type="button" class="u-chip sm nobuy${nobuy.has(d) ? " on" : ""}" data-nobuy="${d}" aria-pressed="${nobuy.has(d)}">${nobuy.has(d) ? "✓ " : ""}買い物なし</button>`}<button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
     if (adding === d) html += entryHTML();
     /* 同じレシートを分けた明細（rid が同じ）は、1枚のレシートとしてまとめる */
     const groups = [],
