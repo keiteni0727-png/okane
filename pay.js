@@ -19,7 +19,6 @@
   const DEFAULT_ACC_DAY = 27; // 支払い先の支払日の既定値
   const SCHEDULE_MAX = 600; // 返済予定表を計算する最大の回数
   const KFOLD = "shiharai.fold"; // 折りたたみの開閉（この端末だけに保存）
-  const KMODE = "okane.pmode"; // スマホの支払い：やること／一覧
   const FOLD_DEF = { "g-personal": true, "g-other": true, "g-regular": true }; // 支払い先の区分ごとの折りたたみ。true＝最初は閉じておく
 
   /* ===================== 状態 ===================== */
@@ -30,13 +29,6 @@
     sched: {}, // 支払い先ごとの返済予定表（描画のたびに計算し直す）
     view: "none", // home / balance（家計簿の画面を開いているときは none）
     filter: "all", // 一覧の絞り込み all / unpaid / late
-    pmode: (() => {
-      try {
-        return localStorage.getItem(KMODE) === "list" ? "list" : "todo";
-      } catch (_) {
-        return "todo";
-      }
-    })(), // スマホの支払い：やること／一覧（この端末だけに保存）
     ad: null, // 開いている支払い先の画面 {id}
     fold: {}, // 折りたたみの開閉
     db: null,
@@ -770,56 +762,6 @@
     renderPyMon();
     renderCycle();
   }
-  /* ---------- 支払い：やること ----------
-     まだ払っていない支払（この月度のもの＋ほかの月度の期日超過・この月度に払う延滞）。期日超過・延滞が先、あとは日付順。
-     ボタンはどれも支払の編集を開く（支払った＝支払済にする、払えない＝払えないときの欄、確定＝確定を選んだ状態） */
-  const SOON = 7; // この日数のうちに払う支払は大きく出す
-  function todoList(st) {
-    const t = today();
-    const [, pe] = periodRange(periodOf(t));
-    const other = allItems()
-      .filter(i => i.status === "planned" && i.date >= minDate() && (i.date < st.s || i.date > st.e))
-      .map(liveOf)
-      .filter(i => i.date < t || (i.kind === "late" && i.date <= pe));
-    const urg = i => i.date < t || i.kind === "late";
-    return [...other, ...st.its.filter(i => i.status === "planned")].sort((x, y) => urg(y) - urg(x) || byDateAmt(x, y));
-  }
-  function todoItemHTML(i) {
-    const t = today(),
-      over = i.date < t,
-      late = i.kind === "late",
-      kari = isKari(i),
-      big = over || late || daysBetween(t, i.date) <= SOON;
-    const when = i.date === t ? "今日" : md(i.date);
-    const tag = late ? (over ? `延滞・${daysBetween(i.date, t)}日すぎ` : `延滞・${when}に払う`) : over ? `期日超過・${daysBetween(i.date, t)}日` : kari ? `金額を確定する・${when}` : `支払う・${when}`;
-    const tone = over || late ? "ng" : kari ? "kari" : "fix";
-    const ac = S.accounts[i.accountId] || {};
-    const sub = late && ac.bankName ? `振込 ${esc([ac.bankName, ac.bankBranch, ac.bankNo].filter(Boolean).join(" "))}` : `${md(i.date)}${i.method ? "・" + esc(i.method) : ""}`;
-    const head = `<div class="td-h"><span class="td-tag ${tone}">${tag}</span><b class="td-n">${esc(nameOf(i))}</b>${big ? `<span class="td-s">${sub}</span>` : ""}</div><span class="td-a num${kari ? " kari" : ""}">${(amtOf(i) || 0).toLocaleString("ja-JP")}</span>`;
-    const fixBtn = cls => `<button type="button" class="u-btn${cls}" data-fix="${i.id}">${cls ? "確定" : "この額で確定"}</button>`;
-    if (!big) return `<div class="td sm ${tone}"><div class="td-top" data-edit="${i.id}" role="button" tabindex="0">${head}</div>${kari ? fixBtn(" sm") : ""}</div>`;
-    const btn =
-      kari && !over && !late
-        ? fixBtn("")
-        : `<button type="button" class="u-btn${over ? " pri" : ""}" data-pay="${i.id}">支払った</button><button type="button" class="u-btn txt" data-edit="${i.id}" data-cant="1">払えない</button>`;
-    return `<div class="td ${tone}"><div class="td-top" data-edit="${i.id}" role="button" tabindex="0">${head}</div><div class="td-b">${btn}</div></div>`;
-  }
-  function todoHTML(st) {
-    const list = todoList(st);
-    const done = st.its.filter(isDone);
-    const n = `<b class="num">${list.length}</b>`;
-    const mode = `<div class="u-seg pmode" role="group" aria-label="表示">${[["todo", `やること ${n}`], ["list", "一覧"]].map(([v, l]) => `<button type="button" data-pmode="${v}" aria-pressed="${S.pmode === v}">${l}</button>`).join("")}</div>`;
-    const h = `<div class="td-hd">${mode}<h2>やること ${n}</h2><button type="button" class="u-btn sm" data-add="1">＋ 支払</button></div>`;
-    const body = list.length ? list.map(todoItemHTML).join("") : `<div class="td-empty">この月度のやることは終わりました</div>`;
-    let fin = "";
-    if (done.length) {
-      const open = isF(DONE_KEY),
-        paid = done.filter(i => i.status === "paid");
-      fin = `<button type="button" class="td-fin" data-f2="${DONE_KEY}" aria-expanded="${open}">${FIC(!open)}<span>終わった ${done.length}件（支払済 ${paid.length}${done.length > paid.length ? `・スキップ ${done.length - paid.length}` : ""}）</span><b class="num">${paid.reduce((t, i) => t + amtOf(i), 0).toLocaleString("ja-JP")}</b></button>${open ? `<div class="plist td-done">${done.map(i => rowHTML(i)).join("")}</div>` : ""}`;
-    }
-    return `${h}<div class="td-list">${body}${fin}</div>`;
-  }
-
   /* ---------- 支払い：一覧 ----------
      スマホ：期日超過／これから／支払済・スキップ（たたむ）。PC：日付順に1件1行、今日の所に線 */
   const DONE_KEY = "pay:done-open"; // 済んだ支払いのまとまり（開いているときだけ入る。最初はたたむ）
@@ -829,14 +771,21 @@
   WIDE.addEventListener("change", () => S.view === "home" && render());
   function renderCycle() {
     const st = periodStats(S.period);
-    $("cTodo").innerHTML = todoHTML(st);
-    $("v-home").dataset.pmode = S.pmode;
     const t = today();
     const f = FILTER_FN[S.filter];
     const its = st.its.filter(f || Boolean).map(i => ({ i, d: i.date }));
+    /* ほかの月度の期日超過と、この先に払う延滞も、いまの月度の一覧に出す（見落とさないように） */
+    if (S.filter !== "paid" && S.period === periodOf(t)) {
+      const [, pe] = periodRange(periodOf(t));
+      allItems()
+        .filter(i => i.status === "planned" && i.date >= minDate() && (i.date < st.s || i.date > st.e))
+        .map(liveOf)
+        .filter(i => i.date < t || (i.kind === "late" && i.date <= pe))
+        .forEach(i => its.push({ i, d: i.date }));
+    }
     if (S.filter === "all") st.defs.forEach(i => its.push({ i, d: i.dueDate, def: true }));
     its.sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : amtOf(y.i) - amtOf(x.i)));
-    $("cFbar").innerHTML = `<h2>一覧</h2><div class="fchips">${[["all", "すべて"], ["unpaid", "未払"], ["paid", "支払済"]].map(([v, l]) => `<button type="button" class="u-chip${S.filter === v ? " on" : ""}" aria-pressed="${S.filter === v}" data-f="${v}">${l}</button>`).join("")}</div>`;
+    $("cFbar").innerHTML = `<div class="fchips">${[["all", "すべて"], ["unpaid", "未払"], ["paid", "支払済"]].map(([v, l]) => `<button type="button" class="u-chip${S.filter === v ? " on" : ""}" aria-pressed="${S.filter === v}" data-f="${v}">${l}</button>`).join("")}</div><button type="button" class="u-btn sm" data-add="1">＋ 支払</button>`;
     let h = "";
     if (!its.length) h = `<div class="empty">${S.filter === "all" ? "この期間の支払はまだありません" : "条件に合う支払はありません"}</div>`;
     else if (WIDE.matches) {
@@ -1895,12 +1844,6 @@
       if ($("e-pay")) $("e-pay").onclick = e => moneyOk("e", e.currentTarget) && payItem(ctx);
       if ($("e-defer")) $("e-defer").onclick = () => deferItem(it.id, $("e-ddate").value, $("e-memo").value);
       if ($("e-skip")) $("e-skip").onclick = e => armed(e.target, "もう一度押すとスキップ") && skipItem(it.id, $("e-memo").value);
-      /* 「払えない」から開いたときは、払えないときの欄を開いておく */
-      if (opt.cant && $("e-cant")) {
-        $("e-cant").hidden = false;
-        document.querySelector('[data-sheetfold="e-cant"]')?.setAttribute("aria-expanded", "true");
-        $("e-cant").scrollIntoView({ block: "center" });
-      }
     }, true);
   }
   function editItemHTML({ f, it, plan, fixed }) {
@@ -2496,7 +2439,7 @@
       renderBalance();
       return;
     }
-    const t = e.target.closest("button,[data-editacc],[data-acc],[data-charge],.pr[data-edit],.trow[data-edit],.td [data-edit]");
+    const t = e.target.closest("button,[data-editacc],[data-acc],[data-charge],.pr[data-edit],.trow[data-edit]");
     if (!t) return;
     const d = t.dataset;
     /* ヘッダー・通知・シート */
@@ -2546,13 +2489,7 @@
     } else if (d.edit) {
       /* 支払い先の画面の履歴から開いたときは、閉じたら支払い先の画面に戻る */
       S.backAcc = t.closest(".adc-list") && S.ad ? S.ad.id : null;
-      editItem(d.edit, { cant: !!d.cant });
-    } else if (d.pmode) {
-      S.pmode = d.pmode;
-      try {
-        localStorage.setItem(KMODE, S.pmode);
-      } catch (_) {}
-      render();
+      editItem(d.edit);
     } else if (d.edetail) editItem(d.edetail);
     /* 支払い先の画面の取引履歴：絞り込み・借入の記録 */ else if (d.txf && S.ad) {
       S.ad.f = d.txf;
@@ -2624,7 +2561,7 @@
       toggleFold(h.dataset.fold);
     }
     if (e.key === "Enter" && e.target.dataset?.editacc) editAccount(e.target.dataset.editacc);
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".pr,.td-top,.wc") && (e.target.dataset.edit || e.target.dataset.acc || e.target.dataset.charge)) {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".pr,.wc") && (e.target.dataset.edit || e.target.dataset.acc || e.target.dataset.charge)) {
       e.preventDefault();
       e.target.click();
     }

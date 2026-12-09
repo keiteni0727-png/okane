@@ -1286,15 +1286,15 @@ const UI = {};
     b.id = "calc";
     b.setAttribute("role", "group");
     b.setAttribute("aria-label", "電卓");
-    /* 並び：左に数字（3列×4段）、その右に ⌫ C 10% 8%（4段）、右端に ÷ × − + =（5段。= が右下）。20段の格子に置く */
-    const k = (v, l, c, col, row, n) => `<button type="button" tabindex="-1" class="cky${c ? " " + c : ""}" data-cky="${v}" style="grid-area:${row * n + 1}/${col}/span ${n}">${l}</button>`;
+    /* 並び：上の段に 税8% 税10% C ⌫、その下に数字（3列×4段）、数字の右に × ÷ − + =（5つ。= が右下）。25段の格子に置く（上の段と数字は5段ずつ、右の列は4段ずつ） */
+    const k = (v, l, c, col, row, n) => `<button type="button" tabindex="-1" class="cky${c ? " " + c : ""}" data-cky="${v}" style="grid-area:${row}/${col}/span ${n}">${l}</button>`;
     const nums = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "0", "00", "000"];
     b.innerHTML = `<div class="c-h"><span class="c-lab" id="calcLab"></span><button type="button" tabindex="-1" class="u-chip c-auto" id="calcAuto" hidden></button><button type="button" tabindex="-1" class="c-nav" data-cnav="-1" aria-label="前の欄">‹</button><button type="button" tabindex="-1" class="c-nav" data-cnav="1" aria-label="次の欄">›</button></div>
       <div class="c-disp"><div class="c-expr" id="calcExpr"></div><div class="c-res" id="calcRes"></div></div>
       <div class="c-keys">${[
-        ...nums.map((v, i) => k(v, v, "", (i % 3) + 1, Math.floor(i / 3), 5)),
-        k("bs", "⌫", "fn", 4, 0, 5), k("C", "C", "fn", 4, 1, 5), k("t10", "税10%", "tax", 4, 2, 5), k("t8", "税8%", "tax", 4, 3, 5),
-        k("/", "÷", "op", 5, 0, 4), k("*", "×", "op", 5, 1, 4), k("-", "−", "op", 5, 2, 4), k("+", "+", "op", 5, 3, 4), k("=", "=", "eq", 5, 4, 4),
+        k("t8", "税8%", "tax", 1, 1, 5), k("t10", "税10%", "tax", 2, 1, 5), k("C", "C", "fn", 3, 1, 5), k("bs", "⌫", "fn", 4, 1, 5),
+        ...nums.map((v, i) => k(v, v, "", (i % 3) + 1, 6 + Math.floor(i / 3) * 5, 5)),
+        ...[["*", "×"], ["/", "÷"], ["-", "−"], ["+", "+"]].map(([v, l], i) => k(v, l, "op", 4, 6 + i * 4, 4)), k("=", "=", "eq", 4, 22, 4),
       ].join("")}</div>`;
     /* 押しても欄から離れないように（PCで欄の文字入れが続けられるように） */
     b.addEventListener("mousedown", e => e.preventDefault());

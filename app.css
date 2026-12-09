@@ -903,7 +903,7 @@ html.fshopen,html.fshopen body{overflow:hidden}
 #calc .c-expr{font-family:var(--u-num);font-size:var(--fs-xl);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 #calc .c-res{font-family:var(--u-num);font-size:var(--fs-m);font-weight:600;color:var(--u-acct);min-height:17px}
 #calc .c-res:empty{display:none}
-#calc .c-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1.15fr)) repeat(2,minmax(0,1fr));grid-template-rows:repeat(20,minmax(0,1fr));height:228px;gap:0 6px;margin-top:6px}
+#calc .c-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(25,minmax(0,1fr));height:264px;gap:0 6px;margin-top:6px}
 #calc .cky{margin:3px 0;border:0;border-radius:var(--r-m);background:var(--u-chip);color:var(--u-ink);font-family:var(--u-num);font-size:var(--fs-xl);font-weight:600;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
 #calc .cky:active{filter:brightness(.9);transform:scale(.97)}
 #calc .cky.fn{background:var(--u-soft);color:var(--u-sub);font-size:var(--fs-xl)}
@@ -917,11 +917,11 @@ html.fshopen,html.fshopen body{overflow:hidden}
 #calc.pop-m .c-nav{display:none}
 #calc.pop-m .c-disp{min-height:48px}
 #calc.pop-m .c-expr{font-size:var(--fs-xl)}
-#calc.pop-m .c-keys{height:200px}
+#calc.pop-m .c-keys{height:240px}
 #calc.pop-m .cky{font-size:var(--fs-l)}
 #calc.pop-m .cky.tax{font-size:var(--fs-xs)}
 /* モニター：zoom を使うと位置がずれて画面の外に出るので、大きさだけ変える */
-@media (min-width:1600px){#calc.pop-m{width:300px}#calc.pop-m .c-keys{height:220px}#calc.pop-m .cky:not(.tax){font-size:var(--fs-xl)}#calc.pop-m .c-expr{font-size:var(--fs-xl)}}
+@media (min-width:1600px){#calc.pop-m{width:300px}#calc.pop-m .c-keys{height:260px}#calc.pop-m .cky:not(.tax){font-size:var(--fs-xl)}#calc.pop-m .c-expr{font-size:var(--fs-xl)}}
 input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--u-accent) 35%,transparent)!important}
 @media (max-width:899px){
   html.calcopen{--sheetcut:var(--calch,360px)}
@@ -1982,47 +1982,12 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 @media (max-width:699px){.kb #selbar .sbacts{gap:4px}.kb #selbar .sbacts button{padding:9px 2px;font-size:var(--fs-s);letter-spacing:-.02em}.kb #selbar .sbacts .sbdel{padding:9px 10px}}
 
 /* ======================================================================
-   支払い：やること（まだ払っていない支払）。スマホは「やること／一覧」を切り替え、PCは左にやること・右に一覧
+   支払い：この月度の一覧（白い箱に1件1行。上に絞り込みの札と＋ 支払い）
    ====================================================================== */
-.pay .phome{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
-/* やること：灰色の地に白いカード */
-.pay .ptodo{display:flex;flex-direction:column;gap:10px;min-width:0}
-.pay .td-hd{display:flex;align-items:center;gap:10px;min-height:var(--h-s)}
-.pay .td-hd h2{display:none;font-size:var(--fs-l);font-weight:700}
-.pay .td-hd h2 b,.pay .pmode b{font-family:var(--u-num);color:var(--u-sub);font-weight:600}
-.pay .td-hd .u-seg{background:var(--u-strong)}
-.pay .td-hd>.u-btn{margin-left:auto}
-.pay .td-list{display:flex;flex-direction:column;gap:10px}
-.pay .td{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--u-rl);background:var(--u-surface);box-shadow:inset 4px 0 0 var(--td-c,transparent)}
-.pay .td.ng{--td-c:var(--u-danger)}
-.pay .td-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;cursor:pointer}
-.pay .td.sm{flex-direction:row;align-items:center;padding-block:14px}
-.pay .td.sm .td-top{flex:1;align-items:center;min-width:0}
-.pay .td-h{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
-.pay .td-tag{padding:2px 8px;border-radius:var(--r-s);font-size:var(--fs-xs);font-weight:500;white-space:nowrap}
-.pay .td-tag.ng{background:var(--u-danger2);color:var(--u-danger)}
-.pay .td-tag.kari{background:color-mix(in srgb,var(--c-card) 12%,var(--u-surface));color:var(--c-card)}
-.pay .td-tag.fix{background:var(--u-chip);color:var(--u-ink)}
-.pay .td-n{font-size:var(--fs-l);font-weight:700;overflow-wrap:anywhere}
-.pay .td.sm .td-n{font-size:var(--fs-base)}
-.pay .td-s{margin-top:-2px;font-size:var(--fs-xs);color:var(--u-sub)}
-.pay .td-a{font:700 var(--fs-xl)/1.2 var(--u-num);white-space:nowrap}
-.pay .td.sm .td-a{font-size:var(--fs-l)}
-.pay .td-a.kari{color:var(--u-sub)}
-.pay .td-b{display:flex;gap:8px}
-.pay .td-b .u-btn{height:var(--h-m)}
-.pay .td-b .u-btn:first-child{flex:1}
-.pay .td-b .u-btn.txt{padding:0 20px}
-.pay .td.sm>.u-btn{display:none}
-.pay .td-empty{padding:28px 16px;border-radius:var(--u-rl);background:var(--u-surface);color:var(--u-sub);text-align:center;font-size:var(--fs-m)}
-.pay .td-fin{display:flex;align-items:center;gap:6px;padding:6px 6px;border:0;background:none;color:var(--u-sub);font:var(--fs-m)/1.4 var(--u-f);text-align:left;cursor:pointer}
-.pay .td-fin span{flex:1}
-.pay .td-fin b{font-family:var(--u-num);font-weight:500}
 /* 一覧：白い箱に1件1行（記号・名前と小さな説明・金額とボタン） */
 .pay .plist{min-width:0;border-radius:var(--u-rl);background:var(--u-surface);overflow:hidden}
 .pay .pl-hd{display:flex;align-items:center;gap:10px;padding:12px 16px 8px}
-.pay .pl-hd h2{display:none;margin-right:auto;font-size:var(--fs-l);font-weight:700}
-.pay .pl-hd .fchips{display:flex;gap:6px}
+.pay .pl-hd .fchips{display:flex;gap:6px;margin-right:auto}
 .pay .pl-hd .u-chip{border-color:var(--u-line);background:var(--u-surface);font-weight:500}
 .pay .pl-hd .u-chip.on{border-color:var(--u-ink);background:var(--u-ink);color:var(--u-surface)}
 .pay .pl-h{display:flex;align-items:center;gap:6px;padding:12px 16px 4px;font-size:var(--fs-s);font-weight:700}
@@ -2050,21 +2015,14 @@ body:not([data-tab="budget"]) .kb #v-budget{display:none}
 .pay .pl-today{display:flex;align-items:center;gap:10px;margin:2px 16px;color:var(--u-acct);font-size:var(--fs-xs);font-weight:700}
 .pay .pl-today::before,.pay .pl-today::after{content:"";flex:1;height:1.5px;background:var(--u-accent)}
 .pay #cList>.empty{padding:32px 16px}
-/* スマホ：やること／一覧のどちらか */
-.pay #v-home[data-pmode="todo"] .plist,.pay #v-home[data-pmode="list"] .td-list{display:none}
 @media (min-width:900px){
-  .pay .phome{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px}
-  .pay .td-hd .pmode{display:none}
-  .pay .td-hd h2,.pay .pl-hd h2{display:block}
   .pay .pl-hd{padding:16px 20px 8px}
-  .pay #v-home[data-pmode] .plist{display:block}
-  .pay #v-home[data-pmode] .td-list{display:flex}
-  .pay .td.sm>.u-btn{display:inline-flex}
-  .pay .td-fin,.pay .td-done{display:none}
-  /* PC の一覧：日付｜名前（小さな説明）｜状態｜金額 */
-  .pay .pr{grid-template-columns:3.6em minmax(0,1fr) 6em 6.5em;gap:12px;margin:0 20px;padding:10px 0}
+  /* PC の一覧：日付｜名前（小さな説明）｜状態｜金額とボタン */
+  .pay .pr{grid-template-columns:3.6em minmax(0,1fr) 6em 12em;gap:12px;margin:0 20px;padding:10px 0}
   .pay .pr.st-over{margin:0;padding-inline:20px}
-  .pay .pr-i,.pay .pr-s,.pay .pr .u-btn{display:none}
+  .pay .pr-i,.pay .pr-s{display:none}
+  .pay .pr-r{display:grid;grid-template-columns:minmax(0,1fr) 5em;align-items:center;gap:12px}
+  .pay .pr-r .u-btn{grid-column:2;justify-self:end}
   .pay .pr-d{display:block;font-size:var(--fs-m)}
   .pay .pr-m{flex-direction:row;align-items:baseline;gap:6px}
   .pay .pr-note{display:inline;font-size:var(--fs-xs);color:var(--u-sub);white-space:nowrap}
@@ -2099,9 +2057,8 @@ body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb #kbMon,bod
 .kb .km-c{padding:0 2px;border:0;background:none;color:var(--u-band-ink);font:500 var(--fs-s)/1.2 var(--u-f);white-space:nowrap;cursor:pointer}
 /* 帯の数字（のこり など）と画面の切り替え：帯の色を左右いっぱいに広げる。PCは数字の右に切り替え */
 .kb .kbseg-w,.pay .psegw{display:none;background:var(--u-band);color:var(--u-band-ink);box-shadow:0 0 0 100vmax var(--u-band);clip-path:inset(0 -100vmax)}
-body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb .kbseg-w,body:is([data-tab="home"],[data-tab="balance"],[data-tab="plan"]) .pay .psegw{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 16px;margin:0 auto;padding-top:6px;padding-bottom:20px}
-body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb .kbseg-w{padding-bottom:var(--bando)}
-.bhero{flex:1 1 auto;display:flex;align-items:flex-end;gap:10px 28px;min-width:0}
+body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb .kbseg-w,body:is([data-tab="home"],[data-tab="balance"],[data-tab="plan"]) .pay .psegw{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 16px;margin:0 auto;padding-top:6px;padding-bottom:var(--bando)}
+.bhero{flex:1 1 auto;display:flex;align-items:flex-end;gap:10px 28px;min-width:0;line-height:1.5}
 .bhero:empty{display:none}
 .bhero .bh-l{display:flex;flex-direction:column;min-width:0}
 .bhero small{font-size:var(--fs-xs);color:var(--u-band-sub)}
@@ -2111,10 +2068,11 @@ body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb .kbseg-w{p
 .bhero .bh-kv span{display:flex;flex-direction:column}
 .bhero .bh-kv b{font:600 var(--fs-xl)/1.3 var(--u-num)}
 .bhero .bh-add{flex:none;margin-left:auto;border-color:var(--u-band-line);background:none;color:var(--u-band-ink)}
-/* 帯の下の白い箱：家計簿の明細は帯に少し重ねる。支払いは帯の下から */
+/* 帯の高さはどの画面も同じ。白い箱（家計簿・支払いの一覧）は帯に少し重ねる。支払い先・計画（紺のカード）は帯の下から */
 .kb .layout,.pay #payWrap{position:relative}
 body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb .layout{padding-top:0;margin-top:calc(-1 * var(--bandv))}
 .pay section.v2{padding-top:16px}
+.pay #v-home{padding-top:0;margin-top:calc(-1 * var(--bandv))}
 .pay .vplan .goal{margin:0}
 /* 画面の切り替え（家計簿＝明細・予算・グラフ／支払い＝支払い・支払い先・計画）：帯の上の丸い札。選んでいるものはオレンジ */
 .kb .kbseg,.pay .pseg{display:inline-flex;gap:8px;height:var(--h-s)}
