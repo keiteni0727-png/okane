@@ -1067,7 +1067,7 @@ body{background:var(--u-bg);--u-toast-b:24px}
 .kb #list .nobuy{flex:none;height:24px;padding:0 10px;font-size:var(--fs-xs);background:none;border-color:var(--u-line);color:var(--u-sub)}
 .kb #list .nobuy.on{background:var(--u-ink);border-color:var(--u-ink);color:var(--u-surface)}
 /* 買い物なしの日：帯を濃い灰色に、日付は薄く */
-.kb #list .day.nb{background:var(--u-chip)}
+.kb #list .day.nb{background:var(--u-strong)}
 .kb #list .day.nb .dd{color:var(--u-sub)}
 .kb #list .day.gap .dtog{display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .kb #list .it3{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--u-soft);cursor:pointer}
