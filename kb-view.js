@@ -6,6 +6,7 @@ function setTab(t, fromPop) {
   if (t === "pay") t = PAYV.includes(lsRaw(KPAY)) ? lsRaw(KPAY) : "home"; // 支払いは前回の画面（支払い・返済・計画）を開く
   /* 下のメニューは「家計簿」と「支払い」の2つ。ホームと食費の画面はなくした */
   if (t === "dash" || t === "food" || t === "an") t = "list";
+  if (t === "budget" && matchMedia("(min-width:900px)").matches) t = "list"; // PCは明細の右に予算を出すので、予算だけの画面は持たない
   if (t === "rules") {
     openRules();
     return;

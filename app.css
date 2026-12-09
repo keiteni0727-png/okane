@@ -142,7 +142,7 @@ html.pkopen,html.pkopen body{overflow:hidden}
 .kb{font:var(--fs-l)/1.5 var(--u-f)}
 .pay{font-family:var(--u-f);font-size:var(--fs-base);line-height:1.6;color:var(--u-ink)}
 /* 画面の切り替え：body の data-tab で出し分ける */
-body:not([data-tab="list"]) #v-list,body:not([data-tab="graph"]) #v-graph,body:not([data-tab="budget"]) #v-budget,body:not([data-tab="home"]) #v-home,body:not([data-tab="balance"]) #v-balance{display:none}
+body:not([data-tab="list"]) #v-list,body:not([data-tab="graph"]) #v-graph,body:not([data-tab="home"]) #v-home,body:not([data-tab="balance"]) #v-balance{display:none}
 body:not([data-tab="home"]):not([data-tab="balance"]) #payWrap{display:none}
 
 /* ===== 土台 =====
@@ -1871,8 +1871,12 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
    予算（data-tab="budget"・kb-budget.js）
    ====================================================================== */
 .kb #v-budget{display:grid;gap:var(--gap1,12px);align-items:start}
-@media (min-width:900px){.kb #v-budget{grid-template-columns:1fr 1fr}}
-body:not([data-tab="budget"]) .kb #v-budget{display:none}
+/* スマホは予算の画面だけ。PCは明細の右の列に出す（予算の切り替えは出さない） */
+@media (max-width:899px){body:not([data-tab="budget"]) .kb #v-budget{display:none}}
+@media (min-width:900px){
+  body:not([data-tab="list"]) .kb #v-budget,.kb .kbseg [data-tab="budget"]{display:none}
+  body[data-tab="list"] .kb .layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+}
 .kb #v-budget .fd-col{display:grid;gap:var(--gap1,12px);min-width:0}
 .kb #v-budget .card{padding:14px 16px;margin:0}
 .kb #v-budget .card:empty{display:none}
