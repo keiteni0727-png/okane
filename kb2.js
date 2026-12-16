@@ -550,7 +550,7 @@ document.addEventListener("click", e => {
     kx.sdel = null;
     setting.tab = "sub";
     renderSettings();
-    $("rulepanel").scrollTop = 0;
+    scrollTo(0, 0);
     return;
   }
   const b = e.target.closest("#st-kb2 button");

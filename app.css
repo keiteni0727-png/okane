@@ -222,7 +222,6 @@ body:not([data-tab="home"]):not([data-tab="balance"]) #payWrap{display:none}
 .kb .dl.up{color:var(--u-danger)}.kb .dl.eq{color:var(--u-sub)}
 
 /* ポップアップ・通知 */
-.kb #rbk:not([hidden]){position:fixed;inset:0;background:var(--u-scrim);z-index:40}
 .kb .pop:not([hidden]){position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 12px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);max-width:700px;margin:0 auto;overflow:auto;z-index:50;border-radius:var(--r-l);box-shadow:var(--u-shadow)}
 
 /* ===== ヘッダー：3アプリ共通の1行構成 ===== */
@@ -952,17 +951,19 @@ input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-m
 
 /* ===================== 家計簿：日付を全部並べる・日ごとに＋と折りたたみ ===================== */
 
-/* ===================== 設定：エンタメ管理と同じ形（真ん中のパネル・項目の一覧 → 中身の画面） ===================== */
-html.setopen{overflow:hidden}
-.kb #rulepanel.setpanel:not([hidden]){display:flex;flex-direction:column;top:50%;bottom:auto;transform:translateY(-50%);height:min(640px,calc(100% - 48px));max-width:640px;padding:16px 16px 0;overflow:hidden;border:1px solid var(--u-line)}
-.kb #rulepanel .sethd{display:flex;align-items:center;gap:6px;flex:none;padding-bottom:4px}
-.kb #rulepanel .sethd .ptitle{flex:1;min-width:0;font-size:var(--fs-xl);font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kb #rulepanel button.setback{margin-left:-8px}
+/* ===================== 設定：画面の中に出す（項目の一覧 → 中身の画面）。メニューは出したまま =====================
+  紺の帯に見出し（‹・設定・編集）、その下に白い箱（帯に少し重ねる）。家計簿・支払いの中身は隠す（「メニューと紺の帯」） */
+.kb #rulepanel .sethd{display:flex;align-items:center;gap:6px;min-height:var(--h-m);padding:6px 0 var(--bando);background:var(--u-band);color:var(--u-band-ink);box-shadow:0 0 0 100vmax var(--u-band);clip-path:inset(0 -100vmax)}
+.kb #rulepanel .sethd .ptitle{flex:1;min-width:0;font-size:var(--fs-xl);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb #rulepanel button.setback{margin-left:-8px;color:var(--u-band-ink)}
 .kb #rulepanel button.setback[hidden]{display:none}
-.kb #rulepanel button.setx{flex:none}
+.kb #rulepanel button.setedit{border-color:var(--u-band-line);background:none;color:var(--u-band-ink)}
+.kb #rulepanel button.setedit.on{border-color:var(--u-accent);background:var(--u-accent);color:var(--u-on)}
 .kb #rulepanel button.setedit[hidden]{display:none}
-.kb #rulepanel .stbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:0 16px 18px}
+.kb #rulepanel .stbody{position:relative;margin-top:calc(-1 * var(--bandv));padding:6px 16px 18px;border-radius:var(--u-rl);background:var(--u-surface)}
 .kb #rulepanel .stbody>[hidden]{display:none}
+/* スマホは上の帯に「設定」と出るので、一覧の画面では見出しを出さない */
+@media (max-width:899px){.kb #rulepanel .sethd.home .ptitle{visibility:hidden}}
 /* 一覧 */
 .kb .setsec{font-weight:700;color:var(--u-sub);margin:16px 4px 6px}
 .kb .setsec:first-child{margin-top:6px}
@@ -995,9 +996,6 @@ html.setopen{overflow:hidden}
 .kb #rules.setgrp{border:0;background:none;overflow:visible}
 .kb #rulepanel .rform{margin-top:14px}
 .kb #rulepanel #pmsg:empty,.kb #rulepanel #mmsg:empty{display:none}
-@media (max-width:899px){
-  .kb #rulepanel.setpanel:not([hidden]){left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));height:min(720px,calc(100% - 40px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}
-}
 
 /* ---------- 今月の支払い：PC向けの表表示（スマホは従来のカード表示） ---------- */
 
@@ -2062,8 +2060,9 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 
 /* ======================================================================
    メニューと紺の帯（2026-12 D改。メニュー・上の帯・切り替え・月度の指定はここだけ）
-   ・PC（900px以上）：上の帯の左に 家計簿｜支払い の切り替え、右に月度・保存の状態・設定・表示の切り替え（左のメニューは持たない）
-   ・スマホ：画面の下に浮いた紺のドック（家計簿・支払い・設定）。追加ボタンは画面ごとに意味が違うのでメニューには置かない
+   ・PC（900px以上）：上の帯の左に 家計簿｜支払い の切り替え、右に月度・保存の状態・設定（左のメニューは持たない）
+   ・スマホ：画面の下に浮いた紺のドック（家計簿・支払い）。設定は上の帯の右。追加ボタンは画面ごとに意味が違うのでメニューには置かない
+   ・表示（ライト・ダーク）の切り替えは設定の中だけ
    ・紺の帯：上の帯（今いるまとまり・表示の切り替え）→ 画面の切り替えと月度 →（支払いは のこり などの数字）。
      帯の下の端に最初の白い箱を少し重ねる（--bando 帯の下の余白・--bandv 重ねる量）
    ====================================================================== */
@@ -2077,7 +2076,10 @@ body::before{background:var(--u-band)}
 .kb .hcur .mic{display:grid;place-items:center;width:22px;height:22px;color:var(--u-accent)}
 .kb .hcur .mic svg{width:20px;height:20px}
 .kb .appbar #saveSt{display:none}
-.kb .appbar .hthm{flex:none;background:var(--u-band2);color:var(--u-band-sub)}
+/* 設定（⚙）：どの幅でも上の帯の右。開いている間は橙 */
+.kb .appbar .hgear{display:grid;flex:none;background:var(--u-band2);color:var(--u-band-sub)}
+.kb .appbar .hgear svg{width:18px;height:18px}
+.kb .appbar .hgear[aria-pressed="true"]{background:var(--u-accent);color:var(--u-on)}
 .kb .hmon{display:none;align-items:center;gap:6px}
 body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb #kbMon,body[data-tab="home"] .kb #pyMon{display:flex}
 .kb .km-b{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--u-band2);color:var(--u-band-ink);font:var(--fs-base)/1 var(--u-f);cursor:pointer}
@@ -2086,6 +2088,8 @@ body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb #kbMon,bod
 /* 帯の数字（のこり など）と画面の切り替え：帯の色を左右いっぱいに広げる。PCは数字の右に切り替え */
 .kb .kbseg-w,.pay .psegw{display:none;background:var(--u-band);color:var(--u-band-ink);box-shadow:0 0 0 100vmax var(--u-band);clip-path:inset(0 -100vmax)}
 body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb .kbseg-w,body:is([data-tab="home"],[data-tab="balance"],[data-tab="plan"]) .pay .psegw{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 16px;margin:0 auto;padding-top:6px;padding-bottom:var(--bando)}
+/* 設定を開いている間は、家計簿・支払いの中身（帯の数字・切り替え・月度・一覧）を隠す */
+html.setopen body :is(.kb .kbseg-w,.pay .psegw,.kb .layout,.pay #payWrap,.kb #kbMon,.kb #pyMon){display:none}
 .bhero{flex:1 1 auto;display:flex;align-items:flex-end;gap:10px 28px;min-width:0;line-height:1.5}
 .bhero:empty{display:none}
 .bhero .bh-l{display:flex;flex-direction:column;min-width:0}
@@ -2115,8 +2119,8 @@ body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb .layout{pa
   .bhero .bh-add{align-self:flex-start}
   .bhero:has(.bh-add) .bh-kv{display:none}
 }
-/* PC：上の帯の左に 家計簿｜支払い の切り替えと、右に設定（左のメニューは持たない）。スマホは帯にまとまりの名前だけ */
-.kb .htab,.kb .appbar .hgear{display:none}
+/* PC：上の帯の左に 家計簿｜支払い の切り替え（左のメニューは持たない）。スマホは帯にまとまりの名前 */
+.kb .htab{display:none}
 @media (min-width:900px){
   .kb .hcur{display:none}
   .kb .htab{display:inline-flex;gap:4px;margin-right:auto;padding:4px;border-radius:var(--r-full);background:var(--u-band2)}
@@ -2124,9 +2128,6 @@ body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb .layout{pa
   .kb .htab svg{width:16px;height:16px}
   .kb .htab button:hover{color:var(--u-band-ink)}
   .kb .htab button[aria-current="page"]{background:var(--u-band-ink);color:var(--u-band)}
-  .kb .appbar .hgear{display:grid;flex:none;background:var(--u-band2);color:var(--u-band-sub)}
-  .kb .appbar .hgear svg{width:18px;height:18px}
-  .kb .appbar .hgear[aria-pressed="true"]{background:var(--u-accent);color:var(--u-on)}
   .kb .appbar #saveSt{display:inline-flex;margin-left:6px;color:var(--u-band-sub);font-size:var(--fs-xs)}
 }
 /* スマホ：下に浮いたドック */
@@ -2138,9 +2139,9 @@ body:is([data-tab="list"],[data-tab="graph"],[data-tab="budget"]) .kb .layout{pa
   .u-app .tabbar{pointer-events:auto;flex:0 1 420px;display:flex;gap:4px;padding:6px;border-radius:22px;background:var(--rail);box-shadow:0 10px 28px rgba(0,0,0,.28)}
   .u-app .tabbar button{flex:1;height:calc(var(--tbh) - 12px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;border:0;border-radius:16px;background:none;color:var(--rail-ink);font:700 var(--fs-xs)/1 var(--u-f);cursor:pointer}
   .u-app .tabbar svg{width:22px;height:22px}
-  .u-app .tabbar button[aria-current="page"],.u-app .tabbar button[aria-pressed="true"]{background:var(--u-accent);color:var(--u-on)}
+  .u-app .tabbar button[aria-current="page"]{background:var(--u-accent);color:var(--u-on)}
   /* シート・選択の一覧・電卓・選択中のバーを出しているときは隠す */
-  body:has(#sheetHost .scrim) .u-app .tbwrap,html.pkopen .u-app .tbwrap,html.calcopen .u-app .tbwrap,html.ieopen .u-app .tbwrap,html.fshopen .u-app .tbwrap,html.setopen .u-app .tbwrap,body.sel .u-app .tbwrap{display:none}
+  body:has(#sheetHost .scrim) .u-app .tbwrap,html.pkopen .u-app .tbwrap,html.calcopen .u-app .tbwrap,html.ieopen .u-app .tbwrap,html.fshopen .u-app .tbwrap,body.sel .u-app .tbwrap{display:none}
 }
 /* トップへ戻る・通知・選択中のバーの位置（メニューの上） */
 body.sel{--u-toast-b:150px}

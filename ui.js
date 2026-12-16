@@ -739,7 +739,6 @@ document.addEventListener("pointercancel", gripEnd);
   U.TOUCH        … 指で操作する端末か（スマホ・iPad）
   U.sheetMode()  … 下から出すシートの形にする画面幅か（スマホ）。U.noSheet を true にしたアプリは、スマホでも欄のすぐ下に出す
   U.lock(on)     … シートなどを開いている間、後ろの画面をスクロールさせない（iPhoneでも効くよう body を固定）。U.lockY は固定前の位置
-  表示の切り替えボタン（#hTheme）… 自動 → ライト → ダーク → 自動。押したときの処理とアイコンはここで行う
   U.pick         … プルダウン（select）を開くと、端末標準ではなく同じ見た目の一覧を出す。スマホは下から、PCは欄のすぐ下
     U.pick.close() … 開いている一覧を閉じる
     U.pick.onOpen  … 一覧を開く直前に呼ぶ関数（ほかの部品を閉じるときに使う）
@@ -768,31 +767,6 @@ U.lock = on => {
     scrollTo(0, y);
   }
 };
-
-/* ---------- 表示の切り替えボタン ---------- */
-(() => {
-  const IC = {
-    auto: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>`,
-    light: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`,
-    dark: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>`,
-  };
-  const paint = () =>
-    document.querySelectorAll("#hTheme").forEach(b => {
-      const v = U.theme();
-      b.innerHTML = IC[v];
-      b.setAttribute("aria-label", `表示：${U.THEME_NAME[v]}（押すと切り替え）`);
-      b.title = `表示：${U.THEME_NAME[v]}`;
-    });
-  document.addEventListener("u-theme", paint);
-  document.addEventListener("click", e => {
-    if (!e.target.closest || !e.target.closest("#hTheme")) return;
-    const nx = { auto: "light", light: "dark", dark: "auto" }[U.theme()];
-    U.setTheme(nx);
-    U.toast(`表示：${U.THEME_NAME[nx]}`);
-  });
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", paint);
-  else paint();
-})();
 
 /* ---------- プルダウン：選択の一覧 ----------
    使いにくくならない工夫：

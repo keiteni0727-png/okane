@@ -257,13 +257,9 @@ function clickHeader(t, d) {
     setBarMonth(shiftM(barMonth(), t.id === "mprev" ? -1 : 1));
   } else if (t.id === "mcur") {
     setBarMonth(thisPeriod());
-  } else if (t.id === "hTheme") {
-    /* 表示の切り替えは共通部品（u-ui.js）が行う */
-  } else if (t.id === "hgear" || t.id === "tbgear") {
+  } else if (t.id === "hgear") {
     if ($("rulepanel").hidden) openRules();
     else closePanels();
-  } else if (t.id === "rclose" || t.id === "rbk") {
-    closePanels();
   } else if (t.id === "syncnow") {
     U.sync.retry();
   } else return false;
@@ -375,7 +371,7 @@ function clickSetPage(t, d) {
   setting.colorOf = -1;
   setting.edit = { master: false, paym: false };
   renderSettings();
-  $("stBody").scrollTop = 0;
+  scrollTo(0, 0);
   return true;
 }
 /* 設定：マスタ */

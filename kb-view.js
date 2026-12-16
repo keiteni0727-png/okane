@@ -47,25 +47,29 @@ function markTabs(t) {
 /* 左メニューの分類の項目（家計簿＝明細・グラフ／支払い管理＝今月の支払い・借入・返済）をたたむ／開く。印はエンタメ管理と同じ「›」 */
 /* （左メニューの分類のたたみは、メニューを4つに並べ直したのでなくした） */
 function gearPressed(v) {
-  ["hgear", "tbgear"].forEach(id => $(id).setAttribute("aria-pressed", v));
+  $("hgear").setAttribute("aria-pressed", v);
 }
-/* 設定：スマホ・PCとも真ん中に出すパネル。page を渡すとその画面から開く（エンタメ管理と同じ形） */
+/* 設定：画面の中に出す（家計簿・支払いの中身の代わりに。メニューは出したまま）。page を渡すとその画面から開く。
+   メニュー（家計簿・支払い）を押すと閉じてその画面へ、⚙ をもう一度押すと前の画面に戻る */
 function openRules(page) {
-  closePanels();
   setting.tab = page || "home";
   setting.edit = { master: false, paym: false };
-  const de = document.documentElement;
   $("rulepanel").hidden = false;
-  $("rbk").hidden = false;
-  de.classList.add("setopen");
+  document.documentElement.classList.add("setopen");
   gearPressed("true");
+  document.querySelectorAll(".htab [data-tab], .tabbar [data-tab]").forEach(b => b.removeAttribute("aria-current"));
+  const hc = $("hcur");
+  if (hc) hc.innerHTML = `<span class="mic" aria-hidden="true">${$("hgear").innerHTML}</span><span class="hname">設定</span>`;
   renderSettings();
+  scrollTo(0, 0);
 }
 function closePanels() {
+  if ($("rulepanel").hidden) return;
   $("rulepanel").hidden = true;
-  $("rbk").hidden = true;
   document.documentElement.classList.remove("setopen");
   gearPressed("false");
+  markTabs(view.tab);
+  scrollTo(0, 0);
 }
 
 /* ---------- 全体・メッセージ ---------- */
@@ -671,6 +675,7 @@ function renderSettings() {
   const pg = SET_PG[setting.tab] ? setting.tab : "home";
   $("stTitle").textContent = pg === "sub" ? `中分類（${kx.subOf}）` : SET_PG[pg];
   document.querySelector("#rulepanel .setback").hidden = pg === "home";
+  document.querySelector("#rulepanel .sethd").classList.toggle("home", pg === "home");
   document.querySelector("#rulepanel .setback").dataset.stab = pg === "sub" ? kx.subK : "home"; // 中分類からは分類（支払い方法）に戻る
   const ek = SET_EDIT[pg] || "";
   const eb = $("stEdit");
