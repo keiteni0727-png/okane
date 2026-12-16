@@ -1932,23 +1932,9 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 .kb #v-budget .bg-er .fd-in input{font-size:var(--fs-l)!important;text-align:right;font-family:var(--u-num)}
 .kb #v-budget .bg-er .u-btn{flex:none;min-width:0;padding:0 8px}
 .kb #v-budget .bg-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
-.kb #v-budget .bg-card{padding:10px 0 12px;border-bottom:1px solid var(--u-line)}
-.kb #v-budget .bg-card:last-of-type{border-bottom:0}
-.kb #v-budget .bg-ch{display:flex;align-items:center;gap:10px}
-.kb #v-budget .bg-ch .cell small{font-size:var(--fs-xs)}
-.kb #v-budget .bg-cn{margin-top:8px;align-items:baseline}
-.kb #v-budget .bg-cn b{font-size:var(--fs-base)}
-.kb #v-budget .bg-card .fd-big{margin-top:6px}
-.kb #v-budget .bg-bills{margin:8px 0;padding:10px 12px;border-radius:var(--r-m);background:var(--u-chip);font-size:var(--fs-s)}
-.kb #v-budget .bg-bl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0}
-.kb #v-budget .bg-bl span{display:flex;flex-direction:column}
-.kb #v-budget .bg-bl small{font-size:var(--fs-xs)}
 
 /* 家計簿の画面の切り替え（明細・予算・食費・グラフ）：スマホでは4つを等分 */
 
-.kb #v-budget .bg-cl{display:flex;flex-direction:column}
-.kb #v-budget .bg-cl small{font-size:var(--fs-xs);font-weight:600}
-.kb #v-budget .bg-cn .num{white-space:nowrap}
 .kb #v-budget .bg-en .lnk{padding:0;font-size:inherit}
 
 /* ===== 毎月決まって出るお金・家計簿の書き出し（kb2.js）・明細の「仮」 ===== */
@@ -2008,33 +1994,34 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 .pay .pl-h small{font-family:var(--u-num);font-size:var(--fs-xs);font-weight:500;color:var(--u-sub)}
 .pay .pl-h.ng{color:var(--u-danger)}
 .pay .pl-fold{margin-top:6px;border-top:8px solid var(--u-bg);padding-top:14px}
-/* 日付の帯：家計簿の日付の行と同じ薄い帯。今日は橙、期日を過ぎた未払のある日は赤 */
-.pay .pl-day{display:flex;align-items:baseline;gap:6px;margin:10px 10px 0;padding:6px 10px;border-radius:var(--r-m);background:var(--u-soft);font-size:var(--fs-s);color:var(--u-sub)}
+/* 日付の帯：家計簿の日付の行と同じ薄い帯（左に折りたたみの印。押すとその日をたたむ）。今日は橙、期日を過ぎた未払のある日は赤 */
+.pay .pl-day{display:flex;align-items:center;gap:6px;margin:12px 10px 0;padding:6px 10px;border-radius:var(--r-m);background:var(--u-soft);font-size:var(--fs-s);color:var(--u-sub);cursor:pointer}
 .pay .pl-day b{font-size:var(--fs-m);color:var(--u-ink)}
+.pay .pl-day .pl-n{margin-left:4px}
 .pay .pl-rel{margin-left:auto;font-weight:700}
 .pay .pl-day.today{background:var(--u-accent2)}
 .pay .pl-day.today :is(b,.pl-rel){color:var(--u-acct)}
 .pay .pl-day.over{background:var(--u-danger2)}
 .pay .pl-day.over :is(b,.pl-rel){color:var(--u-danger)}
-.pay .pr{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;margin:0 16px;padding:10px 0;border-top:1px solid var(--u-line);cursor:pointer}
-.pay :is(.pl-day,.pl-h,.pl-today)+.pr{border-top:0}
-.pay .pr-i{display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r-m);background:var(--pr-bg,var(--u-chip));color:var(--pr-c,var(--u-sub));font-size:var(--fs-s);font-weight:700}
-.pay .pr.virt .pr-i{background:none;box-shadow:inset 0 0 0 1.5px var(--pr-c);border-radius:var(--r-m)}
+/* 支払の行：行ごと状態の色（左に色の線・薄い色の地） */
+.pay .pl-rows{display:flex;flex-direction:column;gap:4px;margin:6px 10px 0}
+.pay .pr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;border-left:4px solid var(--pr-c);border-radius:var(--r-m);background:color-mix(in srgb,var(--pr-c) 8%,var(--u-surface));cursor:pointer}
+.pay .pr.virt{border-left-style:dashed;background:var(--u-surface);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pr-c) 30%,transparent)}
 .pay .pr-st{display:none}
 .pay .pr-m{display:flex;flex-direction:column;gap:2px;min-width:0}
 .pay .pr-nl{display:flex;align-items:center;gap:6px;min-width:0}
-.pay .pr-n{min-width:0;font-size:var(--fs-base);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pay .pr-tag{flex:none;padding:1px 7px;border-radius:var(--r-s);background:var(--pr-bg);color:var(--pr-c);font-size:var(--fs-xs);font-weight:700}
+.pay .pr-n{min-width:0;font-size:var(--fs-base);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pay .pr-tag{flex:none;padding:1px 7px;border-radius:var(--r-s);background:color-mix(in srgb,var(--pr-c) 16%,var(--u-surface));color:var(--pr-c);font-size:var(--fs-xs);font-weight:700}
 .pay .pr-s{font-size:var(--fs-xs);color:var(--u-sub)}
 .pay .pr-r{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .pay .pr-a{font:700 var(--fs-l)/1.2 var(--u-num)}
 .pay .pr .u-btn{height:30px;padding:0 12px}
-/* 状態の色：期日超過＝赤（行も薄い赤）、延滞（期日を移した）＝黄、未払・仮＝青、済＝緑、翌月へ延滞・スキップ＝灰 */
-.pay .pr.st-over{--pr-bg:var(--u-danger2);--pr-c:var(--u-danger);margin:0;padding-inline:16px;background:color-mix(in srgb,var(--u-danger2) 60%,var(--u-surface))}
-.pay .pr.st-late{--pr-bg:var(--u-warn2);--pr-c:var(--u-warn)}
-.pay .pr:is(.st-kari,.st-plan){--pr-bg:color-mix(in srgb,var(--c-card) 12%,var(--u-surface));--pr-c:var(--c-card)}
-.pay .pr.st-paid{--pr-bg:var(--u-ok2);--pr-c:var(--u-ok)}
-.pay .pr:is(.st-skip,.st-def){--pr-bg:var(--u-chip);--pr-c:var(--u-sub)}
+/* 状態の色：期日超過＝赤・延滞（期日を移した）＝黄・未払と仮＝青・済＝緑・翌月へ延滞とスキップ＝灰 */
+.pay .pr.st-over{--pr-c:var(--u-danger);background:color-mix(in srgb,var(--u-danger) 12%,var(--u-surface))}
+.pay .pr.st-late{--pr-c:var(--u-warn)}
+.pay .pr:is(.st-kari,.st-plan){--pr-c:var(--c-card)}
+.pay .pr.st-paid{--pr-c:var(--u-ok)}
+.pay .pr:is(.st-skip,.st-def){--pr-c:var(--u-sub)}
 .pay .pr:is(.st-paid,.st-skip,.st-def) .pr-a{color:var(--u-sub);font-weight:500}
 .pay .pr:is(.st-skip,.st-def) .pr-n{color:var(--u-sub)}
 .pay .pr.st-skip .pr-a{text-decoration:line-through}
@@ -2044,15 +2031,12 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 @media (min-width:900px){
   .pay .pl-hd{padding:16px 20px 8px}
   .pay .pl-day{margin-inline:14px}
-  /* PC の一覧：記号｜名前（札と小さな説明）｜状態｜金額とボタン */
-  .pay .pr{grid-template-columns:30px minmax(0,1fr) 8em 12em;gap:12px;margin:0 20px;padding:8px 0}
-  .pay .pr.st-over{margin:0;padding-inline:20px}
-  .pay .pr-i{width:30px;height:30px}
+  /* PC の一覧：名前（小さな説明）｜状態｜金額とボタン */
+  .pay .pl-rows{margin-inline:14px}
+  .pay .pr{grid-template-columns:minmax(0,1fr) 8em 12em;padding:8px 14px}
   .pay .pr-tag{display:none}
   .pay .pr-m{flex-direction:row;align-items:baseline;gap:8px}
-  .pay .pr-st{display:block;justify-self:start}
-  .pay .pr-st:not(:empty){padding:1px 8px;border-radius:var(--r-s);background:var(--pr-bg);color:var(--pr-c);font-size:var(--fs-xs);font-weight:700}
-  .pay .pr.st-paid .pr-st{font-weight:500}
+  .pay .pr-st{display:block;justify-self:start;padding:1px 8px;border-radius:var(--r-s);background:color-mix(in srgb,var(--pr-c) 16%,var(--u-surface));color:var(--pr-c);font-size:var(--fs-xs);font-weight:700}
   .pay .pr-r{display:grid;grid-template-columns:minmax(0,1fr) 5em;align-items:center;gap:12px}
   .pay .pr-r .u-btn{grid-column:2;justify-self:end}
   .pay .pr-a{font-size:var(--fs-base);text-align:right}
@@ -2095,7 +2079,7 @@ html.setopen body :is(.kb .kbseg-w,.pay .psegw,.kb .layout,.pay #payWrap,.kb #kb
 .bhero .bh-l{display:flex;flex-direction:column;min-width:0}
 .bhero small{font-size:var(--fs-xs);color:var(--u-band-sub)}
 .bhero .bh-big{font:700 var(--fs-3xl)/1.1 var(--u-num);letter-spacing:-.01em}
-.bhero .bh-big.ng{color:#ffb4a9}
+.bhero :is(.bh-big,.bh-kv b).ng{color:#ffb4a9}
 .bhero .bh-kv{display:flex;gap:24px}
 .bhero .bh-kv span{display:flex;flex-direction:column}
 .bhero .bh-kv b{font:600 var(--fs-xl)/1.3 var(--u-num)}

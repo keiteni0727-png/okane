@@ -104,14 +104,14 @@ function renderKbMon() {
   if (view.month < FIN.KB_MIN) view.month = FIN.KB_MIN;
   const isCur = view.month === cur;
   el.innerHTML = `<button type="button" class="km-b" data-kbm="prev" aria-label="前の月度"${view.month <= FIN.KB_MIN ? " disabled" : ""}>‹</button><button type="button" class="km-c" data-kbm="now" aria-label="いまの月度へ">${FIN.periodLabel(view.month).replace(/^\d+年/, "")}の生活費</button><button type="button" class="km-b" data-kbm="next" aria-label="次の月度"${isCur ? " disabled" : ""}>›</button>`;
-  /* 帯の数字：予算があれば のこり（予算 − 使った）、なければ使った額 */
+  /* 帯の数字：大きく使った額（この月度の合計）。予算があれば横に 予算ののこり（予算 − 予算のある分類で使った額） */
   const g = budgetData(view.month),
     [ps, pe] = FIN.periodRange(view.month),
     used = sumOf(items.filter(i => inPeriod(i.date, view.month))),
     rest = g.B - g.V;
-  $("kbHero").innerHTML = g.has
-    ? `<div class="bh-l"><small>のこり（${md(ps)}〜${md(pe)}）</small><b class="bh-big num${rest < 0 ? " ng" : ""}">${yen(rest)}</b></div><div class="bh-kv"><span><small>使った</small><b class="num">${yen(used)}</b></span></div>`
-    : `<div class="bh-l"><small>使った（${md(ps)}〜${md(pe)}）</small><b class="bh-big num">${yen(used)}</b></div>`;
+  $("kbHero").innerHTML = `<div class="bh-l"><small>使った（${md(ps)}〜${md(pe)}）</small><b class="bh-big num">${yen(used)}</b></div>${
+    g.has ? `<div class="bh-kv"><span><small>予算ののこり</small><b class="num${rest < 0 ? " ng" : ""}">${yen(rest)}</b></span><span><small>予算</small><b class="num">${yen(g.B)}</b></span></div>` : ""
+  }`;
 }
 function render(fromAll) {
   renderMonthBar();

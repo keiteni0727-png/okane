@@ -771,12 +771,14 @@
   const FILTER_FN = { unpaid: i => i.status === "planned", paid: i => i.status === "paid" };
   const WIDE = matchMedia("(min-width:900px)");
   WIDE.addEventListener("change", () => S.view === "home" && render());
-  /* 日付の帯：その日の支払（x の並び）の上に出す */
+  /* 日付の帯：その日の支払（x の並び）の上に出す。押すとその日をたたむ（たたんだ日は件数を出す。端末に保存） */
+  const dayKey = d => "pday:" + d;
   function dayBand(d, xs, t) {
     const n = daysBetween(d < t ? d : t, d < t ? t : d);
     const over = d < t && xs.some(x => !x.def && x.i.status === "planned");
     const rel = d === t ? "今日" : d > t ? `あと${n}日` : over ? `${n}日すぎ` : "";
-    return `<div class="pl-day${d === t ? " today" : over ? " over" : ""}"><b class="num">${md(d)}</b><small>${wd(d)}</small>${rel ? `<span class="pl-rel">${rel}</span>` : ""}</div>`;
+    const f = isF(dayKey(d));
+    return `<div class="pl-day fh${d === t ? " today" : over ? " over" : ""}" data-f2="${dayKey(d)}" role="button" tabindex="0" aria-expanded="${!f}">${FIC(f)}<b class="num">${md(d)}</b><small>${wd(d)}</small>${f ? `<small class="pl-n">${xs.length}件</small>` : ""}${rel ? `<span class="pl-rel">${rel}</span>` : ""}</div>`;
   }
   /* 日付ごとにまとめて帯と行を出す */
   const byDay = (xs, t) => {
@@ -785,7 +787,7 @@
       const d = xs[k].d;
       const g = [];
       while (k < xs.length && xs[k].d === d) g.push(xs[k++]);
-      h += dayBand(d, g, t) + g.map(x => rowHTML(x.i, x.def)).join("");
+      h += dayBand(d, g, t) + (isF(dayKey(d)) ? "" : `<div class="pl-rows">${g.map(x => rowHTML(x.i, x.def)).join("")}</div>`);
     }
     return h;
   };
@@ -844,7 +846,7 @@
     const n = a ? a.name + (isPrepay(i) ? " 繰上げ返済" : "") : i.name || "支払";
     return i.kind === "late" && dueOf(i) && !noDue ? `${n}(${md(dueOf(i))})` : n;
   };
-  /* 支払の行：記号（超・延・見・仮・未・済・ス・→）｜名前と札（期日超過・延滞・翌月へ）と小さな説明｜状態（PC）｜金額とボタン。
+  /* 支払の行：行ごと状態の色（左に色の線・薄い色の地）。名前と状態の札（スマホ。PCは状態の列）と小さな説明｜金額とボタン。
      日付は上の帯に出す。def＝期日の月度に出す「翌月へ延滞」の行 */
   function rowHTML(i, def) {
     const t = today(),
@@ -852,20 +854,18 @@
       over = !def && i.status === "planned" && i.date < t,
       virt = /^v-/.test(i.id);
     const st = def ? "def" : i.status === "paid" ? "paid" : i.status === "skipped" ? "skip" : over ? "over" : late ? "late" : isKari(i) ? "kari" : "plan";
-    const ic = { def: "→", paid: "済", skip: "ス", over: late ? "延" : "超", late: "延", kari: virt ? "見" : "仮", plan: "未" }[st];
-    const lbl = { def: "翌月へ延滞", paid: "済", skip: "スキップ", over: late ? "延滞・期日超過" : "期日超過", late: "延滞", kari: virt ? "見込み" : "仮", plan: "未払" }[st];
-    /* 目立たせる札（スマホは名前の横に出す。PC は状態の列） */
-    const tag = st === "over" || st === "late" || st === "def" ? `<span class="pr-tag">${lbl}</span>` : "";
+    const lbl = { def: "翌月へ延滞", paid: "支払済", skip: "スキップ", over: late ? "延滞・期日超過" : "期日超過", late: "延滞", kari: virt ? "見込み" : "仮", plan: "未払" }[st];
+    /* 状態の札（スマホは名前の横。PC は状態の列） */
+    const tag = `<span class="pr-tag">${lbl}</span>`;
     const sub = [
       def ? `${md(i.date)}に払う` : late && dueOf(i) ? `${md(dueOf(i))}の分` : "",
       def ? "" : i.method && esc(i.method),
       i.status === "paid" && i.paidDate && i.paidDate !== i.date ? `${md(i.paidDate)}に支払` : "",
-      st === "kari" ? lbl : "",
     ]
       .filter(Boolean)
       .join("・");
     const btn = def || i.status !== "planned" ? "" : isKari(i) && !over ? `<button type="button" class="u-btn sm" data-fix="${i.id}">確定</button>` : `<button type="button" class="u-btn sm${over ? " pri" : ""}" data-pay="${i.id}">支払う</button>`;
-    return `<div class="pr st-${st}${virt ? " virt" : ""}" data-edit="${i.id}" role="button" tabindex="0"><span class="pr-i" aria-hidden="true">${ic}</span><span class="pr-m"><span class="pr-nl"><b class="pr-n">${esc(nameOf(i, true))}</b>${tag}</span>${sub ? `<small class="pr-s">${sub}</small>` : ""}</span><span class="pr-st">${st === "kari" || st === "plan" ? "" : lbl}</span><span class="pr-r"><b class="pr-a num">${(amtOf(i) || 0).toLocaleString("ja-JP")}</b>${btn}</span></div>`;
+    return `<div class="pr st-${st}${virt ? " virt" : ""}" data-edit="${i.id}" role="button" tabindex="0"><span class="pr-m"><span class="pr-nl"><b class="pr-n">${esc(nameOf(i, true))}</b>${tag}</span>${sub ? `<small class="pr-s">${sub}</small>` : ""}</span><span class="pr-st">${lbl}</span><span class="pr-r"><b class="pr-a num">${(amtOf(i) || 0).toLocaleString("ja-JP")}</b>${btn}</span></div>`;
   }
 
   /* ---------- 借入・返済：完済への道のり（いちばん上の大きな帯） ---------- */
@@ -2612,7 +2612,7 @@
     const [y, m] = ym.split("-").map(Number);
     return `${ym}-${pad(Math.min(day, daysIn(y, m)))}`;
   };
-  /* カードの締めの区切りはここだけで決める（家計簿の予算・使いすぎ防止も FIN.pay.cycleOf を使う）
+  /* カードの締めの区切りはここだけで決める（家計簿のつなぎ先の当月利用分も FIN.pay.cycleOf を使う）
      date を含む締めの区切り {start, end（締め日）, pay（その分を払う日）} */
   function cycleOf(a, date) {
     const ym = ymOf(date);

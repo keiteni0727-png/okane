@@ -1,8 +1,6 @@
-/* ===================== 家計簿：予算（分類ごとの予算・クレカの使いすぎ防止） =====================
+/* ===================== 家計簿：予算（分類ごとの予算） =====================
   ・分類ごとに月度の予算を決めると、使った額・残り・今日から1日に使える額を出す（マスタの分類に b として保存）
-  ・カード：支払いの画面の支払い先で締め日・支払日・上限を決め、家計簿の設定で支払い方法をその支払い先につなぐと、
-    今回の締めまでに使った額（＝次の支払いの当月利用分になる額）と、上限まで1日にいくら使えるかを出す（家計簿の側はつなぐだけ）
-  ・入力欄の下と保存したときの知らせにも、その分類の残り・カードの上限までの残りを出す
+  ・入力欄の下と保存したときの知らせにも、その分類の残りを出す
   kb.js / kb-view.js の関数（items・MASTER・save・render など）をそのまま使う */
 
 const budget = { edit: false }; // 予算を書きかえ中か
@@ -10,46 +8,6 @@ const budget = { edit: false }; // 予算を書きかえ中か
 /* ---------- 取り出し ---------- */
 const catEntry = n => MASTER.cats.find(x => x.n === n);
 const budgetOf = c => catEntry(c)?.b || 0;
-/* カード＝締め日のある支払い先のうち、家計簿の支払い方法をつないだもの {id, name, close, off, pay} */
-const useCards = () => ((FIN.pay.useAccs && FIN.pay.useAccs()) || []).filter(a => linksOf(a.id).length);
-const cardById = id => (id && useCards().find(a => a.id === id)) || null;
-const cardOfItem = i => (i ? cardById(linkOf(i)) : null);
-
-/* ---------- 日付 ---------- */
-const addDays = (d, n) => FIN.ds(new Date(FIN.pd(d).getTime() + n * 864e5));
-const dayDiff = (a, b) => Math.round((FIN.pd(b) - FIN.pd(a)) / 864e5);
-const dayLabel = d => (d >= 31 ? "末日" : d + "日");
-
-/* ---------- カード：締めの区切り ----------
-  date を含む締めの区切り {start, end（締め日）, pay（その分を払う日）} */
-function cardCycle(c, date) {
-  return FIN.pay.cycleOf(c.id, date); // 締めの区切りは支払いの側（pay.js cycleOf）だけで決める
-}
-/* カードの数字：今回の締めまで・まだ払っていない締めた分 */
-function cardData(id, extra = 0) {
-  const c = cardById(id);
-  if (!c) return null;
-  const n = c.name;
-  const td = today(),
-    mine = items.filter(i => linkOf(i) === id),
-    usedIn = cy => sumOf(mine.filter(i => i.date >= cy.start && i.date <= cy.end));
-  const cur = cardCycle(c, td);
-  const used = usedIn(cur) + extra,
-    days = dayDiff(cur.start, cur.end) + 1,
-    done = dayDiff(cur.start, td) + 1,
-    left = days - done + 1; // 今日を入れた締めまでの日数
-  const proj = Math.round((used / done) * days);
-  /* 締めたがまだ払っていない分（翌々月払いなら2回分のこともある） */
-  const bills = [];
-  let cy = cardCycle(c, addDays(cur.start, -1));
-  for (let k = 0; k < 3 && cy.pay >= td; k++) {
-    bills.unshift({ ...cy, v: usedIn(cy) });
-    cy = cardCycle(c, addDays(cy.start, -1));
-  }
-  const prev = cardCycle(c, addDays(cur.start, -1));
-  return { id, n, c, cur, used, days, done, left, proj, bills, prevUsed: usedIn(prev) };
-}
-
 /* ---------- 分類の予算 ---------- */
 function budgetData(p = view.month) {
   const
@@ -106,12 +64,6 @@ function budgetHintHTML() {
         : `<span class="bad">${esc(x.category)}の予算を <b class="num">${yen(-rest)}</b> 超えます</span>`,
     );
   }
-  /* カード：今回の締めの分に入るときだけ */
-  const cc = cardOfItem(x),
-    cyc = cc && cardCycle(cc, today()),
-    inCyc = d => !!cyc && d >= cyc.start && d <= cyc.end;
-  const cd = inCyc(x.date) ? cardData(cc.id, a - sumOf(origs.filter(i => linkOf(i) === cc.id && inCyc(i.date)))) : null;
-  if (cd) out.push(`<span>💳 ${esc(cd.n)} 今回 <b class="num">${yen(cd.used)}</b><small>（${md(cd.cur.end)}締め・${md(cd.cur.pay)}払い）</small></span>`);
   return out.join("");
 }
 /* 保存したときの知らせに足す一言 */
@@ -137,7 +89,6 @@ function renderBudget() {
   const g = budgetData();
   $("bgSum").innerHTML = bgSumHTML(g);
   $("bgCats").innerHTML = bgCatsHTML(g);
-  $("bgCards").innerHTML = bgCardsHTML();
 }
 /* 一番上：予算を決めた分類の合計と、今日から1日に使える額 */
 function bgSumHTML(g) {
@@ -191,29 +142,6 @@ function bgEditHTML(g) {
   }).join("")}</div>
   <div class="bg-act"><button type="button" class="u-btn pri" data-bg="save">保存</button><button type="button" class="u-btn txt" data-bg="cancel">やめる</button></div>`;
 }
-/* カード（締め日・上限は支払いの画面の支払い先で決める） */
-function bgCardsHTML() {
-  const ds = useCards().map(c => cardData(c.id));
-  const head = `<div class="gh">クレカの使いすぎ防止</div>`;
-  if (!ds.length)
-    return head + `<p class="mu fd-note">締め日のある支払い先につないだ支払い方法はありません</p>`;
-  /* これから払う当月利用分の合計（支払日の近い順） */
-  const up = ds.flatMap(d => d.bills.map(b => ({ ...b, n: d.n }))).sort((a, b) => a.pay.localeCompare(b.pay));
-  return (
-    head +
-    ds.map(cardBlockHTML).join("") +
-    (up.length
-      ? `<div class="bg-bills"><b>これから払う当月利用分（締めた分）</b>${up.map(b => `<div class="bg-bl"><span>${md(b.pay)} ${esc(b.n)}<small class="mu">${md(b.start)}〜${md(b.end)}の分</small></span><b class="num">${yen(b.v)}</b></div>`).join("")}</div>`
-      : "")
-  );
-}
-function cardBlockHTML(d) {
-  const { n, c, cur, used, prevUsed } = d;
-  const msg = prevUsed ? `<p class="mu fd-note">前回の締めは ${yen(prevUsed)}</p>` : "";
-  return `<div class="bg-card"><div class="bg-ch">${ico(n)}<div class="cell"><b>${esc(n)}</b><small class="mu">${dayLabel(c.close)}締め・${c.off === 2 ? "翌々月" : "翌月"}${dayLabel(c.pay)}払い・${esc(linksOf(d.id).join("・"))}</small></div><button type="button" class="lnk" data-bgacc="${esc(d.id)}">設定</button></div>
-    <div class="nm bg-cn"><span class="bg-cl">今回の締め<small class="mu">${md(cur.start)}〜${md(cur.end)}・${md(cur.pay)}に払う</small></span><span class="num"><b>${yen(used)}</b></span></div>
-    ${msg}</div>`;
-}
 /* ---------- 操作 ---------- */
 function budgetSave() {
   let n = 0;
@@ -232,11 +160,10 @@ function budgetSave() {
   toast(n ? `${n}つの分類に予算を決めました` : "予算をなしにしました");
 }
 document.addEventListener("click", e => {
-  const b = e.target.closest("#v-budget [data-bg], #v-budget [data-bgacc], #v-budget [data-bgsug]");
+  const b = e.target.closest("#v-budget [data-bg], #v-budget [data-bgsug]");
   if (!b) return;
   const d = b.dataset;
-  if (d.bgacc) FIN.pay.editAcc && FIN.pay.editAcc(d.bgacc); // 支払い先の設定（締め日・上限）
-  else if (d.bgsug) {
+  if (d.bgsug) {
     const el = document.querySelector(`#bgCats [data-bgb="${CSS.escape(d.bgsug)}"]`);
     if (el) el.value = d.v;
   } else if (d.bg === "edit") {
