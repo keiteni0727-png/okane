@@ -605,16 +605,17 @@ U.applyTheme();
     U.toast(文, { html, undo, ms })
       html … true なら文をHTMLとして入れる（呼ぶ側で esc 済みのものだけ）
       undo … 関数を渡すと「元に戻す」ボタンを付ける
+      act  … {label, fn} を渡すと、その名前のボタンを付ける（押すと閉じて fn を呼ぶ）
       ms   … 出しておく時間（省略時は文の長さに合わせて 2.5〜6秒、undo つきは 8秒） */
   let toastT = null;
   U.toastClose = () => {
     clearTimeout(toastT);
     document.querySelectorAll(".u-toast").forEach(e => e.remove());
   };
-  U.toast = (msg, { html = false, undo = null, ms } = {}) => {
+  U.toast = (msg, { html = false, undo = null, act = null, ms } = {}) => {
     U.toastClose();
     const el = document.createElement("div");
-    el.className = "u-toast" + (undo ? " undo" : "");
+    el.className = "u-toast" + (undo || act ? " undo" : ""); // ボタンを付けるときは押せる形
     el.setAttribute("role", "status");
     const sp = document.createElement("span");
     if (html) sp.innerHTML = msg;
@@ -631,9 +632,20 @@ U.applyTheme();
       };
       el.append(b);
     }
+    if (act) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = act.label;
+      b.onclick = ev => {
+        ev.stopPropagation();
+        U.toastClose();
+        act.fn();
+      };
+      el.append(b);
+    }
     document.body.appendChild(el);
     const len = (html ? sp.textContent : msg).length;
-    toastT = setTimeout(U.toastClose, ms ?? (undo ? 8000 : Math.min(6000, Math.max(2500, len * 90))));
+    toastT = setTimeout(U.toastClose, ms ?? (undo || act ? 8000 : Math.min(6000, Math.max(2500, len * 90))));
   };
 
   let conn = null;

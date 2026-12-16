@@ -84,6 +84,7 @@ input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-ou
 .u-toast b{font-family:var(--u-num)}
 .u-toast.undo{display:flex;align-items:center;gap:14px;padding:8px 8px 8px 16px}
 .u-toast.undo button{border:0;background:var(--u-surface);color:var(--u-ink);border-radius:8px;padding:5px 12px;font:700 var(--fs-m)/1.5 var(--u-f);white-space:nowrap;cursor:pointer}
+.u-toast.undo button+button{margin-left:-6px;background:var(--u-accent);color:var(--u-on)}
 @media (min-width:900px){.u-toast{font-size:var(--fs-l)}.u-toast.undo button{font-size:var(--fs-base)}}
 
 /* ===== ログイン（Firebaseで動かすときだけ出る） ===== */
@@ -1810,7 +1811,7 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 .pay .pm-ah{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;width:100%;padding:9px 12px;border:0;background:none;color:var(--u-ink);font:inherit;text-align:left;cursor:pointer}
 .pay .pm-an{display:flex;flex-direction:column;min-width:0}
 .pay .pm-an b{font-size:var(--fs-base);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pay .pm-an small{font-size:var(--fs-xs);color:var(--u-sub);display:flex;gap:6px;align-items:center}
+.pay .pm-an small{font-size:var(--fs-xs);color:var(--u-sub);display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;white-space:nowrap}
 .pay .pm-hi{font-style:normal;font-size:var(--fs-xs);font-weight:800;color:var(--u-danger);border:1px solid currentColor;border-radius:3px;padding:0 3px}
 .pay .pm-av{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25}
 .pay .pm-av b{font-size:var(--fs-base)}

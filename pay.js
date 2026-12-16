@@ -445,14 +445,11 @@
     const start = ymOf(nextStart());
     const rows = acc.map(a => {
       const r = S.sched[a.id]?.rows || [];
-      const first = r.find(x => !x.fixed) || r[0];
       return {
         a,
         r,
         end: r.length && r[r.length - 1].after === 0 ? ymOf(r[r.length - 1].date) : null,
         months: monthsOf(r),
-        pay: first ? first.payment : 0,
-        int: first ? first.interest : 0,
         stalled: !!S.sched[a.id]?.stalled,
       };
     });
@@ -467,8 +464,6 @@
       }, 0);
     const now = rows.reduce((t, x) => t + x.a.balance, 0);
     const last = rows.filter(x => x.end).sort((x, y) => (x.end < y.end ? 1 : -1))[0];
-    const curPay = rows.reduce((t, x) => t + x.pay, 0),
-      curInt = rows.reduce((t, x) => t + x.int, 0);
     const y1 = balAt(addMonths(start, 11));
     const marks = [];
     for (const k of [12, 24, 36, 60]) {
@@ -476,7 +471,7 @@
       if (!last || ym <= last.end) marks.push({ k, ym, bal: balAt(ym) });
     }
     const next = rows.filter(x => x.end).sort((x, y) => (x.end < y.end ? -1 : 1));
-    return { rows, now, last, curPay, curInt, y1, marks, next, start };
+    return { rows, now, last, y1, marks, next, start };
   }
   /* ---------- 返済の進み具合（やる気が続くように：返した額・残り日数・減らせた利息） ---------- */
   const isPrepay = i => !!i.prepay; // 計画から足した繰上げ返済（印 prepay。月の返済とは別）
@@ -715,8 +710,8 @@
   }
   // undo: 変更前の状態（snapOf）を渡すと「元に戻す」ボタンを出す
   /* 通知は共通部品（U.toast）。undo に snapOf の結果を渡すと「元に戻す」で戻せる */
-  function toast(html, undo) {
-    U.toast(html, { html: true, undo: undo ? () => restoreSnap(undo) : null, });
+  function toast(html, undo, act) {
+    U.toast(html, { html: true, undo: undo ? () => restoreSnap(undo) : null, act });
   }
 
 
@@ -911,7 +906,7 @@
       <div class="g-stats">
         ${st("のこり（全体）", yen(g.left), `${g.per.filter(x => x.a.balance > 0).length}支払い先・全体の${Math.round(g.rate * 100)}%を返済`)}
         ${st("繰上げで減らせた利息", yen(g.saved), g.saved ? `約${g.savedM}ヶ月早まった` : "", g.saved ? "hi" : "")}
-        ${st("毎月の返済", yen(ol.curPay), ol.curInt ? `うち利息 約${yen(ol.curInt)}` : "")}
+        ${(nx => st("毎月の返済", yen(nx.pay), [nx.ym ? `${+nx.ym.slice(5)}月分` : "", nx.int ? `うち利息 約${yen(nx.int)}` : ""].filter(Boolean).join("・")))(FIN.plan.nextOf())}
         ${link ? st("すべて完済まで", g.days != null ? `あと${g.days.toLocaleString("ja-JP")}日` : "—", g.days != null ? ymd(g.last.info.end) + "予定" : "") : ""}
       </div>
       
@@ -1972,10 +1967,13 @@
     closeSheet();
     render();
     const na = S.accounts[accountId];
+    /* まだ期日超過の支払が残っていれば、次のものをすぐ開けるボタンを付ける（期日の早い順） */
+    const nx = allItems().find(i => i.status === "planned" && i.date < today() && i.date >= minDate() && i.id !== n.id);
+    const act = nx ? { label: "次の期日超過 ›", fn: () => editItem(nx.id) } : null;
     if (isDebt(a) && na) {
       const inf = na.balance > 0 ? payoffInfo({ id: accountId, ...na }) : null;
-      toast(na.balance <= 0 ? `🎉 <b>${esc(na.name)}</b> 完済おめでとうございます！` : `✓ ${esc(na.name)} 支払済。残り <b>${yen(na.balance)}</b>、完済まであと <b>${inf?.months ?? "—"}ヶ月</b>`, sn);
-    } else toast(`✓ ${esc(nameOf(n))} を支払済にしました`, sn);
+      toast(na.balance <= 0 ? `🎉 <b>${esc(na.name)}</b> 完済おめでとうございます！` : `✓ ${esc(na.name)} 支払済。残り <b>${yen(na.balance)}</b>、完済まであと <b>${inf?.months ?? "—"}ヶ月</b>`, sn, act);
+    } else toast(`✓ ${esc(nameOf(n))} を支払済にしました`, sn, act);
     await Promise.all([saveMonth(ym), old && old !== ym ? saveMonth(old) : null, ch]);
   }
 

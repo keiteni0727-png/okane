@@ -233,6 +233,15 @@
       <button type="button" class="pm-sch" data-pladd="1"${st.amt > 0 ? "" : " disabled"}>支払予定に「繰上げ返済」として追加</button>
     </div>`;
   }
+  /* 次の月度（いまの月度の次）の返済と利息。目標の「毎月の返済」も同じ数字を使う */
+  function nextOf(pj = project(cfgPlan().extras)) {
+    const ym = pj.months[1] || pj.months[0];
+    return {
+      ym,
+      pay: ym ? pj.cols.reduce((t, c) => t + (c.by[ym]?.pay || 0), 0) : 0,
+      int: ym ? pj.cols.reduce((t, c) => t + (c.by[ym]?.int || 0), 0) : 0,
+    };
+  }
   /* 返済の「完済の見通し」から移した数字：1年後の残高・毎月の利息 */
   function outlookMini(now) {
     const ms = now.months;
@@ -244,9 +253,7 @@
     }, 0);
     const nowBal = debts.reduce((t, c) => t + (c.a.balance || 0), 0);
     const y1 = ms[11] ? at(ms[11]) : 0;
-    const m1 = ms[1] || ms[0];
-    const int = m1 ? debts.reduce((t, c) => t + (c.by[m1]?.int || 0), 0) : 0;
-    const pay = m1 ? debts.reduce((t, c) => t + (c.by[m1]?.pay || 0), 0) : 0;
+    const { pay, int } = nextOf(now);
     return `<div class="panel pv-ol"><div class="pv-olg">
       <div><span>いまの残高</span><b class="num">${man(nowBal)}</b></div>
       <div><span>1年後の残高</span><b class="num">${man(y1)}</b><small class="ok">−${man(nowBal - y1)}</small></div>
@@ -495,5 +502,5 @@
   document.addEventListener("keydown", e => {
     if (e.key === "Enter" && e.target.matches && e.target.matches("[data-plpick],[data-plyr]")) e.target.click();
   });
-  FIN.plan = { render, project };
+  FIN.plan = { render, project, nextOf };
 })();
