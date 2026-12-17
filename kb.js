@@ -159,7 +159,7 @@ function bcol(n) {
 let items = []; // 明細 {id, date, amount, category, sub?, method, msub?（支払い方法の中分類）, memo, ruled?, use?（食費のいつの分）, rid?（同じレシートを分けた明細に共通の印）}
 let MASTER = null; // 分類・支払い方法のマスタ {cats:[{n,e,h,s?}], mets:[...]}
 /* 家計簿の設定（kb2.js）。マスタとは別の文書にする（前の版のアプリがマスタを書き直しても消えないように）
-   {v: 移行の版, subs:{大分類:[小分類]}, msubs:{支払い方法の大分類:[中分類]}, mlink:{"支払い方法|中分類":支払い先ID}, fixed:[固定費]} */
+   {v: 移行の版, subs:{大分類:[小分類]}, msubs:{支払い方法の大分類:[中分類]}, fixed:[固定費]}（支払いとはつながない。前の版の mlink は読み込まない） */
 let KS = null;
 let restored = 0; // 起動時に予備から復元した件数
 
@@ -219,7 +219,6 @@ function saveLocal() {
 function save() {
   saveLocal();
   queuePush();
-  FIN.pay.syncUse && FIN.pay.syncUse(); // つないだ支払い先の当月利用分を入れ直す
 }
 function saveMasterLocal() {
   lsSet(KMS, MASTER);
@@ -250,9 +249,6 @@ const csSplit = v => {
 /* 支払い方法も大分類と中分類の2段（明細は method＝大分類・msub＝中分類。中分類の並びは KS.msubs） */
 const msubsOf = m => (KS && KS.msubs && KS.msubs[m]) || [];
 const metLabel = (m, s) => (s ? `${m} › ${s}` : m);
-/* 支払い方法 → 支払い先（支払いの画面。KS.mlink {"大分類|中分類": 支払い先ID}）
-   締め日は支払い先の側で決める。中分類なしはつながない */
-const mlKey = (m, s) => `${m}|${s || ""}`;
 /* 一覧の行の印：中分類に絵文字があればそれ、なければ大分類の頭文字 */
 const sicOf = (c, s) => (s && KS.sicon && KS.sicon[csVal(c, s)]) || "";
 /* 支払い方法の中分類の絵文字（"大分類|中分類" → 絵文字） */
@@ -261,8 +257,6 @@ const licHTML = (c, s, cls = "") => {
   const e = sicOf(c, s);
   return `<span class="lic${e ? " emo" : ""}${cls}" style="${hs(c)}" aria-hidden="true">${esc(e || [...(c || "?")][0])}</span>`;
 };
-const linkOf = i => (i.msub && KS && KS.mlink && KS.mlink[mlKey(i.method, i.msub)]) || "";
-const linksOf = acc => Object.keys((KS && KS.mlink) || {}).filter(k => KS.mlink[k] === acc).map(k => metLabel(...csSplit(k)));
 /* 大分類と中分類を選ぶ欄の中身（大分類だけ・中分類つき）。分類は csOpts、支払い方法は msOpts */
 /* strict：中分類のある大分類は中分類まで選ぶ（「中分類なし」を出さない。明細の入力欄）。中分類なしの今の値は none の行に「食費 › 中分類を選ぶ」と出す */
 const csOpts = (c0, s0, none, strict) => treeOpts(CATS, subsOf, c0, s0, none, strict, sicOf);
@@ -286,10 +280,9 @@ function normKS(x) {
   x = x && typeof x === "object" ? x : {};
   const str = v => String(v == null ? "" : v).trim();
   const uniq = a => [...new Set((Array.isArray(a) ? a : []).map(str).filter(Boolean))];
-  const o = { v: Number(x.v) || 0, subs: {}, msubs: {}, mlink: {}, fixed: [] };
+  const o = { v: Number(x.v) || 0, subs: {}, msubs: {}, fixed: [] };
   if (x.subs && typeof x.subs === "object") Object.keys(x.subs).forEach(k => (o.subs[k] = uniq(x.subs[k])));
   if (x.msubs && typeof x.msubs === "object") Object.keys(x.msubs).forEach(k => (o.msubs[k] = uniq(x.msubs[k])));
-  if (x.mlink && typeof x.mlink === "object") Object.keys(x.mlink).forEach(k => csSplit(k)[1] && str(x.mlink[k]) && (o.mlink[k] = str(x.mlink[k])));
   (Array.isArray(x.fixed) ? x.fixed : []).forEach(f => {
     if (!f || !str(f.n) || !str(f.id)) return;
     const day = Math.min(31, Math.max(1, Math.round(Number(f.day)) || 1));
@@ -496,7 +489,6 @@ function onRemote(snap) {
     saveKSLocal();
     items.forEach(learn);
     render();
-    FIN.pay.syncUse && FIN.pay.syncUse();
   }
   saveKnown();
   /* 端末に残っていた古いデータのうちは送らない・自動で直さない（他の端末の変更を上書きしないように） */
@@ -505,7 +497,6 @@ function onRemote(snap) {
     // 最初の読み込みが終わったら、端末にしかない月・マスタを送る
     live = true;
     queuePush();
-    FIN.pay.syncUse && FIN.pay.syncUse();
   }
   /* 家計簿の設定の移行・固定費の自動入力（kb2.js）。クラウドの内容がそろってから行う */
   if (typeof kbAfterSync === "function") kbAfterSync();

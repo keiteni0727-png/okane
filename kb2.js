@@ -48,14 +48,6 @@ function kbRenameRef(kind, old, nn) {
     if (kind === "cats" && f.cat === old) f.cat = nn;
     if (kind === "mets" && f.met === old) f.met = nn;
   });
-  if (kind === "mets" && KS.mlink)
-    Object.keys(KS.mlink).forEach(k => {
-      const [m, sb] = csSplit(k);
-      if (m !== old) return;
-      const nk = mlKey(nn, sb);
-      if (!KS.mlink[nk]) KS.mlink[nk] = KS.mlink[k];
-      delete KS.mlink[k];
-    });
   saveKS();
 }
 /* 明細・マスタ・家計簿の設定をまとめて保存（送るのは変わったところだけ） */
@@ -451,15 +443,8 @@ function subHTML() {
   const L = subList(c),
     none = subCnt(c, ""),
     met = kx.subK === "mets";
-  /* 支払い方法：支払いの画面の支払い先につなぐ（締め日はそちらで決める） */
-  const accs = met && FIN.pay.accs ? FIN.pay.accs() : [];
-  const lk = sb => {
-    if (!met) return "";
-    const v = (KS.mlink || {})[mlKey(c, sb)] || "";
-    return `<select class="kxs-lk" data-kxslk="${esc(sb)}" aria-label="つなぐ支払い先"><option value="">つなげない</option>${accs.map(a => `<option value="${esc(a.id)}"${a.id === v ? " selected" : ""}>${esc(a.name)}</option>`).join("")}${v && !accs.some(a => a.id === v) ? `<option value="${esc(v)}" selected>（見つからない支払い先）</option>` : ""}</select>`;
-  };
   const rows = L.map(
-    (sb, k) => `<div class="setrow static kxs-r${met ? " kxs-met" : ""}" data-sortrow data-si="${k}">${GRIP("kbsub")}<label class="kxs-icw"><span class="lic" style="${hs(c)}" aria-hidden="true">${esc([...c][0])}</span><input type="text" class="kxs-ic" data-kxsic="${esc(sb)}" value="${esc((met ? micOf : sicOf)(c, sb))}" placeholder=" " maxlength="4" aria-label="${esc(sb)}の絵文字" autocomplete="off"></label><input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前">${lk(sb)}<span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="u-btn sm txt danger" data-kxsdel="${k}">削除</button></div>`,
+    (sb, k) => `<div class="setrow static kxs-r" data-sortrow data-si="${k}">${GRIP("kbsub")}<label class="kxs-icw"><span class="lic" style="${hs(c)}" aria-hidden="true">${esc([...c][0])}</span><input type="text" class="kxs-ic" data-kxsic="${esc(sb)}" value="${esc((met ? micOf : sicOf)(c, sb))}" placeholder=" " maxlength="4" aria-label="${esc(sb)}の絵文字" autocomplete="off"></label><input type="text" class="kxs-n" data-kxsn="${k}" value="${esc(sb)}" aria-label="中分類の名前"><span class="kxs-c mu">${subCnt(c, sb)}件</span><button type="button" class="u-btn sm txt danger" data-kxsdel="${k}">削除</button></div>`,
   ).join("");
   const dl = kx.sdel;
   const conf = dl
@@ -486,11 +471,6 @@ function subMoveRefs(c, old, to) {
     const a = csVal(c, old), b = csVal(c, to);
     if (to && ic[a] && !ic[b]) ic[b] = ic[a];
     delete ic[a];
-  }
-  if (kx.subK === "mets" && KS.mlink) {
-    const a = mlKey(c, old), b = mlKey(c, to);
-    if (to && KS.mlink[a] && !KS.mlink[b]) KS.mlink[b] = KS.mlink[a];
-    delete KS.mlink[a];
   }
   if (entry.open && entry.d[K.ik] === c && entry.d[K.is] === old) entry.d[K.is] = to;
   if (ledger.filter[K.fc] === c && ledger.filter[K.fsub] === old) ledger.filter[K.fsub] = to;
@@ -594,16 +574,6 @@ document.addEventListener("change", e => {
     else delete KS[f][k];
     saveKS();
     render();
-    kRe();
-  }
-  else if (t.dataset.kxslk !== undefined) {
-    const k = mlKey(kx.subOf, t.dataset.kxslk);
-    KS.mlink = KS.mlink || {};
-    if (t.value) KS.mlink[k] = t.value;
-    else delete KS.mlink[k];
-    saveKS();
-    render();
-    FIN.pay.syncUse && FIN.pay.syncUse();
     kRe();
   }
 });

@@ -499,17 +499,7 @@ Object.assign(FIN.kb, {
   settingsOpen,
   /* その月度に現金で払った額（支払いの「残るお金」から引く） */
   cashIn: p => sumOf(items.filter(i => i.method === FIN.CASH && inPeriod(i.date, p))),
-  /* 支払い先（締め日あり）の、その支払日に払う当月利用分 */
-  /* 支払い先につないだ支払い方法で、期間内に使った額・つないでいる支払い方法の名前 */
   ready: () => live || !!window.kbNoCloud,
-  useFor: (acc, s, e) => sumOf(items.filter(i => i.date >= s && i.date <= e && linkOf(i) === acc)),
-  linksOf: acc => linksOf(acc),
-  /* その期間に使った明細（支払の編集で、明細ごとに当月払い／リボを選ぶ） */
-  useList: (acc, s, e) =>
-    items
-      .filter(i => i.date >= s && i.date <= e && linkOf(i) === acc)
-      .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))
-      .map(i => ({ id: i.id, date: i.date, amount: i.amount, memo: i.memo || catLabel(i.category, i.sub) })),
 });
 
 /* ===================== 起動 ===================== */

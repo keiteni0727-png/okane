@@ -404,7 +404,6 @@
       const debt = hasBal(a);
       const mk = (bm, date, x) => {
         const it = { id: `v-${a.id}-${bm}`, virt: true, name: a.name, accountId: a.id, category: a.category, kind: "normal", date, bm, method: a.method || "", status: "planned", memo: "", ...x };
-        if (debt) useFill(a, it);
         out.push(it);
       };
       const done = new Set();
@@ -1175,10 +1174,8 @@
   const rvPick = () => {
     const box = $("r-rvbox");
     if (!box) return null;
-    const ids = [...box.querySelectorAll('[data-rvon="1"][aria-pressed="true"]')].map(b => b.dataset.rvid);
     const amt = Math.max(0, Math.round(Number($("r-rva").value) || 0));
-    const v = [...box.querySelectorAll('[data-rvon="1"][aria-pressed="true"]')].reduce((t, b) => t + Number(b.dataset.amt), 0) + amt;
-    return { ids, amt, v };
+    return { amt, v: amt };
   };
   const rvSum = () => {
     const p = rvPick();
@@ -1193,8 +1190,9 @@
     const it = f.it; // 仮の支払は家計簿の当月利用分が入った写し
     const id = it.accountId;
     const sn = snapOf([f.ym, ...allItems().filter(i => i.accountId === id).map(i => i._m)], [id]);
-    const n = { ...raw, revoIds: p.ids, revoAmt: p.amt, toRevo: p.v };
+    const n = { ...raw, revoAmt: p.amt, toRevo: p.v };
     delete n._m;
+    delete n.revoIds; // 前の版の「家計簿の明細から選んだ」印は使わない
     if (it.status === "planned" && !it.fixed) {
       const d = p.v - (it.toRevo || 0),
         oth = it.other || 0,
@@ -1367,29 +1365,12 @@
       rent = Math.min(rentOf(it), x.other || 0);
       use = Math.max(0, (x.other || 0) - rent);
     }
-    /* 家計簿の支払い方法をこの支払い先につないでいれば、その支払日に払う分（締めまでに使った額） */
     return { debt: true, toRevo: it.toRevo || 0, revoOk: a.category === "card", useK: a.category === "card", revoK: a.category === "card" || a.category === "cardx", balanceBefore: bbOf(it), total, other: x.other, rentK, otherRent: rent, otherUse: use, interest: x.interest, principal: x.principal, ...late };
   }
-  /* リボに回す額の決め方：締めの期間に使った明細（家計簿）のうちリボにしたもの（revoIds）＋金額で回す額（revoAmt）。
-     どちらも持たない前の支払は、保存してある toRevo を金額で回した額とみなす */
-  const kbList = (a, it) => {
-    const id = it.accountId;
-    if (!(a.close > 0) || !FIN.kb.useList || !FIN.kb.linksOf || !FIN.kb.linksOf(id).length) return null;
-    const [s, e] = useRange(a, bmOf(it));
-    return { s, e, list: FIN.kb.useList(id, s, e) };
-  };
-  function revoOf(it, list) {
-    if (it.revoIds == null && it.revoAmt == null) return it.toRevo || 0;
-    const ids = new Set(it.revoIds || []);
-    return (list || []).reduce((t, x) => t + (ids.has(x.id) ? x.amount : 0), 0) + (it.revoAmt || 0);
-  }
+  /* リボに回す額は金額で入れるだけ（家計簿の明細とはつながない）。保存してある toRevo がその額 */
   function revoInfo(it, a) {
     if (a.category !== "card") return null;
-    const k = kbList(a, it),
-      ids = new Set(it.revoIds || []),
-      list = k ? k.list : [],
-      sel = list.reduce((t, x) => t + (ids.has(x.id) ? x.amount : 0), 0);
-    return { k, ids, amt: it.revoAmt ?? Math.max(0, (it.toRevo || 0) - sel) };
+    return { k: null, ids: new Set(), amt: it.toRevo || 0 };
   }
   /* 支払前残高の決め方（ここだけ）
      支払済：前の支払済の「支払前残高 − 元金」＋リボに回した額（rechain が入れ直す）。なければ、いまの残高（＋この支払の元金）
@@ -1507,14 +1488,9 @@
   }
   /* リボに回す欄の中身（取引履歴の revoForm）：締めの期間に使った明細ごとに当月／リボ、金額で回す額 */
   function revoBox(P, r) {
-    const rows = (r.k ? r.k.list : [])
-      .map(x => {
-        const on = r.ids.has(x.id);
-        return `<div class="rvr"><span class="rvd num">${md(x.date)}</span><span class="rvm">${esc(x.memo)}</span><b class="rva num">${yen(x.amount)}</b><div class="u-seg rvs" role="group" aria-label="${esc(x.memo)}">${[["0", "当月"], ["1", "リボ"]].map(([v, l]) => `<button type="button" data-rvid="${esc(x.id)}" data-rvon="${v}" data-amt="${x.amount}" aria-pressed="${(v === "1") === on}">${l}</button>`).join("")}</div></div>`;
-      })
-      .join("");
-    return `<div class="rvbox" id="${P}-rvbox">${r.k ? `<h5 class="num">${md(r.k.s)}〜${md(r.k.e)}に使った分</h5>` : ""}${rows ? `<div class="rvl">${rows}</div>` : ""}<label class="rvr rvx"><span class="rvm">金額で回す</span><input type="number" id="${P}-rva" inputmode="numeric" placeholder="0" value="${r.amt || ""}"></label></div>`;
+    return `<div class="rvbox" id="${P}-rvbox"><label class="rvr rvx"><span class="rvm">リボに回す額</span><input type="number" id="${P}-rva" inputmode="numeric" placeholder="0" value="${r.amt || ""}"></label></div>`;
   }
+
   /* ctx: acc / date（利息の基準日）/ bal / onChange / dateEl、延滞分は due（元の期日）/ payDate / payDateEl */
   /* 金額の欄は勝手に書き換えない。開いたときに空の利息・延滞利息だけ自動計算の額を入れる。
      そのあとは「自動」の横に自動計算の額を出し（押すとその額にする）、内訳と支払総額が合わなければ差を出してボタンで合わせる */
@@ -2333,7 +2309,6 @@
     closeSheet();
     render();
     await saveAcc(aid);
-    syncUse();
   }
 
 
@@ -2632,9 +2607,6 @@
     } else if (d.rvedit && S.ad) {
       S.ad.form = d.rvedit;
       renderAcc();
-    } else if (d.rvid && t.closest(".rvf")) {
-      t.closest(".rvf").querySelectorAll(`[data-rvid="${CSS.escape(d.rvid)}"]`).forEach(x => x.setAttribute("aria-pressed", String(x === t)));
-      rvSum();
     } else if (d.rvsave && S.ad) {
       saveRevo(d.rvsave);
     } else if (d.dedit && S.ad) {
@@ -2702,15 +2674,13 @@
     }
   });
 
-  /* ===================== 家計簿の利用分を、仮の支払予定の「当月利用分」に入れる =====================
-     締め日を決めた支払い先で、家計簿の支払い方法をその支払い先につないでいるとき（kb.js の KS.mlink）。
-     請求の月（bm）の「払う月」前の締め日までの1か月分を入れる。確定した予定・支払済・延滞分は変えない。
-     家賃もいっしょに引かれる支払い先（hasRent）は「家賃＋利用分」 */
+  /* ===================== 締めの区切り・チャージ・借入 =====================
+     家計簿とはつながない（当月利用分は支払の画面で自分で入れる） */
   const closeOn = (ym, day) => {
     const [y, m] = ym.split("-").map(Number);
     return `${ym}-${pad(Math.min(day, daysIn(y, m)))}`;
   };
-  /* カードの締めの区切りはここだけで決める（家計簿のつなぎ先の当月利用分も FIN.pay.cycleOf を使う）
+  /* カードの締めの区切りはここだけで決める
      date を含む締めの区切り {start, end（締め日）, pay（その分を払う日）} */
   function cycleOf(a, date) {
     const ym = ymOf(date);
@@ -2741,57 +2711,17 @@
       .reduce((t, c) => t + (c.amount || 0) + (c.fee || 0), 0);
   }
   const chargeBill = (a, date) => cycleOf(chargeAcc(a), date).pay; // そのチャージを払う日
-  /* 仮の予定（見込みも）の当月利用分を、つないだ家計簿の締めまでの利用分にする。変えたら true */
-  function useFill(a, it) {
-    const id = it.accountId || a.id;
-    if (!(a.close > 0) || !FIN.kb.useFor || !FIN.kb.linksOf || !FIN.kb.linksOf(id).length) return false;
-    if (it.status !== "planned" || it.fixed || it.kind === "late") return false;
-    const [s, e] = useRange(a, bmOf(it));
-    const v = FIN.kb.useFor(id, s, e);
-    const rv = revoOf(it, FIN.kb.useList ? FIN.kb.useList(id, s, e) : []);
-    const rentK = hasRent(a);
-    const rent = rentK ? rentOf(it) : 0;
-    const no = rent + Math.max(0, v - rv); // リボに回した分は当月利用分から引く
-    const use = no - rent;
-    if ((it.other || 0) === no && (it.toRevo || 0) === rv && (!rentK || it.otherUse === use)) return false;
-    it.toRevo = rv;
-    it.amount = Math.max(0, (it.amount || 0) - (it.other || 0) + no);
-    it.other = no;
-    if (rentK) {
-      it.otherRent = rent;
-      it.otherUse = use;
-    }
-    return true;
-  }
-  /* 仮の予定に家計簿の利用分を入れた写し（保存はしない。確定・支払う・保存したときにその額で保存される） */
+  /* 仮の予定に記録したチャージの合計を入れた写し（後払い・チャージ。保存はしない。確定・支払う・保存したときにその額で保存される） */
   function liveOf(it) {
     const a = it.accountId && S.accounts[it.accountId];
     if (!a || it.status !== "planned" || it.fixed || it.kind === "late") return it;
-    const c = { ...it };
-    useFill(a, c);
-    if (!hasBal(a) && chargesOf(a).length) c.amount = chargeSum(a, bmOf(c)); // チャージの合計
-    return c;
-  }
-  /* 家計簿が変わったとき：表示を描き直すだけ（保存しない） */
-  let useT = 0;
-  function syncUse() {
-    clearTimeout(useT);
-    useT = setTimeout(syncUseNow, 800);
-  }
-  function syncUseNow() {
-    if (S.loaded.m) render();
+    if (hasBal(a) || !chargesOf(a).length) return it;
+    return { ...it, amount: chargeSum(a, bmOf(it)) }; // チャージの合計
   }
 
   /* ===================== 家計簿から呼ぶ関数 ===================== */
   Object.assign(FIN.pay, {
     render,
-    syncUse,
-    /* 家計簿の設定で、支払い方法をつなぐ先の候補・締め日のある支払い先 */
-    accs: () => accList().filter(a => a.active !== false && a.category !== "cardx").map(a => ({ id: a.id, name: a.name })),
-    useAccs: () =>
-      accList()
-        .filter(a => a.active !== false && a.category !== "cardx" && a.close > 0)
-        .map(a => ({ id: a.id, name: a.name, close: a.close, off: a.payOff === 2 ? 2 : 1, pay: a.payDay || DEFAULT_ACC_DAY })),
     cycleOf: (id, date) => (S.accounts[id] ? cycleOf(S.accounts[id], date) : null),
     editAcc: id => editAccount(id),
     catCol: c => colKey(c),
@@ -2856,7 +2786,6 @@
         if (up) S.loaded.a = true;
         if (!S.loaded.a) return render();
         render();
-        syncUse();
       },
       () => status("支払い先データを読み込めませんでした。", true),
       { meta: true },
@@ -2877,7 +2806,6 @@
         if (first && (S.view === "home" || S.view === "balance")) enter();
         paintSave();
         FIN.renderAll(); // 月度の選択肢に支払いの月も入れる
-        syncUse(); // 家計簿の利用分を当月利用分に（変わったときだけ保存）
       },
       () => status("支払データを読み込めませんでした。", true),
       { meta: true },
