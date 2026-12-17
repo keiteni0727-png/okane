@@ -168,11 +168,20 @@
      その前の日までは払う前の残高（足してあった利息も含む）。借りた日からは借りた分を足す。残高が同じ日ごとに切り捨てて足す
      借入（a.draws）があるときは days・month とも借りた日で区切る */
   const intModeOf = a => (a && a.intMode) || (a && a.category === "loan" ? "days" : "cycle");
+  /* 支払日の請求の月：末日払いなどが土日で翌月の初めにずれた日は、前の月の請求として数える */
+  const billYm = (d, a) => {
+    const ym = ymOf(d),
+      pm = addMonths(ym, -1);
+    return a && a.payDay && Number(d.slice(8)) <= 3 && bizDay(closeOn(pm, a.payDay)) === d ? pm : ym;
+  };
+  /* 延滞中の利息：stop＝期日までで止め、遅れた日は延滞利息（遅延損害金）だけにする。both＝ふつうの利息も払う日まで数える */
+  const lateIntOf = a => (a && a.lateInt) || "both";
   const segInt = (b, n, rate) => Math.floor((b * n * (rate || 0)) / 100 / 365);
   /* due：延滞した支払の元の期日（あれば、利息はその期日の請求として数える。date は払う日） */
   function interestFor(bal, rate, date, a, prev, due) {
     const mode = intModeOf(a);
     if (mode === "days") {
+      if (due && date > due && lateIntOf(a) === "stop") date = due; // 遅れた日はふつうの利息を数えない
       const from = prev ? prev.date : ds(new Date(pd(date).getFullYear(), pd(date).getMonth() - 1, pd(date).getDate()));
       const dr = drawsOf(a)
         .filter(x => x.date > from && x.date <= date)
@@ -211,36 +220,48 @@
     if (mode === "due") {
       /* 前の期日（約定日）から今回の期日までの日割（土日でずれた日では数えない）。
          期日より遅れて払うときは、払う予定だった元金（毎月の支払額 − 手数料）× 遅れた日数の分を足す（エポスの明細と一致） */
-      const ym = ymOf(due || date),
+      const ym = billYm(due || date, a),
         tDue = closeOn(ym, a.payDay || DEFAULT_ACC_DAY),
         pDue = closeOn(addMonths(ym, -1), a.payDay || DEFAULT_ACC_DAY);
       const base = Math.floor((bal * daysBetween(pDue, tDue) * (rate || 0)) / 100 / 365);
-      const late = due && date > due && a.payment ? daysBetween(due, date) : 0;
+      const late = due && date > due && a.payment && lateIntOf(a) !== "stop" ? daysBetween(due, date) : 0;
       return base + (late ? Math.floor((Math.max(0, a.payment - base) * late * (rate || 0)) / 100 / 365) : 0);
     }
     let s, e;
     if (a && a.close > 0) {
-      const c = cycleOf(a, closeOn(addMonths(ymOf(due || date), -1), a.close));
+      const c = cycleOf(a, closeOn(addMonths(billYm(due || date, a), -1), a.close));
       [s, e] = [c.start, c.end];
     } else {
-      const d = pd(due || date);
+      const d = pd(billYm(due || date, a) + "-01");
       [s, e] = [ds(new Date(d.getFullYear(), d.getMonth() - 1, 1)), ds(new Date(d.getFullYear(), d.getMonth(), 0))];
     }
     const days = daysBetween(s, e) + 1;
-    const hi = prev && prev.principal > 0 && prev.date >= s && prev.date <= e ? daysBetween(s, prev.date) + 1 : 0;
+    /* 前の支払がこの期間より後（延滞分を翌月にまとめて払ったときなど）は、期間の全部の日が払う前の残高 */
+    const hi = prev && prev.principal > 0 && prev.date >= s ? Math.min(days, daysBetween(s, prev.date) + 1) : 0;
     return Math.floor(((bal * days + (hi ? prev.principal * hi : 0)) * (rate || 0)) / 100 / 365);
   }
   /* その支払の前の支払（同じ支払い先・日付が前・スキップ以外）。利息の計算に使う。前の月の期間で数えるときは元金のあるものだけ */
+  /* 支払済は実際に払った日（paidDate）で数える。同じ日に払った延滞分（kind late）も前の支払にする */
+  const payDayOfIt = i => (i.status === "paid" && i.paidDate) || i.date;
   function prevPayOf(accId, date, exceptId) {
     const days = intModeOf(S.accounts[accId]) === "days";
     const p = allItems()
-      .filter(i => i.accountId === accId && i.id !== exceptId && i.date < date && i.status !== "skipped" && (days ? (i.amount || i.paidAmount) > 0 : i.principal > 0))
-      .reduce((m, i) => (!m || i.date > m.date ? i : m), null);
-    return p ? { date: p.date, principal: p.principal || 0, interest: p.interest || 0 } : null;
+      .filter(i => i.accountId === accId && i.id !== exceptId && i.status !== "skipped" && (days ? (i.amount || i.paidAmount) > 0 : i.principal > 0))
+      .map(i => ({ i, d: payDayOfIt(i) }))
+      .filter(x => x.d < date || (x.d === date && x.i.kind === "late"))
+      .reduce((m, x) => (!m || x.d > m.d ? x : m), null);
+    return p ? { date: p.d, principal: p.i.principal || 0, interest: p.i.interest || 0 } : null;
   }
   /* 延滞の元の期日（延滞利息は、この日から払う日までの日数で計算する） */
   const dueOf = it => (!it ? null : it.kind === "late" ? it.dueDate || null : it.date);
   const daysBetween = (a, b) => Math.max(0, Math.round((pd(b) - pd(a)) / 864e5));
+  /* 延滞利息（遅延損害金）のもと：principal＝延滞した元金（初めの値）／balance＝残高（借入残高）／total＝支払総額 − 延滞利息 */
+  const LATE_BASE = [
+    ["principal", "延滞した元金"],
+    ["balance", "借入残高"],
+    ["total", "支払総額"],
+  ];
+  const lateBaseOf = a => (a && a.lateBase) || "principal";
   function lateFeeFor(base, rate, due, payDate) {
     if (!base || !rate || !due || !payDate) return 0;
     return Math.floor((((base * rate) / 100) * daysBetween(due, payDate)) / 365);
@@ -859,7 +880,7 @@
     ]
       .filter(Boolean)
       .join("・");
-    const btn = def || i.status !== "planned" ? "" : isKari(i) && !over ? `<button type="button" class="u-btn sm" data-fix="${i.id}">確定</button>` : `<button type="button" class="u-btn sm${over ? " pri" : ""}" data-pay="${i.id}">支払う</button>`;
+    const btn = def || i.status !== "planned" ? "" : isKari(i) && !over ? `<button type="button" class="u-btn sm" data-fix="${i.id}">確定</button>` : quickOk(i) ? `<button type="button" class="u-btn sm${over ? " pri" : ""}" data-qpay="${i.id}">支払った</button>` : `<button type="button" class="u-btn sm${over ? " pri" : ""}" data-pay="${i.id}">支払う</button>`;
     return `<div class="pr st-${st}${virt ? " virt" : ""}" data-edit="${i.id}" role="button" tabindex="0"><span class="pr-m"><span class="pr-nl"><b class="pr-n">${esc(nameOf(i, true))}</b>${tag}</span>${sub ? `<small class="pr-s">${sub}</small>` : ""}</span><span class="pr-st">${lbl}</span><span class="pr-r"><b class="pr-a num">${(amtOf(i) || 0).toLocaleString("ja-JP")}</b>${btn}</span></div>`;
   }
 
@@ -1030,7 +1051,7 @@
       : `<small>毎月の支払額</small><b class="adf-v num">${a.payment ? yen(a.payment) : "—"}</b>`;
     const st = [
       end ? ["完済予定", ymLabel(ymOf(end))] : debt ? ["完済予定", "見込みなし"] : null,
-      end ? ["のこり", `${r.length}回`] : null,
+      end ? ["のこり", `${monthsOf(r)}回`] : null, // 同じ月の延滞分と通常分は1回
       drawsOf(a).length ? ["借りた", yen(drawsOf(a).filter(x => x.date >= minDate()).reduce((t, x) => t + (x.amount || 0), 0))] : null,
       intPaid ? ["支払済の利息", yen(intPaid)] : null,
     ].filter(Boolean);
@@ -1278,12 +1299,29 @@
     U.lock(true);
     const host = $("sheetHost");
     host.innerHTML = `<div class="scrim" id="scrim"><div class="sheet ${wide ? "wide" : ""}" role="dialog" aria-modal="true">${html}</div></div>`;
+    delete host.dataset.dirty;
+    S.closeArm = 0;
+    /* 打った・選んだら「変えた」（閉じる前に確かめる） */
+    const sh0 = host.querySelector(".sheet");
+    ["input", "change"].forEach(ev => sh0.addEventListener(ev, () => (host.dataset.dirty = "1")));
     onMount && onMount();
     const sh = host.querySelector(".sheet");
     sh.setAttribute("tabindex", "-1");
     sh.focus({ preventScroll: true });
   }
+  /* 押して閉じる（×・やめる・外側・Esc）：変えたところがあれば1回目は知らせて止める（4秒のうちにもう一度で閉じる） */
+  function askClose() {
+    const host = $("sheetHost");
+    if (host.dataset.dirty && !(S.closeArm > Date.now())) {
+      S.closeArm = Date.now() + 4000;
+      toast("変えたところは保存されません。もう一度押すと閉じます");
+      return;
+    }
+    closeSheet();
+  }
   function closeSheet() {
+    delete $("sheetHost").dataset.dirty;
+    S.closeArm = 0;
     $("sheetHost").innerHTML = "";
     U.lock(false);
     const back = S.backAcc;
@@ -1489,20 +1527,26 @@
     /* 支払前残高の欄（リボに回す前）＋リボに回した額。欄が空なら支払前残高の初めの値（利息の計算のもと） */
     const rvOf = () => Number($(P + "-rv")?.dataset.v) || 0;
     const balOf = () => ($(P + "-bb") && $(P + "-bb").dataset.v !== "" ? Number($(P + "-bb").dataset.v) + rvOf() : ctx.bal() || 0);
-    /* 延滞利息のもと：支払総額 − 延滞利息（延滞している額）。支払総額が空なら内訳の合計 */
+    /* 延滞利息のもと：支払い先の lateBase（延滞した元金・借入残高・支払総額 − 延滞利息）。残高を持たない支払は延滞している額 */
     const base = () => {
       if (!debt) return num("-amt");
+      const k = lateBaseOf(ctx.acc());
+      if (k === "principal") return num("-pr");
+      if (k === "balance") return balOf();
       if ($(P + "-tot").value !== "") return Math.max(0, num("-tot") - (feeEl ? num("-fee") : 0));
       return sumBd();
     };
+    const baseLab = () => (debt ? (LATE_BASE.find(x => x[0] === lateBaseOf(ctx.acc())) || [])[1] : "延滞している額");
     const sumBd = () => num("-pr") + num("-in") + num("-oth") + num("-rent");
     const payDt = () => (ctx.payDate ? ctx.payDate() : ctx.date()) || today();
+    /* 利息の基準日：延滞した支払と、前回の支払日から日割りする支払い先（days）は実際に払う日。ほかは予定日（請求の月） */
     const autoIn = () => {
       const a = ctx.acc();
       const d = ctx.date() || today(),
-        dd = ctx.due ? ctx.due() : null,
-        due = dd && dd !== d ? dd : null; // 延滞した支払だけ元の期日で数える
-      return debt && a && isDebt(a) && intAuto(a) ? interestFor(Math.max(0, balOf() - rvOf()), a.rate, due ? payDt() : d, a, prevPayOf(a.id, d, ctx.id && ctx.id()), due) : null;
+        due = ctx.due ? ctx.due() : null; // 延滞した支払だけ元の期日がある
+      if (!(debt && a && isDebt(a) && intAuto(a))) return null;
+      const at = due || (intModeOf(a) === "days" && ctx.actual && ctx.actual()) ? payDt() : d;
+      return interestFor(Math.max(0, balOf() - rvOf()), a.rate, at, a, prevPayOf(a.id, at, ctx.id && ctx.id()), due);
     };
     const autoFee = () => {
       const a = ctx.acc(),
@@ -1518,7 +1562,7 @@
         ? "元の期日がわからないため請求額を入れる"
         : !rate
           ? "支払い先の設定で遅延損害金の年率を入れると自動"
-          : `もと ${yen(base())} × 年${rate}% × ${daysBetween(due, payDt())}日（${md(due)}から）`;
+          : `${baseLab()} ${yen(base())} × 年${rate}% × ${daysBetween(due, payDt())}日（${md(due)}の翌日から）`;
     };
     /* 「自動」の横に自動計算の額（欄の値と違うときだけ）。押すとその額にする */
     const autoShow = (k, v) => {
@@ -1602,11 +1646,24 @@
     });
   }
   /* 保存前の確認：内訳が支払総額と合わなければ、1回目はボタンの文字を変えて止める */
-  function moneyOk(P, btn) {
+  /* 保存前の確認：内訳が支払総額と合わなければ止めて、差の欄に「差があるまま保存」を出す（go：そのまま保存する処理） */
+  function moneyOk(P, go) {
     const box = $(P + "-diff");
     if (!box || box.hidden) return true;
-    if (armed(btn, "差分があります。このまま保存")) return true;
+    if (!box.querySelector("[data-dforce]")) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "u-btn sm pri danger dforce";
+      b.dataset.dforce = "1";
+      b.textContent = "差があるまま保存";
+      b.onclick = e => {
+        e.stopPropagation();
+        go();
+      };
+      box.appendChild(b);
+    }
     box.scrollIntoView({ block: "center", behavior: "smooth" });
+    toast("内訳と支払総額が合っていません。合わせるか「差があるまま保存」を押してください");
     return false;
   }
   function moneyRead(P) {
@@ -1800,8 +1857,10 @@
               ? S.accounts[$("e-acc").value]?.balance
               : (it.balanceBefore ?? (S.accounts[$("e-acc").value]?.balance || 0) + (it.status === "paid" ? it.principal || 0 : 0)),
           dateEl: $("e-date"),
-          due: () => dueOf(it),
+          due: () => (it.kind === "late" ? dueOf(it) : null), // 延滞した支払だけ（予定日を動かしても延滞にはしない）
           payDate: () => ($("e-pdate") && $("e-pdate").value) || it.date,
+          /* 払う日で利息を数えるとき：支払済・「支払う」から開いた・期日を過ぎた未払 */
+          actual: () => it.status === "paid" || !!opt.pay || (it.status === "planned" && it.date < today()),
           payDateEl: $("e-pdate"),
           onChange: () => payAfter(it),
         });
@@ -1858,8 +1917,8 @@
         an.textContent = isDebt(a) ? `金額を「${a.name}」の返済条件で計算し直しました（保存すると反映）` : "支払い先を変えました（金額はそのまま）";
       });
       if ($("e-del")) $("e-del").onclick = e => armed(e.target, "もう一度押すと削除") && deleteItem(it.id);
-      $("e-save").onclick = e => moneyOk("e", e.currentTarget) && saveItem(ctx);
-      if ($("e-pay")) $("e-pay").onclick = e => moneyOk("e", e.currentTarget) && payItem(ctx);
+      $("e-save").onclick = () => moneyOk("e", () => saveItem(ctx)) && saveItem(ctx);
+      if ($("e-pay")) $("e-pay").onclick = () => moneyOk("e", () => payItem(ctx)) && payItem(ctx);
       if ($("e-defer")) $("e-defer").onclick = () => deferItem(it.id, $("e-ddate").value, $("e-memo").value);
       if ($("e-skip")) $("e-skip").onclick = e => armed(e.target, "もう一度押すとスキップ") && skipItem(it.id, $("e-memo").value);
     }, true);
@@ -1876,6 +1935,7 @@
           : lateBar;
     const fx = plan ? `<div class="u-seg efx" role="group" aria-label="金額">${[["0", "仮"], ["1", "確定"]].map(([v, l]) => `<button type="button" data-efx="${v}" aria-pressed="${(v === "1") === fixed}">${l}</button>`).join("")}</div>` : "";
     const t = today();
+    const overdue = plan && it.date < t; // 期日を過ぎた未払は「払えないとき」を開いておく
     const cat = CAT[catOf(it)] || CAT.post;
     const sub = f ? `${cat.s}・${periodLabel(periodOf(it.date)).replace(/^\d+年/, "")}の支払い` : "";
     /* 札：日付・振込・引落・支払い先・メモ（押すとその場で選ぶ・打つ）。未払は「払えないとき」も */
@@ -1891,11 +1951,11 @@
     ${pill("", `<input class="pin" id="e-name" placeholder="名前" aria-label="名前" value="${esc(it.accountId ? "" : it.name)}">`, ` id="e-namef"${it.accountId ? " hidden" : ""}`)}
     ${pill("", `<select class="pin" id="e-cat" aria-label="区分">${opt(CAT_SEL.map(c => [c, CAT[c].l]), it.category || "post")}</select>`, ` id="e-catf"${it.accountId ? " hidden" : ""}`)}
     ${pill("", `<input class="pin" id="e-memo" placeholder="メモ" aria-label="メモ" value="${esc(it.memo)}">`, ' data-grow="1"')}
-    ${plan ? `<button type="button" class="epill ecant" data-sheetfold="e-cant" aria-expanded="false">払えないとき<span aria-hidden="true">›</span></button>` : ""}
+    ${plan ? `<button type="button" class="epill ecant" data-sheetfold="e-cant" aria-expanded="${overdue}">払えないとき<span aria-hidden="true">›</span></button>` : ""}
   </div>
   <div class="recalc-note" id="e-accnote" hidden></div>
   ${plan ? bankHTML(it, a) : ""}
-  ${plan ? `<div class="ebox" id="e-cant" hidden><label for="e-ddate">払う予定の日</label><input type="date" id="e-ddate" value="${lateDef(it)}"><button type="button" class="u-btn sm" id="e-defer">延滞にする</button>${it.kind === "late" ? "" : `<button type="button" class="u-btn sm" id="e-skip">スキップ</button>`}</div>` : ""}
+  ${plan ? `<div class="ebox" id="e-cant"${overdue ? "" : " hidden"}><label for="e-ddate">払う予定の日</label><input type="date" id="e-ddate" value="${lateDef(it)}"><button type="button" class="u-btn sm" id="e-defer">延滞にする</button>${it.kind === "late" ? "" : `<button type="button" class="u-btn sm" id="e-skip">スキップ</button>`}</div>` : ""}
   <div class="actions"><div>${f && !it.virt ? `<button class="u-btn txt danger" id="e-del">削除</button>` : '<button class="u-btn txt" data-close="1">やめる</button>'}</div><div><button class="u-btn${plan ? "" : " pri"}" id="e-save">保存</button>${plan ? '<button class="u-btn pri" id="e-pay">支払済にする</button>' : ""}</div></div>`;
   }
   /* シートの中身から支払を作る（保存・支払済にするで共通） */
@@ -1975,6 +2035,33 @@
       toast(na.balance <= 0 ? `🎉 <b>${esc(na.name)}</b> 完済おめでとうございます！` : `✓ ${esc(na.name)} 支払済。残り <b>${yen(na.balance)}</b>、完済まであと <b>${inf?.months ?? "—"}ヶ月</b>`, sn, act);
     } else toast(`✓ ${esc(nameOf(n))} を支払済にしました`, sn, act);
     await Promise.all([saveMonth(ym), old && old !== ym ? saveMonth(old) : null, ch]);
+  }
+
+  /* 1回で支払済にできる支払：確定していて期日が来た（今日まで）・延滞ではない。
+     前回の支払日から日割りする支払い先は、利息が払う日で変わるので期日の当日だけ */
+  function quickOk(i) {
+    if (i.status !== "planned" || !i.fixed || i.kind === "late" || i.virt || i.date > today()) return false;
+    const a = i.accountId && S.accounts[i.accountId];
+    return !(isDebt(a) && intModeOf(a) === "days" && i.date !== today());
+  }
+  /* 一覧の「支払った」：確定した額のまま今日払ったことにする（画面は開かない）。知らせから「直す」「元に戻す」 */
+  async function quickPay(id) {
+    const f = findItem(id);
+    if (!f || !quickOk(f.it)) return f && editItem(id, { pay: true });
+    const it = f.it,
+      a = it.accountId && S.accounts[it.accountId];
+    const n = { ...it, status: "paid", fixed: true, paidDate: today(), paidAmount: it.amount };
+    delete n._m;
+    if (isDebt(a) && n.balanceBefore == null) n.balanceBefore = bbOf(it) ?? a.balance;
+    if (isFlat(a)) flatPaid(n, a);
+    const sn = snapOf([f.ym, ymOf(n.date)], [it.accountId]);
+    const ym = putItem(n);
+    const ch = chainSave([it.accountId], [ym]);
+    render();
+    const na = it.accountId && S.accounts[it.accountId];
+    const left = isDebt(a) && na ? (na.balance <= 0 ? "・完済しました 🎉" : `・残り ${yen(na.balance)}`) : "";
+    toast(`✓ ${esc(nameOf(n))} ${yen(n.paidAmount)} を支払済にしました${left}`, sn, { label: "直す", fn: () => editItem(n.id) });
+    await Promise.all([saveMonth(ym), ch]);
   }
 
   /* ---------- 支払い先の追加・編集 ---------- */
@@ -2114,6 +2201,10 @@
     ["m12", "月割（年利÷12）"],
     ["stmt", "明細の額を入れる"],
   ];
+  const LATE_INT = [
+    ["both", "払う日まで数える"],
+    ["stop", "期日で止める"],
+  ];
   const intAuto = a => intModeOf(a) !== "stmt"; // 明細と1円まで合う式だけ自動の額を出す
   const repayOf = a => (a.repayType === "principal" && a.slideStep > 0 && a.slideDown > 0 ? "slide" : a.repayType || "principal");
   const DAY_OPTS = [...Array.from({ length: 30 }, (_, k) => [String(k + 1), k + 1 + "日"]), ["31", "末日"]];
@@ -2132,6 +2223,8 @@
       t !== "none" && a.rate != null ? ["年利", pctOf(a.rate)] : null,
       t !== "none" ? ["利息の計算", (INT_MODES.find(m => m[0] === intModeOf(a)) || [])[1] + (a.intAdj ? `（${a.intAdj > 0 ? "＋" : "−"}${yen(Math.abs(a.intAdj))}）` : "")] : null,
       a.lateRate ? ["遅延損害金", "年" + pctOf(a.lateRate)] : null,
+      a.lateRate ? ["遅延損害金のもと", (LATE_BASE.find(x => x[0] === lateBaseOf(a)) || [])[1]] : null,
+      a.lateRate && t !== "none" ? ["延滞した日の利息", (LATE_INT.find(x => x[0] === lateIntOf(a)) || [])[1]] : null,
     ].filter(Boolean);
   }
   /* 編集の画面の上に契約を札で1行 */
@@ -2144,13 +2237,8 @@
     const row = (k, lab, inner, cls = "") => `<label class="alr${cls ? " " + cls : ""}"${k ? ` id="${k}f"` : ""}><span>${lab}</span>${inner}</label>`;
     const num = (k, v, ph = "", step = "") => `<input type="number" id="${k}" inputmode="${step ? "decimal" : "numeric"}"${step ? ` step="${step}"` : ""}${ph ? ` placeholder="${ph}"` : ""} value="${v ?? ""}">`;
     const grp = (t, body) => `${t ? `<h4 class="alh">${t}</h4>` : ""}<div class="alg">${body}</div>`;
-    const head = id
-      ? `<div class="ad-top"><div><small class="ad-cat">${esc(a.name)}</small><h3>編集</h3></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
-  <div class="actp">${contractChips(a).map(c => `<span>${c}</span>`).join("")}</div>`
-      : `<div class="ad-top"><h3>支払い先を追加</h3><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
-  ${grp(
-    "契約",
-    `${row("a-cat", "区分", `<select id="a-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), a.category)}</select>`)}
+    /* 契約の欄：追加のときはそのまま、編集のときは「契約を直す」でひらく */
+    const contract = `${row("a-cat", "区分", `<select id="a-cat">${opt(CAT_SEL.map(c => [c, CAT[c].l]), a.category)}</select>`)}
     ${row("a-close", "締め日", `<select id="a-close">${opt([["0", "なし"], ...DAY_OPTS], String(a.close || 0))}</select>`, "acl")}
     ${row("a-off", "支払う月", `<select id="a-off">${opt([["1", "翌月"], ["2", "翌々月"]], String(a.payOff || 1))}</select>`, "acl")}
     ${row("a-day", "支払日", `<select id="a-day">${opt(DAY_OPTS, String(Math.min(31, a.payDay || DEFAULT_ACC_DAY)))}</select>`)}
@@ -2159,8 +2247,15 @@
     ${row("a-sd", "元金の減る額", num("a-sd", a.slideDown, "1000"))}
     ${row("a-rate", "年利（%）", num("a-rate", a.rate, "", "0.1"))}
     ${row("a-im", "利息の計算", `<select id="a-im">${opt(INT_MODES, intModeOf(a))}</select>`)}
-    ${row("a-lrate", "遅延損害金（%）", num("a-lrate", a.lateRate, "14.6", "0.1"))}`,
-  )}`;
+    ${row("a-lrate", "遅延損害金（%）", num("a-lrate", a.lateRate, "14.6", "0.1"))}
+    ${row("a-lbase", "遅延損害金のもと", `<select id="a-lbase">${opt(LATE_BASE, lateBaseOf(a))}</select>`)}
+    ${row("a-lint", "延滞した日の利息", `<select id="a-lint">${opt(LATE_INT, lateIntOf(a))}</select>`)}`;
+    const head = id
+      ? `<div class="ad-top"><div><small class="ad-cat">${esc(a.name)}</small><h3>編集</h3></div><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
+  <div class="actp">${contractChips(a).map(c => `<span>${c}</span>`).join("")}<button type="button" class="u-btn sm txt" data-sheetfold="a-ctr" aria-expanded="false">契約を直す</button></div>
+  <div id="a-ctr" hidden>${grp("契約", contract)}</div>`
+      : `<div class="ad-top"><h3>支払い先を追加</h3><button class="u-btn icon sm soft xbtn" data-close="1" aria-label="閉じる">×</button></div>
+  ${grp("契約", contract)}`;
     return `${head}
   ${grp(
     "",
@@ -2220,6 +2315,8 @@
       limit: numOrNull($("a-lim").value),
       memo: $("a-memo").value,
       lateRate: v("a-lrate", numOrNull, a.lateRate),
+      lateBase: v("a-lbase", x => x, lateBaseOf(a)),
+      lateInt: v("a-lint", x => x, lateIntOf(a)),
       bankName: $("a-bk").value.trim(),
       bankBranch: $("a-br").value.trim(),
       bankType: $("a-bt").value,
@@ -2381,6 +2478,8 @@
 
   /* ---------- 設定：収入と給料日、支払方法 ---------- */
   function saveIncomeCfg() {
+    const pdIn = numOrNull($("mPayday").value);
+    if (pdIn != null && (pdIn < 1 || pdIn > 28)) toast("給料日は1〜28日で入れてください（29日以降は28日にしました）");
     S.cfg = {
       ...S.cfg,
       income: numOrNull($("mIncome").value) || 0,
@@ -2426,7 +2525,7 @@
     }
     const h = e.target.closest(".fold-h");
     if (h && !e.target.closest("button,input,a")) toggleFold(h.dataset.fold);
-    if (e.target.id === "scrim") closeSheet(); // シートの外側
+    if (e.target.id === "scrim") return askClose(); // シートの外側
     const sf = e.target.closest("[data-sheetfold]");
     if (sf) {
       const box = document.getElementById(sf.dataset.sheetfold);
@@ -2471,7 +2570,7 @@
     if (!t) return;
     const d = t.dataset;
     /* ヘッダー・通知・シート */
-    if (d.close) closeSheet();
+    if (d.close) askClose();
     else if (d.goto) {
       FIN.kb.setTab(d.goto);
       window.scrollTo(0, 0);
@@ -2504,7 +2603,8 @@
       S.filter = d.f;
       render();
     } else if (t.id === "cAdd" || d.add) editItem(null);
-    else if (d.pay) editItem(d.pay);
+    else if (d.pay) editItem(d.pay, { pay: true });
+    else if (d.qpay) quickPay(d.qpay);
     else if (d.fix) editItem(d.fix, { fix: true });
     else if (d.unpay) {
       closeSheet();
@@ -2579,7 +2679,7 @@
   /* ---------- キー：折りたたみ・行は Enter / スペースで開く、Esc で閉じる ---------- */
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
-      if ($("sheetHost").innerHTML) closeSheet();
+      if ($("sheetHost").innerHTML) askClose();
       return;
     }
     if (!e.target.closest?.(".pay")) return;
@@ -2720,7 +2820,7 @@
   const waiting = () => !S.loaded.m && !S.cached;
   const WAIT = `<div class="pwait" role="status"><span class="pw-dot" aria-hidden="true"></span>読み込み中…</div>`;
   /* つながるまで押せない操作（支払う・確定・追加・編集など） */
-  const ACT_SEL = "[data-pay],[data-fix],[data-edit],[data-add],#mAdd,#mAccAdd,[data-editacc],[data-acc],[data-inc],[data-edetail],[data-adplan]";
+  const ACT_SEL = "[data-pay],[data-qpay],[data-fix],[data-edit],[data-add],#mAdd,#mAccAdd,[data-editacc],[data-acc],[data-inc],[data-edetail],[data-adplan]";
 
   /* ===================== 起動 ===================== */
   S.fold = loadFold();

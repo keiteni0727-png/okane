@@ -235,7 +235,8 @@
   }
   /* 次の月度（いまの月度の次）の返済と利息。目標の「毎月の返済」も同じ数字を使う */
   function nextOf(pj = project(cfgPlan().extras)) {
-    const ym = pj.months[1] || pj.months[0];
+    const nx = FIN.addMonths(FIN.currentPeriod(), 1);
+    const ym = pj.months.includes(nx) ? nx : pj.months.find(m => m > FIN.currentPeriod()) || pj.months[0];
     return {
       ym,
       pay: ym ? pj.cols.reduce((t, c) => t + (c.by[ym]?.pay || 0), 0) : 0,

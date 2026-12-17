@@ -832,6 +832,7 @@ body[data-tab="home"] .kb .layout,body[data-tab="balance"] .kb .layout{display:n
 .pay .diffbox .dmsg b{color:var(--u-danger);font-size:var(--fs-l)}
 .pay .diffbox .dbtns button{flex:1 1 0;min-width:0;padding:7px 6px;font-size:var(--fs-s)}
 .pay .diffbox[hidden]{display:none}
+.pay .diffbox .dforce{align-self:flex-end}
 /* ===== エンタメ管理とそろえた左メニュー：まとまりごとの角丸パネル・「›」で分析の項目をたたむ・ロゴはアプリアイコンと同じマーク ===== */
 
 /* 支払い：まとまりの折りたたみの印をエンタメ管理と同じ「›」に（たたむと右、開くと下） */

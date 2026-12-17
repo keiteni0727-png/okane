@@ -30,10 +30,22 @@ function openEntry(date, id, rid) {
     Object.assign(entry, { open: true, mode: "add", id: null, d: { ...blank(), date: date || today(), amount: 0, category: "", sub: "", method: "", msub: "" }, catTouched: false, split: null });
   }
   view.armed = null;
+  entry.dirty = false;
+  entry.closeArm = 0;
   document.documentElement.classList.add("ieopen");
   if (!inPeriod(entry.d.date, view.month)) view.month = FIN.periodOf(entry.d.date);
   render();
 }
+/* 押して閉じる（✕・うしろの一覧・Esc）：打った・選んだところがあれば1回目は知らせて止める（4秒のうちにもう一度で閉じる） */
+function askCloseEntry() {
+  if (entry.dirty && !(entry.closeArm > Date.now())) {
+    entry.closeArm = Date.now() + 4000;
+    toast("入れた内容は保存されません。もう一度押すと閉じます");
+    return;
+  }
+  closeEntry();
+}
+["input", "change"].forEach(ev => document.addEventListener(ev, e => entry.open && e.target.closest?.("#ie") && (entry.dirty = true), true));
 function closeEntry(rerender = true) {
   if (!entry.open) return;
   entry.open = false;
@@ -238,12 +250,13 @@ document.addEventListener("click", e => {
   if (!b) return;
   const d = b.dataset;
   e.stopPropagation();
+  if (d.iekind || d.iesplit || d.sladd || d.sld) entry.dirty = true;
   if (d.iekind) {
     entry.d.memo = ($("ieMemo")?.value || "").trim();
     entry.d.tk = d.iekind === "1" || undefined;
     paintSplit();
   } else if (d.iesave) entrySave();
-  else if (d.iex) closeEntry();
+  else if (d.iex) askCloseEntry();
   else if (d.iesplit || d.sladd || d.sld) {
     entry.d.memo = ($("ieMemo")?.value || "").trim();
     if (d.iesplit) {
@@ -349,14 +362,14 @@ document.addEventListener(
     if (!entry.open || !e.target.closest(".kb") || e.target.closest("#ie,#calc,#pkPop")) return;
     e.preventDefault();
     e.stopPropagation();
-    closeEntry();
+    askCloseEntry();
   },
   true,
 );
 /* Enter：メモの欄は保存、Esc は閉じる */
 document.addEventListener("keydown", e => {
   if (!entry.open || e.isComposing || e.keyCode === 229) return;
-  if (e.key === "Escape" && e.target.closest("#ie")) return closeEntry();
+  if (e.key === "Escape" && e.target.closest("#ie")) return askCloseEntry();
   if (e.key === "Enter" && (e.target.id === "ieMemo" || e.target.id === "ieDate")) {
     e.preventDefault();
     entrySave();
