@@ -1998,7 +1998,8 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 .pay .pl-day{display:flex;align-items:center;gap:6px;margin:12px 10px 0;padding:6px 10px;border-radius:var(--r-m);background:var(--u-soft);font-size:var(--fs-s);color:var(--u-sub);cursor:pointer}
 .pay .pl-day b{font-size:var(--fs-m);color:var(--u-ink)}
 .pay .pl-day .pl-n{margin-left:4px}
-.pay .pl-rel{margin-left:auto;font-weight:700}
+.pay .pl-end{margin-left:auto;display:flex;align-items:center;gap:10px}
+.pay .pl-rel{font-weight:700}
 .pay .pl-day.today{background:var(--u-accent2)}
 .pay .pl-day.today :is(b,.pl-rel){color:var(--u-acct)}
 .pay .pl-day.over{background:var(--u-danger2)}
@@ -2012,13 +2013,13 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 .pay .pr-nl{display:flex;align-items:center;gap:6px;min-width:0}
 .pay .pr-n{min-width:0;font-size:var(--fs-base);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pay .pr-tag{flex:none;padding:1px 7px;border-radius:var(--r-s);background:color-mix(in srgb,var(--pr-c) 16%,var(--u-surface));color:var(--pr-c);font-size:var(--fs-xs);font-weight:700}
-.pay .pr-s{font-size:var(--fs-xs);color:var(--u-sub)}
+.pay .pr-s{font-size:var(--fs-xs);color:var(--u-sub);overflow-wrap:anywhere}
 .pay .pr-r{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .pay .pr-a{font:700 var(--fs-l)/1.2 var(--u-num)}
 .pay .pr .u-btn{height:30px;padding:0 12px}
-/* 状態の色：期日超過＝赤・延滞（期日を移した）＝黄・未払と仮＝青・済＝緑・翌月へ延滞とスキップ＝灰 */
+/* 状態の色：期日超過＝濃い赤・延滞（期日を移した）＝赤・未払と仮＝青・済＝緑・翌月へ延滞とスキップ＝灰 */
 .pay .pr.st-over{--pr-c:var(--u-danger);background:color-mix(in srgb,var(--u-danger) 12%,var(--u-surface))}
-.pay .pr.st-late{--pr-c:var(--u-warn)}
+.pay .pr.st-late{--pr-c:var(--u-danger)}
 .pay .pr:is(.st-kari,.st-plan){--pr-c:var(--c-card)}
 .pay .pr.st-paid{--pr-c:var(--u-ok)}
 .pay .pr:is(.st-skip,.st-def){--pr-c:var(--u-sub)}

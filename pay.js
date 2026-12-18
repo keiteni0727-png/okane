@@ -793,7 +793,9 @@
     const over = d < t && xs.some(x => !x.def && x.i.status === "planned");
     const rel = d === t ? "今日" : d > t ? `あと${n}日` : over ? `${n}日すぎ` : "";
     const f = isF(dayKey(d));
-    return `<div class="pl-day fh${d === t ? " today" : over ? " over" : ""}" data-f2="${dayKey(d)}" role="button" tabindex="0" aria-expanded="${!f}">${FIC(f)}<b class="num">${md(d)}</b><small>${wd(d)}</small>${f ? `<small class="pl-n">${xs.length}件</small>` : ""}${rel ? `<span class="pl-rel">${rel}</span>` : ""}</div>`;
+    /* その日の合計（翌月へ延滞の行・スキップは入れない） */
+    const sum = xs.reduce((s, x) => s + (x.def || x.i.status === "skipped" ? 0 : amtOf(x.i) || 0), 0);
+    return `<div class="pl-day fh${d === t ? " today" : over ? " over" : ""}" data-f2="${dayKey(d)}" role="button" tabindex="0" aria-expanded="${!f}">${FIC(f)}<b class="num">${md(d)}</b><small>${wd(d)}</small>${f ? `<small class="pl-n">${xs.length}件</small>` : ""}<span class="pl-end">${rel ? `<span class="pl-rel">${rel}</span>` : ""}${sum ? `<b class="pl-dsum num">${sum.toLocaleString("ja-JP")}</b>` : ""}</span></div>`;
   }
   /* 日付ごとにまとめて帯と行を出す */
   const byDay = (xs, t) => {
@@ -875,6 +877,7 @@
     const sub = [
       def ? `${md(i.date)}に払う` : late && dueOf(i) ? `${md(dueOf(i))}の分` : "",
       def ? "" : i.method && esc(i.method),
+      i.memo && esc(i.memo),
       i.status === "paid" && i.paidDate && i.paidDate !== i.date ? `${md(i.paidDate)}に支払` : "",
     ]
       .filter(Boolean)
