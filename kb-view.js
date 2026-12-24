@@ -104,17 +104,13 @@ function renderKbMon() {
   if (view.month < FIN.KB_MIN) view.month = FIN.KB_MIN;
   const isCur = view.month === cur;
   el.innerHTML = `<button type="button" class="km-b" data-kbm="prev" aria-label="前の月度"${view.month <= FIN.KB_MIN ? " disabled" : ""}>‹</button><button type="button" class="km-c" data-kbm="now" aria-label="いまの月度へ">${FIN.periodLabel(view.month).replace(/^\d+年/, "")}の生活費</button><button type="button" class="km-b" data-kbm="next" aria-label="次の月度"${isCur ? " disabled" : ""}>›</button>`;
-  /* 帯の数字：大きく使った額（この月度の合計）。予算があれば横に 予算ののこり（予算 − 予算のある分類で使った額） */
-  const g = budgetData(view.month),
-    [ps, pe] = FIN.periodRange(view.month),
-    used = sumOf(items.filter(i => inPeriod(i.date, view.month))),
-    rest = g.B - g.V;
-  /* いまの月度は「1日に使える」（払うものを払ったあとの残り ÷ 給料日までの日数。flow.js） */
+  /* 帯の数字：いまの月度は大きく「1日に使える」（払うものを払ったあとの残り ÷ 給料日までの日数。flow.js）、横に「使った」。
+     手取りも口座・現金もないとき・前の月度は「使った」だけ。予算ののこりは予算の画面に出す */
+  const [ps, pe] = FIN.periodRange(view.month),
+    used = sumOf(items.filter(i => inPeriod(i.date, view.month)));
   const fd = isCur && FIN.flow ? FIN.flow.daily() : null;
-  const kv = [...(g.has ? [["予算ののこり", rest]] : []), ...(fd ? [["1日に使える", fd.perDay]] : g.has ? [["予算", g.B]] : [])];
-  $("kbHero").innerHTML = `<div class="bh-l"><small>使った（${md(ps)}〜${md(pe)}）</small><b class="bh-big num">${yen(used)}</b></div>${
-    kv.length ? `<div class="bh-kv">${kv.map(([l, v]) => `<span><small>${l}</small><b class="num${v < 0 ? " ng" : ""}">${yen(v)}</b></span>`).join("")}</div>` : ""
-  }`;
+  const big = fd ? [`1日に使える（給料日まであと${fd.days}日）`, fd.perDay, fd.free < 0] : [`使った（${md(ps)}〜${md(pe)}）`, used];
+  $("kbHero").innerHTML = `<div class="bh-l"><small>${big[0]}</small><b class="bh-big num${big[2] ? " ng" : ""}">${yen(big[1])}</b></div>${fd ? `<div class="bh-kv"><span><small>使った</small><b class="num">${yen(used)}</b></span></div>` : ""}`;
 }
 function render(fromAll) {
   renderMonthBar();

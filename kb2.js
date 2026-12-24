@@ -154,6 +154,11 @@ Object.assign(FIN.kb, {
   /* お金の流れ（flow.js）：口座・現金からすぐ出た額（立替の戻りは引く）・この月度にこれから入る固定費 */
   spentNow: p => sumOf(items.filter(i => inPeriod(i.date, p) && !isLater(i.method))),
   fixedAhead,
+  /* カードの利用分の候補（支払いの編集）：支払い方法の名前が name の明細の、s〜e の件数と合計 */
+  usedBy: (name, s, e) => {
+    const l = items.filter(i => (i.msub || i.method) === name && i.date >= s && i.date <= e);
+    return { n: l.length, sum: sumOf(l) };
+  },
   laterHTML: () => MASTER.mets.map((x, k) => `<button type="button" class="u-chip${isLater(x.n) ? " on" : ""}" data-mlater="${k}" aria-pressed="${isLater(x.n)}">${esc(x.n)}</button>`).join(""),
 });
 /* 新しく登録したとき：今月度にもう過ぎた日の分も入れるか（past）で、どこから入れるかを決める */

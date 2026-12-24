@@ -159,7 +159,7 @@
     return `<div class="panel fy"><div class="panel-h"><h2>これから1年の収支</h2><span class="note">カードの利用分は入力した分だけ</span></div>
     ${!fs[0].income ? `<div class="fy-no"><button type="button" class="u-btn pri" data-inc="${cur}">手取りを入れる</button></div>` : bad.length ? `<div class="fl-warn">${bad.length > 3 ? `1年のうち ${bad.length}か月` : bad.map(r => `${Number(r.f.p.slice(5))}月分`).join("・")} が足りません</div>` : ""}
     <table class="fy-t"><thead><tr><th>月</th><th>手取り</th><th>支払い</th><th>生活費</th><th>残る</th><th class="fy-c">積み上げ</th></tr></thead><tbody>${rows
-      .map(r => `<tr data-pmym="${esc(r.f.p)}" role="button" tabindex="0"${r.left != null && r.left < 0 ? ' class="bad"' : ""}><th>${Number(r.f.p.slice(5))}月分</th>${cell(r.f.income)}${cell(r.pay)}${cell(r.f.living)}${cell(r.left).replace('class="num', 'class="fy-l num')}${cell(r.cum).replace('class="num', 'class="fy-c num')}</tr>`)
+      .map(r => `<tr data-goym="${esc(r.f.p)}" role="button" tabindex="0"${r.left != null && r.left < 0 ? ' class="bad"' : ""}><th>${Number(r.f.p.slice(5))}月分</th>${cell(r.f.income)}${cell(r.pay)}${cell(r.f.living)}${cell(r.left).replace('class="num', 'class="fy-l num')}${cell(r.cum).replace('class="num', 'class="fy-c num')}</tr>`)
       .join("")}</tbody></table></div>`;
   }
   /* 家計簿の帯の「1日に使える」（手取りか口座・現金を入れたとき、いまの月度だけ） */

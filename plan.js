@@ -18,7 +18,7 @@
   const md = s => `${Number(s.slice(5, 7))}/${Number(s.slice(8))}`;
   /* 見通しのグラフの期間：12・36・60か月か、完済まで（all） */
   const RNG = [["12", "1年"], ["36", "3年"], ["60", "5年"], ["all", "完済まで"]];
-  const st = { amt: 10000, every: false, acc: null, ym: null, tbl: false, rng: "36" };
+  const st = { amt: 0, acc: null, ym: null, rng: "36" };
 
   const monthsBetween = FIN.monthsBetween;
   const P = () => FIN.pay.plan;
@@ -125,12 +125,12 @@
       if (p.hasBal(a)) {
         (paid[a.id] || []).forEach(i => {
           const pr = p.prOf(i, a),
-            int = i.interest || 0;
-          add(cur, pr + int + (i.lateFee || 0), pr, int, i.balanceBefore ?? null, a.balance || 0);
+            int = (i.interest || 0) + (i.lateFee || 0);
+          add(cur, pr + int, pr, int, i.balanceBefore ?? null, a.balance || 0);
         });
         const ex = exOf(a.id);
         const s = p.schedule(a, { extra: (ym, d) => ex(pOf(d)) });
-        s.rows.forEach(r => add(pOf(r.date), r.payment + (r.lateFee || 0), r.principal, r.interest, r.before, r.after));
+        s.rows.forEach(r => add(pOf(r.date), r.payment, r.principal, r.interest, r.before, r.after));
         const last = s.rows[s.rows.length - 1];
         const lp = (paid[a.id] || []).slice(-1)[0];
         const endD = last ? (last.after === 0 ? last.date : null) : (a.balance || 0) <= 0 && lp ? lp.date : null;
@@ -174,7 +174,7 @@
 
   /* ---------- 描画：帯に結果、下は切り替えで1つずつ ---------- */
   const COL = { card: "var(--c-card)", loan: "var(--c-loan)", other: "var(--c-other)", personal: "var(--c-personal)" };
-  const TABS = [["flow", "収支"], ["boost", "早く返す"], ["sum", "見通し"], ["mon", "月ごと"]];
+  const TABS = [["flow", "収支"], ["boost", "早く返す"], ["sum", "見通し"]];
   function render() {
     const el = $("planBox");
     if (!el) return;
@@ -185,14 +185,12 @@
     const early = base.lastP && now.lastP ? monthsBetween(now.lastP, base.lastP) : 0;
     const debts = now.cols;
     if (!st.acc || !debts.find(c => c.a.id === st.acc)) st.acc = (debts.slice().sort((x, y) => (y.a.rate || 0) - (x.a.rate || 0))[0] || {}).a?.id || null;
-    if (!st.ym) st.ym = now.months[0] || FIN.currentPeriod();
     if (P().S.view === "plan") $("pyHero").innerHTML = debts.length ? `<div class="bh-l"><small>すべて完済${now.lastP ? `（あと${monthsBetween(FIN.currentPeriod(), now.lastP)}ヶ月）` : ""}</small><b class="bh-big">${now.last ? ymLabel(now.last) : "見込みなし"}</b></div><div class="bh-kv"><span><small>利息の合計</small><b class="num">${yen(now.int)}</b></span>${early > 0 ? `<span><small>早まる</small><b class="num">${early}ヶ月</b></span>` : ""}</div>` : "";
     const tab = st.ptab || "flow";
     loadFlow(now.months);
     const body = {
       flow: () => `<div class="pv-two">${FIN.flow.yearHTML(addOf)}<div class="panel pv-drop"><div class="panel-h"><h2>毎月の返済が軽くなる月</h2></div>${dropHTML(now)}</div></div>`,
       boost: () => boostHTML(base, now, plan),
-      mon: () => monthHTML(base, now, plan),
       sum: () => `${P().goalHTML(P().goalData(now))}<div class="pv-two"><div class="panel pv-chart"><div class="panel-h"><h2>借金の残高の減り方</h2><span class="note">${has ? '<i class="lg base"></i>いまのまま <i class="lg now"></i>計画' : ""}</span></div><div class="pv-rng">${RNG.map(([k, l]) => `<button type="button" class="u-chip${st.rng === k ? " on" : ""}" aria-pressed="${st.rng === k}" data-pvrng="${k}">${l}</button>`).join("")}</div>${chartSVG(base, now, has)}</div><div class="panel pv-tl"><div class="panel-h"><h2>支払い先ごとの完済</h2><span class="note">早い順</span></div>${timelineHTML(base, now, has)}</div></div>`,
     }[tab];
     el.innerHTML = `<nav class="pv-tabs" aria-label="計画の画面">${TABS.map(([k, l]) => `<button type="button" data-pvtab="${k}" aria-current="${tab === k ? "page" : "false"}">${l}</button>`).join("")}</nav>
@@ -211,23 +209,23 @@
     const ok = yr[0].income > 0 && plan.living > 0;
     const room = ok ? Math.max(0, Math.floor(Math.min(...yr.map(f => f.left - (totOf(base0, f.p) - totOf(base, f.p)))) / 1000) * 1000) : null;
     const q = [...new Set([5000, 10000, 20000, 30000, ...(room > 0 ? [room] : [])])].sort((x, y) => x - y);
-    const both = b.amt > 0;
-    const early = base0.lastP && now.lastP ? monthsBetween(now.lastP, base0.lastP) : 0;
+    const both = b.amt > 0 || plan.extras.length > 0;
+    const early = base.lastP && now.lastP ? monthsBetween(now.lastP, base.lastP) : 0;
     const dEnd = pj => pj.cols.filter(c => P().isDebt(c.a) && c.endP).map(c => c.endP).sort().pop(); // 利息のある借金がなくなる月
-    const e0 = dEnd(base0),
+    const e0 = dEnd(base),
       e1 = dEnd(now);
     const rows = debts
       .slice()
       .sort((x, y) => ((x.endP || "9999") < (y.endP || "9999") ? -1 : (x.endP || "9999") > (y.endP || "9999") ? 1 : 0))
       .map((c, k) => {
-        const o = base0.cols.find(x => x.a.id === c.a.id),
+        const o = base.cols.find(x => x.a.id === c.a.id),
           e = c.endP && o?.endP ? monthsBetween(c.endP, o.endP) : 0;
         return `<div class="bo-r"><span class="bo-k num">${k + 1}</span><span class="bo-n"><b>${esc(c.a.name)}</b><small>${c.a.rate ? `年${c.a.rate}%・` : ""}残高 ${yen(c.a.balance)}</small></span><span class="bo-e"><b>${c.end ? ymLabel(c.end) : "—"}</b>${e > 0 ? `<small>${e}ヶ月早い</small>` : ""}</span></div>`;
       })
       .join("");
     /* 次の月度に上乗せする支払い先 */
     const nx = FIN.addMonths(cur, 1),
-      go = both ? debts.map(c => [c, now.exAt(c.a.id, nx) - base0.exAt(c.a.id, nx)]).filter(([, v]) => v > 0) : [];
+      go = both ? debts.map(c => [c, now.exAt(c.a.id, nx)]).filter(([, v]) => v > 0) : [];
     return `<div class="pv-two"><div class="panel bo">
       <div class="panel-h"><h2>毎月いくら上乗せする？</h2>${room != null ? `<span class="note">毎月の余り ${yen(room)}</span>` : ""}</div>
       <div class="bo-b">
@@ -237,110 +235,26 @@
         <label class="bo-ck"><input type="checkbox" id="boRoll"${b.roll === false ? "" : " checked"}> 完済した分の返済額も次に回す</label>
         ${room == null ? `<button type="button" class="u-btn sm" data-goto="home">手取りと生活費を入れると余りが出ます ›</button>` : ""}
         ${both && room != null && b.amt > room ? `<div class="fl-warn">毎月の余り（${yen(room)}）より多いです</div>` : ""}
-        ${both ? `<div class="pm-eff"><span><b>${e0 && e1 ? monthsBetween(e1, e0) : 0}ヶ月</b>利息のある借金</span>${early > 0 ? `<span><b>${early}ヶ月</b>すべて早く</span>` : ""}<span><b>${yen(Math.max(0, base0.int - now.int))}</b>利息が減る</span></div>` : ""}
+        ${both ? `<div class="bo-eff">${e0 && e1 && e1 < e0 ? `<span><b>${monthsBetween(e1, e0)}ヶ月</b>借金が早く終わる</span>` : ""}${early > 0 ? `<span><b>${early}ヶ月</b>すべて早く</span>` : ""}<span><b>${yen(Math.max(0, base.int - now.int))}</b>利息が減る</span></div>` : ""}
         ${go.length ? `<div class="bo-go">${go.map(([c, v]) => `<div><span>${ymShort(nx)}は <b>${esc(c.a.name)}</b> に</span><b class="num">+${yen(v)}</b></div>`).join("")}</div>` : ""}
-        ${both ? `<button type="button" class="u-btn txt" data-boq="0">上乗せをやめる</button>` : ""}
-      </div></div>
+        ${b.amt > 0 ? `<button type="button" class="u-btn txt" data-boq="0">上乗せをやめる</button>` : ""}
+      </div>${onceHTML(now, plan, debts)}</div>
       <div class="panel"><div class="panel-h"><h2>完済する順</h2></div>${rows}</div></div>`;
   }
-  /* ---------- 月ごと・補填：月をえらぶ → その月に残るお金 → 支払い先を押して補填 ---------- */
-  function monthHTML(base, now, plan) {
-    const ms = now.months;
-    if (!ms.length) return `<div class="panel"><div class="empty">返済中の支払い先はありません</div></div>`;
-    if (!st.ym || !ms.includes(st.ym)) st.ym = ms[0];
-    const ym = st.ym,
-      k = ms.indexOf(ym);
-    const tot = m => totOf(now, m);
-    const exOf = m => Math.max(0, addOf(m));
-    /* PC：左に月の一覧（返済の合計・残る・補填の印） */
-    let yr = "";
-    const list = ms
-      .map(m => {
-        const h = m.slice(0, 4) !== yr ? `<div class="pm-yr">${(yr = m.slice(0, 4))}年</div>` : "";
-        const lf = leftOf(m),
-          ex = exOf(m);
-        return `${h}<button type="button" class="pm-li${m === ym ? " on" : ""}" data-pmym="${m}"><span class="pm-m">${ymShort(m)}</span><span class="pm-p num">${man(tot(m))}</span><span class="pm-l num ${lf < 0 ? "ng" : ""}">残 ${man(lf)}</span>${ex ? `<em>+${man(ex)}</em>` : "<i></i>"}</button>`;
-      })
-      .join("");
-    const T = tot(ym),
-      EX = exOf(ym),
-      L = leftOf(ym),
-      F = fl[ym],
-      other = Math.max(0, F.pay - totOf(base, ym)); // 返済のほか：家賃・定額・カードの当月利用分・個人など
-    const [ps, pe] = FIN.periodRange(ym);
-    const rows = now.cols
-      .filter(c => c.by[ym])
-      .sort((x, y) => (y.a.rate || 0) - (x.a.rate || 0));
-    const topRate = rows[0] && rows[0].a.rate;
-    const rowHTML = c => {
-      const v = c.by[ym];
-      const ex = now.exAt(c.a.id, ym);
-      const open = st.oacc === c.a.id;
-      return `<div class="pm-acc${open ? " open" : ""}">
-        <button type="button" class="pm-ah" data-pmacc="${c.a.id}">
-          <span class="pm-an"><b>${esc(c.a.name)}</b><small>${c.a.rate ? `年${c.a.rate}%` : "利息なし"}${c.a.rate && c.a.rate === topRate ? '<em class="pm-hi">利息が高い</em>' : ""}</small></span>
-          <span class="pm-av num"><b>${yen(v.pay)}</b><small>残高 ${man(v.after)}${c.end ? `・完済 ${c.end.slice(2, 4)}/${Number(c.end.slice(5))}` : ""}</small></span>
-          ${ex ? `<span class="pm-ex num">+${man(ex)}</span>` : `<span class="pm-add">補填 ＋</span>`}
-        </button>
-        ${open ? editHTML(c, v, plan, L + extraFn(plan.extras, c.a.id)(ym)) : ""}
+  /* 早く返すの中の「この月だけ足す」：月・支払い先・額。足した分は下に並べる（支払いの一覧に入れる・消す） */
+  function onceHTML(now, plan, debts) {
+    const ms = now.months.slice(0, 24);
+    if (!ms.includes(st.ym)) st.ym = ms[1] || ms[0];
+    const opt = (l, cur) => l.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`).join("");
+    const cur = FIN.currentPeriod();
+    return `<div class="bo-b bo-one"><h3>この月だけ足す</h3>
+        <div class="bo-of"><select id="plYm" aria-label="月">${opt(ms.map(m => [m, ymShort(m)]), st.ym)}</select><select id="plAcc" aria-label="支払い先">${opt(debts.map(c => [c.a.id, c.a.name]), st.acc)}</select><input type="number" id="plAmt" class="num" inputmode="numeric" placeholder="額" aria-label="足す額" value="${st.amt || ""}"><button type="button" class="u-btn" data-plsave="1">＋ 足す</button></div>
+        ${plan.extras
+          .slice()
+          .sort((x, y) => (x.ym < y.ym ? -1 : 1))
+          .map(x => `<div class="bo-x"><span>${ymShort(x.ym)}${x.every ? "から毎月" : ""}・${esc(P().S.accounts[x.acc]?.name || "支払い先")}</span><b class="num">+${yen(x.amt)}</b>${x.every || x.ym < cur ? "" : `<button type="button" class="u-btn sm" data-pladd="${esc(x.id)}">支払いに入れる</button>`}<button type="button" class="u-btn sm txt danger" data-pldel="${esc(x.id)}">削除</button></div>`)
+          .join("")}
       </div>`;
-    };
-    const detail = `<div class="panel pm-d" id="pvTry">
-      <div class="pm-nav"><button type="button" data-pmstep="-1"${k <= 0 ? " disabled" : ""} aria-label="前の月">‹</button><b>${FIN.payPeriodLabel(ym)}<small>${md(ps)}〜${md(pe)}</small></b><button type="button" data-pmstep="1"${k >= ms.length - 1 ? " disabled" : ""} aria-label="次の月">›</button></div>
-      <div class="pm-money">
-        <div><span>手取り</span><b class="num">${yen(F.income)}</b></div>
-        <div><span>− 返済${EX ? `（上乗せ ${man(EX)} こみ）` : ""}</span><b class="num">${yen(T)}</b></div>
-        ${other ? `<div><span>− 家賃・利用分など</span><b class="num">${yen(other)}</b></div>` : ""}
-        ${F.living ? `<div><span>− 生活費（カード以外）</span><b class="num">${yen(F.living)}</b></div>` : ""}
-        <div class="pm-left ${L < 0 ? "ng" : ""}"><span>この月に残るお金</span><b class="num">${yen(L)}</b></div>
-      </div>
-      <div class="pm-lh">支払い先</div>
-      <div class="pm-accs">${rows.map(rowHTML).join("")}</div>
-    </div>`;
-    const chips = plan.extras.length
-      ? `<div class="pv-ex">${plan.extras
-          .map(x => {
-            const c = now.cols.find(c => c.a.id === x.acc);
-            return `<span class="pv-chip">${esc(c ? c.a.name : "支払い先")}・${ymShort(x.ym)}${x.every ? "から毎月" : ""} <b>+${man(x.amt)}</b><button type="button" data-pldel="${x.id}" aria-label="この補填を削除">×</button></span>`;
-          })
-          .join("")}<button type="button" class="u-btn sm txt danger" data-plclear="1">すべて消す</button></div>`
-      : "";
-    return `${chips}<div class="pm">
-      <div class="panel pm-list">${list}</div>
-      ${detail}
-    </div>
-    <details class="panel pv-tbl pm-tbl"${st.tbl ? " open" : ""}><summary>支払い先 × 月の表で見る</summary>${tableHTML(now, plan)}</details>`;
-  }
-  /* 支払い先の行を開いたところ：額・この月だけ／毎月・効果・計画に入れる */
-  function editHTML(c, v, plan, room) {
-    const id = c.a.id,
-      ym = st.ym;
-    st.acc = id;
-    const others = plan.extras.filter(x => !(x.acc === id && x.ym === ym));
-    const trial = st.amt > 0 ? [...others, { id: "t", acc: id, ym, amt: st.amt, every: st.every }] : others;
-    const b = project({ ...plan, extras: others }),
-      a = project({ ...plan, extras: trial });
-    const cb = b.cols.find(x => x.a.id === id),
-      ca = a.cols.find(x => x.a.id === id);
-    const e1 = cb?.end && ca?.end ? monthsBetween(ca.end, cb.end) : 0;
-    const e2 = b.last && a.last ? monthsBetween(a.last, b.last) : 0;
-    const sv = (cb?.int || 0) - (ca?.int || 0);
-    const exist = plan.extras.find(x => x.acc === id && x.ym === ym);
-    const q = [
-      [10000, "1万"],
-      [30000, "3万"],
-      [50000, "5万"],
-      ...(room > 0 ? [[Math.floor(room / 2000) * 1000, "残りの半分"], [Math.floor(room / 1000) * 1000, "残り全部"]] : []),
-    ].filter(([n]) => n > 0);
-    return `<div class="pm-ed">
-      <div class="pm-in"><span>¥</span><input type="number" inputmode="numeric" id="plAmt" class="num" value="${st.amt || ""}" placeholder="0"></div>
-      <div class="pm-q">${q.map(([n, l]) => `<button type="button" data-plq="${n}"${st.amt === n ? ' aria-pressed="true"' : ""}>${l}<small>${n >= 10000 && !/万/.test(l) ? man(n) : ""}</small></button>`).join("")}</div>
-      <div class="pm-seg"><button type="button" data-plev="0" aria-pressed="${!st.every}">この月だけ</button><button type="button" data-plev="1" aria-pressed="${st.every}">この月から毎月</button></div>
-      <div class="pm-eff${st.amt > 0 ? "" : " off"}">${st.amt > 0 ? `<span><b>${e1 > 0 ? `${e1}ヶ月` : "—"}</b>早く完済</span><span><b>${sv > 0 ? man(sv) : "—"}</b>利息が減る</span><span><b>${e2 > 0 ? `${e2}ヶ月` : "—"}</b>すべて早く</span>` : "額を入れると効果が出ます"}</div>
-      ${st.amt > room && room >= 0 ? `<div class="pm-warn">この月に残るお金（${yen(room)}）より多いです</div>` : ""}
-      <div class="pm-f">${exist ? `<button type="button" class="u-btn danger" data-pldelcur="1">削除</button>` : ""}<button type="button" class="u-btn pri" data-plsave="1"${st.amt > 0 ? "" : " disabled"}>計画に入れる</button></div>
-      <button type="button" class="pm-sch" data-pladd="1"${st.amt > 0 ? "" : " disabled"}>支払予定に「繰上げ返済」として追加</button>
-    </div>`;
   }
   /* 次の月度（いまの月度の次）の返済と利息。目標の「毎月の返済」も同じ数字を使う */
   function nextOf(pj = project(cfgPlan())) {
@@ -429,32 +343,6 @@
       ${rows.map(r => `<div class="pv-dr"><span class="pv-dm">${FIN.payPeriodLabel(r.ym)}</span><span class="pv-dp">毎月 <b class="num">${yen(r.pay)}</b> <em>−${man(r.drop)}</em><small>${esc(r.name)}が完済</small></span>${lf(r.ym)}</div>`).join("")}
     </div>`;
   }
-  /* 月ごとの表（たたんでおく）：月 × 支払い先の支払額と残高。マスを押すと、その支払い先・その月を「補填をためす」に入れる */
-  function tableHTML(now, plan) {
-    return `<div class="pl-wrap"><table class="pl-t">
-      <thead><tr><th class="pl-m">月</th>${now.cols.map(c => `<th><b>${esc(c.a.name)}</b><small>${yen(c.a.balance)}</small></th>`).join("")}<th class="pl-sum">返済の合計</th><th class="pl-sum">残る</th></tr></thead>
-      <tbody>${now.months
-        .map((ym, k) => {
-          const tot = now.cols.reduce((t, c) => t + (c.by[ym]?.pay || 0), 0);
-          const left = leftOf(ym);
-          const yr = k === 0 || ym.endsWith("-01");
-          const F = FIN.pay.fold,
-            fk = "plan:" + ym.slice(0, 4),
-            ff = F.isF(fk);
-          const head = yr ? `<tr class="pl-yr fh" data-plyr="${fk}" role="button" tabindex="0" aria-expanded="${!ff}"><td colspan="${now.cols.length + 3}">${F.FIC(ff)} ${ym.slice(0, 4)}年</td></tr>` : "";
-          if (ff) return head;
-          return `${head}<tr><td class="pl-m">${ymShort(ym)}</td>${now.cols
-            .map(c => {
-              const v = c.by[ym];
-              if (!v) return `<td class="pl-done"></td>`;
-              const ex = now.exAt(c.a.id, ym);
-              return `<td class="pl-c${ex ? " ex" : ""}${v.after === 0 ? " fin" : ""}" data-plpick="${c.a.id}|${ym}" role="button" tabindex="0"><b class="num">${man(v.pay)}</b><small class="num">${v.after === 0 ? "完済🎉" : `残 ${man(v.after)}`}</small>${ex ? `<em>+${man(ex)}</em>` : ""}</td>`;
-            })
-            .join("")}<td class="pl-sum num">${man(tot)}</td><td class="pl-sum num ${left < 0 ? "neg" : "ok"}">${man(left)}</td></tr>`;
-        })
-        .join("")}</tbody></table></div>`;
-  }
-
   /* 計画の一部（extras・boost）を書きかえて保存 */
   async function savePlan(x) {
     const p = P();
@@ -462,11 +350,12 @@
     render();
     await p.saveCfg();
   }
-  /* 補填を実際の支払予定にする（その月の支払い先の支払日に、元金だけの「繰上げ返済」を足す） */
-  async function addToSchedule(id, ym) {
+  /* この月だけ足す分を実際の支払にする（その月の支払い先の支払日に、元金だけの「繰上げ返済」を足し、計画からは外す） */
+  async function addToSchedule(x) {
     const p = P();
+    const { acc: id, ym, amt } = x;
     const a = p.S.accounts[id];
-    if (!a || !(st.amt > 0)) return;
+    if (!a) return;
     /* その月度の中の、その支払い先の支払日（土日・祝日は次の平日） */
     const [ps, pe] = FIN.periodRange(ym);
     const date =
@@ -482,8 +371,8 @@
       accountId: id,
       category: a.category,
       kind: "normal",
-      amount: st.amt,
-      principal: st.amt,
+      amount: amt,
+      principal: amt,
       interest: 0,
       date,
       method: a.method || "振込",
@@ -492,9 +381,9 @@
       memo: "",
     };
     const sm = p.putItem(it);
+    p.toast(`${esc(a.name)}の繰上げ返済 ${yen(amt)} を ${FIN.payPeriodLabel(ym)}の支払いに入れました`);
+    await Promise.all([p.saveMonth(sm), savePlan({ extras: cfgPlan().extras.filter(e => e.id !== x.id) })]);
     p.render();
-    p.toast(`${esc(a.name)}に ${yen(st.amt)} の繰上げ返済を ${FIN.payPeriodLabel(ym)}の支払予定に追加しました`);
-    await p.saveMonth(sm);
   }
 
   const setBoost = x => savePlan({ boost: { amt: 0, by: "rate", roll: true, ...(cfgPlan().boost || {}), ...x } });
@@ -511,89 +400,36 @@
       render();
       return;
     }
-    const pm = e.target.closest("[data-pmym],[data-pmstep],[data-pmacc]");
-    if (pm) {
-      const d2 = pm.dataset;
-      const ms = project(cfgPlan()).months;
-      if (d2.pmym) {
-        st.ym = d2.pmym;
-        st.ptab = "mon"; // 収支の表の月を押したら、その月の中身へ
-      }
-      else if (d2.pmstep) {
-        const k = ms.indexOf(st.ym) + Number(d2.pmstep);
-        if (ms[k]) st.ym = ms[k];
-      } else if (d2.pmacc) {
-        st.oacc = st.oacc === d2.pmacc ? null : d2.pmacc;
-        const ex = cfgPlan().extras.find(x => x.acc === d2.pmacc && x.ym === st.ym);
-        st.amt = ex ? ex.amt : 10000;
-        st.every = ex ? !!ex.every : false;
-      }
-      if (!d2.pmacc) st.oacc = null;
-      render();
+    /* 収支の表の月：その月の支払いの一覧へ */
+    const go = e.target.closest("[data-goym]");
+    if (go) {
+      FIN.pay.setPeriod(go.dataset.goym);
+      FIN.kb.setTab("home");
       return;
     }
     const bo = e.target.closest("[data-boq],[data-boby]");
     if (bo) return void setBoost(bo.dataset.boq ? { amt: Number(bo.dataset.boq) } : { by: bo.dataset.boby });
-    const yh = e.target.closest("[data-plyr]");
-    if (yh) {
-      FIN.pay.fold.togF(yh.dataset.plyr);
-      st.tbl = true;
-      render();
-      return;
-    }
-    const t = e.target.closest("[data-plq],[data-plev],[data-plsave],[data-pldel],[data-plclear],[data-pladd],[data-plpick],[data-pldelcur]");
+    const t = e.target.closest("[data-plsave],[data-pldel],[data-pladd]");
     if (!t) return;
-    const d = t.dataset;
-    const plan = cfgPlan();
-    if (d.plpick) {
-      /* 表のマスを押したら、その月・その支払い先の補填を開く */
-      [st.acc, st.ym] = d.plpick.split("|");
-      st.oacc = st.acc;
-      st.ptab = "mon";
-      const ex = plan.extras.find(x => x.acc === st.acc && x.ym === st.ym);
-      if (ex) {
-        st.amt = ex.amt;
-        st.every = !!ex.every;
-      }
-      render();
-      $("pvTry")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else if (d.plq || d.plev) {
-      if (d.plq) st.amt = Number(d.plq);
-      else st.every = d.plev === "1";
-      render();
-    } else if (d.plsave) {
-      const rest = plan.extras.filter(x => !(x.acc === st.acc && x.ym === st.ym));
-      savePlan({ extras: [...rest, { id: "x" + Date.now().toString(36), acc: st.acc, ym: st.ym, amt: st.amt, every: st.every }] });
-    } else if (d.pldelcur) savePlan({ extras: plan.extras.filter(x => !(x.acc === st.acc && x.ym === st.ym)) });
-    else if (d.pladd) addToSchedule(st.acc, st.ym);
-    else if (d.pldel) savePlan({ extras: plan.extras.filter(x => x.id !== d.pldel) });
-    else if (d.plclear) savePlan({ extras: [] });
+    const d = t.dataset,
+      { extras } = cfgPlan();
+    if (d.plsave) {
+      const [ym, acc, amt] = [$("plYm").value, $("plAcc").value, Math.round(Number($("plAmt").value) || 0)];
+      if (!(amt > 0)) return void $("plAmt").focus();
+      Object.assign(st, { ym, acc, amt: 0 });
+      savePlan({ extras: [...extras.filter(x => !(x.acc === acc && x.ym === ym)), { id: "x" + Date.now().toString(36), acc, ym, amt }] });
+    } else if (d.pladd) addToSchedule(extras.find(x => x.id === d.pladd));
+    else if (d.pldel) savePlan({ extras: extras.filter(x => x.id !== d.pldel) });
   });
-  document.addEventListener("input", e => {
-    if (e.target.id === "plAmt") {
-      st.amt = Math.max(0, Number(e.target.value) || 0);
-      clearTimeout(st.t);
-      /* 打っている途中は入力欄を作り直さない（少し待って描き直し、打っていた場所に戻す） */
-      st.t = setTimeout(() => {
-        const pos = e.target.selectionStart;
-        render();
-        const n = $("plAmt");
-        if (n) {
-          n.focus();
-          try {
-            n.setSelectionRange(pos, pos);
-          } catch (_) {}
-        }
-      }, 350);
-    }
-  });
-  document.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("pv-tbl")) st.tbl = e.target.open; }, true);
   document.addEventListener("change", e => {
-    if (e.target.id === "boAmt") setBoost({ amt: Math.max(0, Math.round(Number(e.target.value) || 0)) });
+    if (e.target.id === "plYm") st.ym = e.target.value;
+    else if (e.target.id === "plAcc") st.acc = e.target.value;
+    else if (e.target.id === "plAmt") st.amt = Number(e.target.value) || 0;
+    else if (e.target.id === "boAmt") setBoost({ amt: Math.max(0, Math.round(Number(e.target.value) || 0)) });
     else if (e.target.id === "boRoll") setBoost({ roll: e.target.checked });
   });
   document.addEventListener("keydown", e => {
-    if (e.key === "Enter" && e.target.matches && e.target.matches("[data-plpick],[data-plyr],tr[data-pmym]")) e.target.click();
+    if (e.key === "Enter" && e.target.matches && e.target.matches("tr[data-goym]")) e.target.click();
   });
   /* 計画をその切り替えで開く */
   const open = tab => {
