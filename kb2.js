@@ -129,11 +129,11 @@ function fixedRun() {
   }
   return n > 0;
 }
-/* あとで請求が来る支払い方法か：設定（マスタの later）、決めていなければ名前から（クレカ・カード・後払いなど。デビット・プリペイドは除く） */
+/* あとで請求が来る支払い方法か：設定（マスタの later）、決めていなければ名前から（クレカ・カード・後払い・チャージなど。デビット・プリペイドは除く） */
 function isLater(n) {
   const x = MASTER.mets.find(y => y.n === n);
   if (x && typeof x.later === "boolean") return x.later;
-  return /クレ|カード|後払|あと払/.test(n || "") && !/デビット|プリペイド/.test(n);
+  return /クレ|カード|後払|あと払|チャージ/.test(n || "") && !/デビット|プリペイド/.test(n);
 }
 /* 月度 p にこれから入る固定費のうち、口座・現金からすぐ出る分の合計 */
 function fixedAhead(p) {

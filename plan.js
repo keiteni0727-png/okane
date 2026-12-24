@@ -357,9 +357,9 @@
     const sum = pj => {
       const m = {};
       pj.months.forEach(ym => (m[ym] = pj.cols.reduce((t, c) => {
-        const ks = Object.keys(c.by).sort();
-        if (c.by[ym]) return t + c.by[ym].after;
-        return t + (ym < ks[0] ? c.a.balance : 0);
+        /* 支払のない月（延滞・スキップ）は、その前の支払の後の残高のまま */
+        const k = Object.keys(c.by).sort().filter(x => x <= ym).pop();
+        return t + (k ? c.by[k].after : c.a.balance);
       }, 0)));
       return m;
     };
