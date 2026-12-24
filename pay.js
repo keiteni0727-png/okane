@@ -823,19 +823,18 @@
   function enter() {
     if (!ui.manualP) S.period = autoPeriod();
   }
-  /* 延滞の支払の名前：「支払い先(延滞する前の期日)」と出す（保存はしない。名前にかっこがあればそのまま） */
-  /* 支払の名前：支払い先があればその名前（繰上げ返済はそう付ける）。延滞は「支払い先(延滞する前の期日)」。保存はしない */
-  const nameOf = (i, noDue) => {
+  /* 支払の名前：支払い先があればその名前（繰上げ返済はそう付ける）。延滞は「支払い先（11/27分）」（延滞する前の期日）。保存はしない */
+  const nameOf = i => {
     const a = i.accountId && S.accounts[i.accountId];
     const n = a ? a.name + (isPrepay(i) ? " 繰上げ返済" : "") : i.name || "支払";
-    return i.kind === "late" && dueOf(i) && !noDue ? `${n}(${md(dueOf(i))})` : n;
+    return i.kind === "late" && dueOf(i) ? `${n}（${md(dueOf(i))}分）` : n;
   };
-  /* 支払の行：丸い印（押すと支払済に）・名前・小さな説明（元の期日・見込み・メモ）・金額。行を押すと編集。def＝先の月へ延ばした支払 */
+  /* 支払の行：丸い印（押すと支払済に）・名前・小さな説明（見込み・仮・メモ）・金額。行を押すと編集。def＝先の月へ延ばした支払 */
   function rowHTML(i, def) {
     const done = isDone(i),
       over = !done && !def && i.date < today();
     const sub = [
-      def ? `${md(i.date)}に${i.status === "paid" ? "支払済" : "払う"}` : i.kind === "late" && dueOf(i) ? `${md(dueOf(i))}の分` : "",
+      def ? `${md(i.date)}に${i.status === "paid" ? "支払済" : "払う"}` : "",
       done && !def ? (i.status === "skipped" ? `${md(i.date)}・スキップ` : `${md(i.paidDate || i.date)}に支払`) : "",
       !done && isKari(i) ? (i.virt ? "見込み" : "仮") : "",
       done || def ? i.method && esc(i.method) : "",
@@ -844,7 +843,7 @@
       .filter(Boolean)
       .join("・");
     const mk = def ? "" : done ? `<span class="pr-c${i.status === "paid" ? " ok" : ""}" aria-hidden="true">${i.status === "paid" ? "✓" : "−"}</span>` : `<button type="button" class="pr-c" data-qpay="${i.id}" aria-label="${esc(nameOf(i))}を支払済にする"></button>`;
-    return `<div class="pr${done || def ? " off" : ""}${over ? " over" : ""}${i.status === "skipped" ? " skip" : ""}" data-edit="${i.id}" role="button" tabindex="0">${mk}<span class="pr-m"><b>${esc(nameOf(i, true))}</b>${sub ? `<small>${sub}</small>` : ""}</span><b class="pr-a num">${n0(amtOf(i) || 0)}</b></div>`;
+    return `<div class="pr${done || def ? " off" : ""}${over ? " over" : ""}${i.status === "skipped" ? " skip" : ""}" data-edit="${i.id}" role="button" tabindex="0">${mk}<span class="pr-m"><b>${esc(nameOf(i))}</b>${sub ? `<small>${sub}</small>` : ""}</span><b class="pr-a num">${n0(amtOf(i) || 0)}</b></div>`;
   }
 
   /* ---------- 借入・返済：完済への道のり（いちばん上の大きな帯） ---------- */
