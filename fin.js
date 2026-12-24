@@ -79,6 +79,7 @@ const FIN = {
   FIN.today = () => ds(new Date());
   FIN.currentPeriod = () => FIN.periodOf(FIN.today());
   FIN.addMonths = addMonths;
+  FIN.monthsBetween = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
   FIN.pad = pad;
   FIN.ds = ds;
   FIN.pd = pd;

@@ -77,13 +77,14 @@
   <div id="status" class="status" hidden></div>
 
 
-  <!-- 支払い（この月度の一覧） -->
+  <!-- 支払い（この月のお金 flow.js と、この月度の一覧） -->
   <section id="v-home" class="v2">
+    <div class="flow" id="cFlow"></div>
     <div class="plist"><div class="pl-hd" id="cFbar"></div><div id="cList"></div></div>
   </section>
 
-  <!-- 計画：完済までの目標（pay.js goalHTML）と、返済のざっくり俯瞰・補填のシミュレーション（plan.js） -->
-  <section id="v-plan" class="v2 vplan"><div id="plGoal"></div><div id="planBox"></div></section>
+  <!-- 計画：収支・早く返す・見通し・月ごと（plan.js） -->
+  <section id="v-plan" class="v2 vplan"><div id="planBox"></div></section>
 
   <!-- 支払い先：区分ごとの一覧と残高 -->
   <section id="v-balance" class="v2 vbal"><div id="bGroups"></div></section>
@@ -121,7 +122,8 @@
   </div>
   <div id="st-kb2" hidden></div>
   <div id="st-pay" hidden>
-    <div data-pg="inc"><div class="setgrp setform"><div class="rv pset"><label>標準の手取り（毎月）<input type="number" id="mIncome" inputmode="numeric"></label><label>給料日<input type="number" id="mPayday" min="1" max="28" inputmode="numeric"></label></div>
+    <div data-pg="inc"><div class="setgrp setform"><div class="rv pset"><label>標準の手取り（毎月）<input type="number" id="mIncome" inputmode="numeric"></label><label>給料日<input type="number" id="mPayday" min="1" max="28" inputmode="numeric"></label><label>毎月の生活費（カード以外）<input type="number" id="mLiving" inputmode="numeric"></label></div>
+      <div class="mlater"><small>あとで請求が来る支払い方法（生活費に入れない）</small><div id="mLater"></div></div>
       <button class="u-btn pri" id="mSaveCfg">保存</button></div></div>
     <div data-pg="pacc"><div id="mAccs"></div>
       <div class="setadd"><button type="button" class="u-btn" id="mAccAdd">＋ 支払い先を追加</button></div></div>
@@ -137,6 +139,7 @@
 <script src="ui.js"></script>
 <script src="fin.js"></script>
 <script src="pay.js"></script>
+<script src="flow.js"></script>
 <script src="plan.js"></script>
 <script src="kb-budget.js"></script>
 <script src="kb.js"></script>

@@ -324,6 +324,8 @@ function normMaster(m) {
         if (st != null) o.s = st;
         /* 分類の月度の予算（kb-budget.js） */
         if (x.b > 0) o.b = Math.round(x.b);
+        /* 支払い方法：あとで請求が来るか（決めていなければ名前から。kb2.js の isLater） */
+        if (typeof x.later === "boolean") o.later = x.later;
         return o;
       });
   const o = { cats: f(m && m.cats), mets: f(m && m.mets) };

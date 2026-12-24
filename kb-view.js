@@ -109,8 +109,11 @@ function renderKbMon() {
     [ps, pe] = FIN.periodRange(view.month),
     used = sumOf(items.filter(i => inPeriod(i.date, view.month))),
     rest = g.B - g.V;
+  /* いまの月度は「1日に使える」（払うものを払ったあとの残り ÷ 給料日までの日数。flow.js） */
+  const fd = isCur && FIN.flow ? FIN.flow.daily() : null;
+  const kv = [...(g.has ? [["予算ののこり", rest]] : []), ...(fd ? [["1日に使える", fd.perDay]] : g.has ? [["予算", g.B]] : [])];
   $("kbHero").innerHTML = `<div class="bh-l"><small>使った（${md(ps)}〜${md(pe)}）</small><b class="bh-big num">${yen(used)}</b></div>${
-    g.has ? `<div class="bh-kv"><span><small>予算ののこり</small><b class="num${rest < 0 ? " ng" : ""}">${yen(rest)}</b></span><span><small>予算</small><b class="num">${yen(g.B)}</b></span></div>` : ""
+    kv.length ? `<div class="bh-kv">${kv.map(([l, v]) => `<span><small>${l}</small><b class="num${v < 0 ? " ng" : ""}">${yen(v)}</b></span>`).join("")}</div>` : ""
   }`;
 }
 function render(fromAll) {

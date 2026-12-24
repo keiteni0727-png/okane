@@ -102,10 +102,17 @@
       .map(([id, a]) => ({ id, ...a }))
       .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
   const debtAccs = () => accList().filter(a => a.active !== false && hasBal(a)); // 返済中（残高を持つ）支払い先
+  /* 支払を日付順に。計算の中で何百回も呼ぶので、月の文書が入れ替わるまで同じ結果を使い回す（並べ替え・追加は写しに対して行う） */
+  let memoI = { docs: [], out: [] };
   function allItems() {
+    const es = Object.entries(S.months);
+    const docs = es.flat();
+    if (docs.length === memoI.docs.length && docs.every((d, k) => d === memoI.docs[k])) return memoI.out;
     const out = [];
-    for (const [ym, doc] of Object.entries(S.months)) (doc.items || []).forEach(it => out.push({ ...it, _m: ym }));
-    return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    for (const [ym, doc] of es) (doc.items || []).forEach(it => out.push({ ...it, _m: ym }));
+    out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    memoI = { docs, out };
+    return out;
   }
   /* その期間の支払（保存した支払＋見込み） */
   function itemsIn(s, e) {
@@ -351,6 +358,14 @@
       while (e < ev.length && ev[e].date <= d) applyEv(ev[e++]);
       if (bal <= 0) break;
       if (evBM.has(ym)) {
+        /* 支払を保存してある月にも、計画の上乗せは元金として別に返す */
+        const ex = opt.extra ? Math.min(bal, opt.extra(ym, d) || 0) : 0;
+        if (ex > 0) {
+          rows.push({ date: d, bm: ym, before: bal, interest: 0, principal: ex, payment: ex, after: bal - ex, fixed: true });
+          bal -= ex;
+          last = { date: d, principal: ex, interest: 0 };
+          if (bal <= 0) break;
+        }
         if (skipBM.has(ym) && !noCarry) carry += interestFor(bal, rate, d, a, lastAt(d));
         ym = addMonths(ym, 1);
         continue;
@@ -460,39 +475,6 @@
     def = defs.reduce((t, i) => t + amtOf(i), 0);
     return { p, s, e, its, defs, t, paid, unpaid: t - paid, late, def, n, np };
   }
-  function outlookData() {
-    const acc = debtAccs().filter(a => a.balance > 0 && a.category !== "personal"); // 個人からの借入は総残高に入れない
-    const start = ymOf(nextStart());
-    const rows = acc.map(a => {
-      const r = S.sched[a.id]?.rows || [];
-      return {
-        a,
-        r,
-        end: r.length && r[r.length - 1].after === 0 ? ymOf(r[r.length - 1].date) : null,
-        months: monthsOf(r),
-        stalled: !!S.sched[a.id]?.stalled,
-      };
-    });
-    const balAt = ym =>
-      rows.reduce((t, x) => {
-        let v = x.a.balance;
-        for (const r of x.r) {
-          if (ymOf(r.date) <= ym) v = r.after;
-          else break;
-        }
-        return t + v;
-      }, 0);
-    const now = rows.reduce((t, x) => t + x.a.balance, 0);
-    const last = rows.filter(x => x.end).sort((x, y) => (x.end < y.end ? 1 : -1))[0];
-    const y1 = balAt(addMonths(start, 11));
-    const marks = [];
-    for (const k of [12, 24, 36, 60]) {
-      const ym = addMonths(start, k - 1);
-      if (!last || ym <= last.end) marks.push({ k, ym, bal: balAt(ym) });
-    }
-    const next = rows.filter(x => x.end).sort((x, y) => (x.end < y.end ? -1 : 1));
-    return { rows, now, last, y1, marks, next, start };
-  }
   /* ---------- 返済の進み具合（やる気が続くように：返した額・残り日数・減らせた利息） ---------- */
   const isPrepay = i => !!i.prepay; // 計画から足した繰上げ返済（印 prepay。月の返済とは別）
   /* 支払い先ごと：管理を始めてから返した元金（残高に反映済みの支払済）と、そのときの残高 */
@@ -528,11 +510,17 @@
     return { int: Math.max(0, int - (now ? now.interest : 0)), months: Math.max(0, monthsOf(s.rows) - (now ? now.months : 0)) };
   }
   /* 全体：総残高に入る支払い先（個人からの借入は除く）の合計と、いちばん遅い完済日までの日数 */
-  function goalData() {
+  function goalData(pj) {
+    /* pj：計画の返済（plan.js project）。上乗せがあれば完済の月はそちらに合わせる */
+    const infoOf = a => {
+      const i = payoffInfo(a),
+        c = pj && pj.cols.find(c => c.a.id === a.id);
+      return i && c && c.endD ? { ...i, end: c.endD, months: FIN.monthsBetween(FIN.currentPeriod(), c.endP) } : i;
+    };
     const accs = accList().filter(a => a.category !== "personal" && a.balance != null && a.active !== false);
     const per = accs.map(a => {
       const pg = progressOf(a);
-      return { a, ...pg, saved: savedOf(a, pg.pre), info: a.balance > 0 ? payoffInfo(a) : null };
+      return { a, ...pg, saved: savedOf(a, pg.pre), info: a.balance > 0 ? infoOf(a) : null };
     });
     const paid = per.reduce((t, x) => t + x.paid, 0),
       start = per.reduce((t, x) => t + x.total, 0),
@@ -691,9 +679,9 @@
   function render() {
     if (waiting()) return renderWait();
     computeSched();
+    FIN.plan && FIN.plan.reset(); // 計画の計算をやり直す
     const view = {
       plan: () => {
-        $("plGoal").innerHTML = goalHTML(goalData(), outlookData());
         FIN.plan && FIN.plan.render();
       },
       home: renderHome,
@@ -701,15 +689,16 @@
     }[S.view];
     if (view) view();
     renderHero();
+    FIN.kb.hero && FIN.kb.hero(); // 家計簿の帯の「1日に使える」も合わせる
     if (FIN.kb.settingsOpen && FIN.kb.settingsOpen("pay")) renderMaster();
   }
   /* データが届くまで：数字の欄に「読み込み中」を出す（¥0 や「すべて済み」と見まちがえないように） */
   function renderWait() {
-    const ids = { home: ["pyHero", "cList"], balance: ["bGroups"], plan: ["plGoal"] }[S.view] || [];
+    const ids = { home: ["pyHero", "cList"], balance: ["bGroups"], plan: ["planBox"] }[S.view] || [];
     ids.forEach(id => $(id) && ($(id).innerHTML = WAIT));
     if (S.view === "home") {
       renderPyMon();
-      $("cFbar").innerHTML = "";
+      $("cFbar").innerHTML = $("cFlow").innerHTML = "";
     }
   }
   /* 家計簿のタブから呼ぶ：支払い（home）・残高と計画（balance）、それ以外は none */
@@ -754,17 +743,19 @@
   }
   const FIC = f => FOLD_IC.replace('class="fic"', `class="fic${f ? "" : " open"}"`); // 折りたたみの印は共通（ui.js の FOLD_IC）。f＝たたんでいる
   /* ---------- 支払い：帯の数字・月度 ---------- */
-  /* 帯の数字：支払い＝のこり・支払総額・支払済、支払い先＝残高の合計・今月の支払い（計画は出さない） */
+  /* 帯の数字：支払い＝支払ったあと（手取り − 支払い。手取りがなければ未払）・支払い・未払、支払い先＝残高の合計・今月の支払い・利息。計画は plan.js が書く */
   function renderHero() {
     const el = $("pyHero");
     if (!el) return;
     if (S.view === "home") {
-      const st = periodStats(S.period);
-      el.innerHTML = `<div class="bh-l"><small>のこり（${md(st.s)}〜${md(st.e)}）</small><b class="bh-big num">${yen(st.unpaid)}</b></div><div class="bh-kv"><span><small>支払総額</small><b class="num">${yen(st.t)}</b></span><span><small>支払済</small><b class="num">${yen(st.paid)}</b></span></div>`;
+      const f = FIN.flow.of(S.period),
+        [s, e] = periodRange(S.period);
+      const big = f.income ? ["支払ったあと", f.after] : ["未払", f.unpaid];
+      el.innerHTML = `<div class="bh-l"><small>${big[0]}（${md(s)}〜${md(e)}）</small><b class="bh-big num${big[1] < 0 ? " ng" : ""}">${yen(big[1])}</b></div><div class="bh-kv"><span><small>支払い</small><b class="num">${yen(f.pay)}</b></span><span><small>${f.income ? "未払" : "支払済"}</small><b class="num">${yen(f.income ? f.unpaid : f.paid)}</b></span></div>`;
     } else if (S.view === "balance") {
       const total = accList().filter(a => a.active !== false && a.category !== "personal").reduce((t, a) => t + (a.balance || 0), 0);
-      el.innerHTML = `<div class="bh-l"><small>残高の合計</small><b class="bh-big num">${yen(total)}</b></div><div class="bh-kv"><span><small>今月の支払い</small><b class="num">${yen(periodStats(periodOf(today())).t)}</b></span></div><button type="button" class="u-btn sm bh-add" id="mAdd">＋ 支払い先</button>`;
-    } else el.innerHTML = "";
+      el.innerHTML = `<div class="bh-l"><small>残高の合計</small><b class="bh-big num">${yen(total)}</b></div><div class="bh-kv"><span><small>今月の支払い</small><b class="num">${yen(FIN.flow.of(periodOf(today())).pay)}</b></span><span><small>毎月の利息</small><b class="num">${yen(FIN.plan.nextOf().int)}</b></span></div><button type="button" class="u-btn sm bh-add" id="mAdd">＋ 支払い先</button>`;
+    } else if (S.view !== "plan") el.innerHTML = "";
   }
   /* 月度の切り替え（上の帯の右）。名前を押すといまの月度へ。FIN.MIN_PERIOD（9/25からの月度）より前へは戻れない */
   function renderPyMon() {
@@ -776,6 +767,7 @@
   }
   function renderHome() {
     renderPyMon();
+    $("cFlow").innerHTML = FIN.flow.cardHTML(S.period);
     renderCycle();
   }
   /* ---------- 支払い：一覧 ----------
@@ -788,23 +780,23 @@
   WIDE.addEventListener("change", () => S.view === "home" && render());
   /* 日付の帯：その日の支払（x の並び）の上に出す。押すとその日をたたむ（たたんだ日は件数を出す。端末に保存） */
   const dayKey = d => "pday:" + d;
-  function dayBand(d, xs, t) {
+  function dayBand(d, xs, t, rest) {
     const n = daysBetween(d < t ? d : t, d < t ? t : d);
     const over = d < t && xs.some(x => !x.def && x.i.status === "planned");
     const rel = d === t ? "今日" : d > t ? `あと${n}日` : over ? `${n}日すぎ` : "";
     const f = isF(dayKey(d));
     /* その日の合計（翌月へ延滞の行・スキップは入れない） */
     const sum = xs.reduce((s, x) => s + (x.def || x.i.status === "skipped" ? 0 : amtOf(x.i) || 0), 0);
-    return `<div class="pl-day fh${d === t ? " today" : over ? " over" : ""}" data-f2="${dayKey(d)}" role="button" tabindex="0" aria-expanded="${!f}">${FIC(f)}<b class="num">${md(d)}</b><small>${wd(d)}</small>${f ? `<small class="pl-n">${xs.length}件</small>` : ""}<span class="pl-end">${rel ? `<span class="pl-rel">${rel}</span>` : ""}${sum ? `<b class="pl-dsum num">${sum.toLocaleString("ja-JP")}</b>` : ""}</span></div>`;
+    return `<div class="pl-day fh${d === t ? " today" : over ? " over" : ""}" data-f2="${dayKey(d)}" role="button" tabindex="0" aria-expanded="${!f}">${FIC(f)}<b class="num">${md(d)}</b><small>${wd(d)}</small>${f ? `<small class="pl-n">${xs.length}件</small>` : ""}<span class="pl-end">${rel ? `<span class="pl-rel">${rel}</span>` : ""}${sum ? `<b class="pl-dsum num">${sum.toLocaleString("ja-JP")}</b>` : ""}${rest == null ? "" : `<span class="pl-rest num${rest < 0 ? " ng" : ""}">残 ${rest.toLocaleString("ja-JP")}</span>`}</span></div>`;
   }
   /* 日付ごとにまとめて帯と行を出す */
-  const byDay = (xs, t) => {
+  const byDay = (xs, t, rest = {}) => {
     let h = "";
     for (let k = 0; k < xs.length; ) {
       const d = xs[k].d;
       const g = [];
       while (k < xs.length && xs[k].d === d) g.push(xs[k++]);
-      h += dayBand(d, g, t) + (isF(dayKey(d)) ? "" : `<div class="pl-rows">${g.map(x => rowHTML(x.i, x.def)).join("")}</div>`);
+      h += dayBand(d, g, t, g.some(x => !x.def && x.i.status === "planned") ? rest[d] : null) + (isF(dayKey(d)) ? "" : `<div class="pl-rows">${g.map(x => rowHTML(x.i, x.def)).join("")}</div>`);
     }
     return h;
   };
@@ -822,6 +814,9 @@
         .filter(i => i.date < t || (i.kind === "late" && i.date <= pe))
         .forEach(i => its.push({ i, d: i.date }));
     }
+    /* 予定日はほかの月度でも、この月度に払った支払（この月のお金に入っている） */
+    if (S.filter !== "unpaid") allItems().forEach(i => i.status === "paid" && FIN.flow.cashP(i) === S.period && (i.date < st.s || i.date > st.e) && its.push({ i, d: i.date }));
+    const rest = S.filter === "paid" ? {} : FIN.flow.running(FIN.flow.of(S.period)).m; // その日まで払ったあとの残り
     if (S.filter === "all") st.defs.forEach(i => its.push({ i, d: i.dueDate, def: true }));
     its.sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : amtOf(y.i) - amtOf(x.i)));
     $("cFbar").innerHTML = `<div class="fchips">${[["all", "すべて"], ["unpaid", "未払"], ["paid", "支払済"]].map(([v, l]) => `<button type="button" class="u-chip${S.filter === v ? " on" : ""}" aria-pressed="${S.filter === v}" data-f="${v}">${l}</button>`).join("")}</div><button type="button" class="u-btn sm" data-add="1">＋ 支払</button>`;
@@ -831,14 +826,14 @@
       const inP = t >= st.s && t <= st.e;
       const past = its.filter(x => x.d <= t),
         fut = its.filter(x => x.d > t);
-      h = byDay(past, t) + (inP && !past.some(x => x.d === t) ? `<div class="pl-today"><span>今日 ${md(t)}</span></div>` : "") + byDay(fut, t);
+      h = byDay(past, t, rest) + (inP && !past.some(x => x.d === t) ? `<div class="pl-today"><span>今日 ${md(t)}</span></div>` : "") + byDay(fut, t, rest);
     } else {
       const over = its.filter(x => !x.def && x.i.status === "planned" && x.i.date < t),
         next = its.filter(x => x.def || (x.i.status === "planned" && x.i.date >= t)),
         done = its.filter(x => !x.def && isDone(x.i));
       const sum = a => a.reduce((s, x) => s + (x.def ? 0 : amtOf(x.i)), 0).toLocaleString("ja-JP");
-      if (over.length) h += `<div class="pl-h ng"><span>期日超過</span><small class="num">${over.length}件・${sum(over)}</small></div>${byDay(over, t)}`;
-      if (next.length) h += `<div class="pl-h"><span>これから</span><small class="num">${next.length}件・${sum(next)}</small></div>${byDay(next, t)}`;
+      if (over.length) h += `<div class="pl-h ng"><span>期日超過</span><small class="num">${over.length}件・${sum(over)}</small></div>${byDay(over, t, rest)}`;
+      if (next.length) h += `<div class="pl-h"><span>これから</span><small class="num">${next.length}件・${sum(next)}</small></div>${byDay(next, t, rest)}`;
       if (done.length) {
         const open = S.filter !== "all" || isF(DONE_KEY);
         h += `<div class="pl-h pl-fold${S.filter !== "all" ? "" : " fh"}"${S.filter !== "all" ? "" : ` data-f2="${DONE_KEY}" role="button" tabindex="0" aria-expanded="${open}"`}>${S.filter !== "all" ? "" : FIC(!open)}<span>支払済・スキップ</span><small class="num">${done.length}件・${sum(done)}</small></div>${open ? byDay(done, t) : ""}`;
@@ -887,7 +882,7 @@
   }
 
   /* ---------- 借入・返済：完済への道のり（いちばん上の大きな帯） ---------- */
-  function goalHTML(g, ol, link) {
+  function goalHTML(g = goalData(), link) {
     if (!g.start) return `<div class="goal empty-goal"><b>支払い先を登録すると、完済までの道のりがここに出ます</b></div>`;
     const st = (lb, v, sub, cls = "") => `<div class="g-st ${cls}"><span class="lb">${lb}</span><b class="num">${v}</b>${sub ? `<span class="s">${sub}</span>` : ""}</div>`;
     const c = g.cur;
@@ -956,7 +951,7 @@
       if (!i) return "";
       const tag = tagOf(i),
         st = tag || (isKari(i) ? (/^v-/.test(i.id) ? "見込み" : "仮") : "確定");
-      const btn = tag ? `<button type="button" class="u-btn sm pri" data-pay="${i.id}">支払った</button>` : isKari(i) ? `<button type="button" class="u-btn sm pri" data-fix="${i.id}">確定</button>` : "";
+      const btn = tag ? `<button type="button" class="u-btn sm pri" data-pay="${i.id}">支払う</button>` : isKari(i) ? `<button type="button" class="u-btn sm pri" data-fix="${i.id}">確定</button>` : "";
       return `<div class="wc-nx"><span><small><span class="wc-nl">次の支払い・</span>${md(i.date)} ${st}</small><b class="num">${(amtOf(i) || 0).toLocaleString("ja-JP")}</b></span>${btn}</div>`;
     };
     let k = 0;
@@ -1259,9 +1254,9 @@
     const box = $("mAccs");
     if (!box) return;
     const L = accList();
-    box.innerHTML = [...CAT_SEL, "other"]
+    box.innerHTML = CAT_SEL
       .map(c => {
-        const g = L.filter(a => (a.category || "other") === c);
+        const g = L.filter(a => (CAT[a.category] ? a.category : "post") === c); // 知らない区分は後払いとして出す
         if (!g.length) return "";
         return `<div class="setsec">${CAT[c].l}</div><div class="setgrp pacl">${g
           .map(a => `<div class="setrow static pacr${a.active === false ? " off" : ""}" data-sortrow data-ai="${esc(a.id)}">${GRIP("pacc")}<button type="button" class="pacb" data-acc="${esc(a.id)}"><span class="setl">${esc(a.name)}</span><span class="setv">${esc(accInfo(a))}</span></button></div>`)
@@ -1292,6 +1287,8 @@
       )
       .join("");
     if (document.activeElement?.id !== "mIncome") $("mIncome").value = S.cfg.income ?? "";
+    if (document.activeElement?.id !== "mLiving") $("mLiving").value = S.cfg.plan?.living || "";
+    $("mLater").innerHTML = FIN.kb.laterHTML ? FIN.kb.laterHTML() : "";
     if (document.activeElement?.id !== "mPayday") $("mPayday").value = S.cfg.payday ?? DEFAULT_PAYDAY;
   }
   /* ---------- シート（下から出るポップアップ） ---------- */
@@ -2329,9 +2326,11 @@
           const by = { ...(S.cfg.incomeBy || {}) };
           if (v == null) delete by[p];
           else by[p] = v;
-          S.cfg = { ...S.cfg, incomeBy: by };
+          /* 標準の手取りがまだないときは、この額を標準にする（毎月入れなくてよいように） */
+          S.cfg = !S.cfg.income && v ? { ...S.cfg, income: v } : { ...S.cfg, incomeBy: by };
           closeSheet();
           render();
+          FIN.kb.render && FIN.kb.render(true);
           saveCfg();
         };
       },
@@ -2461,6 +2460,7 @@
     S.cfg = {
       ...S.cfg,
       income: numOrNull($("mIncome").value) || 0,
+      plan: { ...(S.cfg.plan || {}), living: Math.max(0, numOrNull($("mLiving").value) || 0) },
       payday: Math.min(28, Math.max(1, numOrNull($("mPayday").value) || DEFAULT_PAYDAY)),
     };
     S.period = periodOf(today());
@@ -2576,6 +2576,7 @@
       FIN.kb.setTab(d.tab);
       window.scrollTo(0, 0);
     } else if (d.inc) openIncome(d.inc);
+    else if (d.fled) FIN.flow.edit(d.fled);
     /* 支払い */
     else if (d.f) {
       S.filter = d.f;
@@ -2664,7 +2665,7 @@
       toggleFold(h.dataset.fold);
     }
     if (e.key === "Enter" && e.target.dataset?.editacc) editAccount(e.target.dataset.editacc);
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".pr,.wc") && (e.target.dataset.edit || e.target.dataset.acc || e.target.dataset.charge)) {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".pr[data-edit],.wc[data-acc],.wc[data-charge],[data-f2],[data-gfold],tr[data-pmym]") && e.target.tagName !== "BUTTON") {
       e.preventDefault();
       e.target.click();
     }
@@ -2743,7 +2744,7 @@
     months: () => Object.keys(S.months), // 月度の選択肢に入れる月
     /* 計画（plan.js）で使う */
     fold: { isF, togF, FIC },
-    plan: { S, accList, schedule, saveCfg, nextStart, interestFor, incomeOf, CAT, toast, putItem, saveMonth, uid, render, isDebt, hasBal, bizDay, allItems, prOf },
+    plan: { S, accList, schedule, saveCfg, nextStart, interestFor, incomeOf, CAT, toast, putItem, saveMonth, uid, render, isDebt, hasBal, bizDay, allItems, prOf, itemsIn, amtOf, minDate, openSheet, closeSheet, goalHTML, goalData },
   });
 
   /* ===================== 読み込み中 =====================
@@ -2753,7 +2754,7 @@
   const waiting = () => !S.loaded.m && !S.cached;
   const WAIT = `<div class="pwait" role="status"><span class="pw-dot" aria-hidden="true"></span>読み込み中…</div>`;
   /* つながるまで押せない操作（支払う・確定・追加・編集など） */
-  const ACT_SEL = "[data-pay],[data-qpay],[data-fix],[data-edit],[data-add],#mAdd,#mAccAdd,[data-editacc],[data-acc],[data-inc],[data-edetail],[data-adplan]";
+  const ACT_SEL = "[data-pay],[data-qpay],[data-fix],[data-edit],[data-add],#mAdd,#mAccAdd,[data-editacc],[data-acc],[data-inc],[data-fled],[data-edetail],[data-adplan]";
 
   /* ===================== 起動 ===================== */
   S.fold = loadFold();

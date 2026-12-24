@@ -408,6 +408,25 @@ function clickMaster(t, d) {
   return true;
 }
 
+/* 設定の「収入と給料日」：あとで請求が来る支払い方法を選ぶ（押すとすぐ保存） */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-mlater]");
+  if (!b) return;
+  const x = MASTER.mets[+b.dataset.mlater];
+  const { S, saveCfg } = FIN.pay.plan,
+    c = S.cfg.cash,
+    was = c ? FIN.kb.spentNow(c.p) : 0;
+  x.later = !isLater(x.n);
+  saveMaster();
+  /* 入れてある口座・現金の額は動かさない（控えの「使った額」も同じだけ直す） */
+  const df = c ? FIN.kb.spentNow(c.p) - was : 0;
+  if (df) {
+    S.cfg = { ...S.cfg, cash: { ...c, spent: (c.spent || 0) + df } };
+    saveCfg();
+  }
+  render();
+});
+
 /* ---------- 選択・入力欄の変更 ---------- */
 document.addEventListener("change", e => {
   if (e.target.closest(".pay, #st-pay")) return;
@@ -495,10 +514,9 @@ document.addEventListener("keydown", e => {
 /* ===================== 支払いから呼ぶ関数 ===================== */
 Object.assign(FIN.kb, {
   render,
+  hero: renderKbMon,
   setTab,
   settingsOpen,
-  /* その月度に現金で払った額（支払いの「残るお金」から引く） */
-  cashIn: p => sumOf(items.filter(i => i.method === FIN.CASH && inPeriod(i.date, p))),
   ready: () => live || !!window.kbNoCloud,
 });
 

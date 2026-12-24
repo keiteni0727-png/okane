@@ -44,6 +44,14 @@ function kbRenameRef(kind, old, nn) {
   const st = kind === "cats" ? KS.subs : KS.msubs; // 中分類も新しい名前の下へ（同じ名前があればまとめる）
   st[nn] = [...new Set([...(st[nn] || []), ...(st[old] || [])])];
   delete st[old];
+  /* 中分類の絵文字も新しい名前へ */
+  const ic = KS[kind === "cats" ? "sicon" : "micon"] || {};
+  Object.keys(ic).forEach(k => {
+    const [c, s] = csSplit(k);
+    if (c !== old) return;
+    ic[csVal(nn, s)] ||= ic[k];
+    delete ic[k];
+  });
   KS.fixed.forEach(f => {
     if (kind === "cats" && f.cat === old) f.cat = nn;
     if (kind === "mets" && f.met === old) f.met = nn;
@@ -121,6 +129,33 @@ function fixedRun() {
   }
   return n > 0;
 }
+/* あとで請求が来る支払い方法か：設定（マスタの later）、決めていなければ名前から（クレカ・カード・後払いなど。デビット・プリペイドは除く） */
+function isLater(n) {
+  const x = MASTER.mets.find(y => y.n === n);
+  if (x && typeof x.later === "boolean") return x.later;
+  return /クレ|カード|後払|あと払/.test(n || "") && !/デビット|プリペイド/.test(n);
+}
+/* 月度 p にこれから入る固定費のうち、口座・現金からすぐ出る分の合計 */
+function fixedAhead(p) {
+  const [s, e] = FIN.periodRange(p),
+    td = today();
+  let t = 0;
+  KS.fixed.forEach(f => {
+    if (isLater(f.met)) return;
+    [p, shiftM(p, 1)].forEach(m => {
+      const d = fixedDate(m, f.day);
+      if (d < s || d > e || d <= td || (f.until && m > f.until) || (f.last && m <= f.last)) return;
+      t += fxAmount(f);
+    });
+  });
+  return t;
+}
+Object.assign(FIN.kb, {
+  /* お金の流れ（flow.js）：口座・現金からすぐ出た額（立替の戻りは引く）・この月度にこれから入る固定費 */
+  spentNow: p => sumOf(items.filter(i => inPeriod(i.date, p) && !isLater(i.method))),
+  fixedAhead,
+  laterHTML: () => MASTER.mets.map((x, k) => `<button type="button" class="u-chip${isLater(x.n) ? " on" : ""}" data-mlater="${k}" aria-pressed="${isLater(x.n)}">${esc(x.n)}</button>`).join(""),
+});
 /* 新しく登録したとき：今月度にもう過ぎた日の分も入れるか（past）で、どこから入れるかを決める */
 function fixedStart(f, past) {
   const td = today(),
