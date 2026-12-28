@@ -12,7 +12,9 @@
 /* 入力欄の状態 entry は kb.js にある（一覧の描画が先に使うため） */
 
 /* ---------- 開く・閉じる ---------- */
-function openEntry(date, id, rid) {
+/* from：「もう一度」。その明細の分類・支払い方法・メモを写して、今日の追加として開く（いまのマスタにないものは写さない） */
+function openEntry(date, id, rid, from) {
+  UI.calcClose && UI.calcClose(); // 前の欄の式が電卓に残らないように
   entry.rid = null;
   if (rid) {
     /* レシートごと：分けた明細をそのまま内訳の行に（最後の行は合計との差が自動で入る） */
@@ -28,6 +30,14 @@ function openEntry(date, id, rid) {
   } else {
     /* 開いたときは分類も支払い方法も空（決めつけて登録しない） */
     Object.assign(entry, { open: true, mode: "add", id: null, d: { ...blank(), date: date || today(), amount: 0, category: "", sub: "", method: "", msub: "" }, catTouched: false, split: null });
+    if (from) {
+      const d = entry.d,
+        put = (list, subs, v, s, k, ks) => list.includes(v) && ((d[k] = v), (d[ks] = subs(v).includes(s) ? s : ""));
+      put(CATS, subsOf, from.category, from.sub, "category", "sub");
+      put(METHODS, msubsOf, from.method, from.msub, "method", "msub");
+      d.memo = from.memo || "";
+      if (from.amount < 0) d.tk = true;
+    }
   }
   view.armed = null;
   entry.dirty = false;
@@ -40,12 +50,14 @@ function openEntry(date, id, rid) {
 }
 /* 押して閉じる（✕・うしろの一覧・Esc）：打った・選んだところがあれば1回目は知らせて止める（4秒のうちにもう一度で閉じる） */
 function askCloseEntry() {
-  if (entry.dirty && !(entry.closeArm > Date.now())) {
-    entry.closeArm = Date.now() + 4000;
-    toast("入れた内容は保存されません。もう一度押すと閉じます");
-    return;
-  }
-  closeEntry();
+  if (dropOk("閉じます")) closeEntry();
+}
+/* 打った内容を捨ててよいか（2回目に押したら true）。「もう一度」で写すときも同じ */
+function dropOk(then = "進みます") {
+  if (!entry.dirty || entry.closeArm > Date.now()) return true;
+  entry.closeArm = Date.now() + 4000;
+  toast(`入れた内容は保存されません。もう一度押すと${then}`);
+  return false;
 }
 ["input", "change"].forEach(ev => document.addEventListener(ev, e => entry.open && e.target.closest?.("#ie") && (entry.dirty = true), true));
 function closeEntry(rerender = true) {
@@ -88,7 +100,7 @@ function entryHTML() {
   <div class="ie-sug" id="ieSug" role="listbox" hidden></div>
   <div id="ieSplit">${splitHTML()}</div>
   <div class="ie-hint" id="ieHint" aria-live="polite">${budgetHintHTML()}</div>
-  <div class="ie-ft">${ed ? `<button type="button" class="u-btn danger" data-iedel="1">削除</button>` : ""}${x.tk ? "" : `<button type="button" class="u-btn" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分割しない" : "分割"}</button>`}<span class="ie-sp"></span><button type="button" class="u-btn pri ie-save" id="ieSave" data-iesave="1">${go}</button></div>
+  <div class="ie-ft">${ed ? `<button type="button" class="u-btn danger" data-iedel="1">削除</button>` : ""}${x.tk ? "" : `<button type="button" class="u-btn" data-iesplit="1" aria-pressed="${!!entry.split}">${entry.split ? "分割しない" : "分割"}</button>`}${ed && !entry.rid ? `<button type="button" class="u-btn" data-ieagain="1">もう一度</button>` : ""}<span class="ie-sp"></span>${ed ? "" : `<button type="button" class="u-btn" data-ienext="1">追加して次へ</button>`}<button type="button" class="u-btn pri ie-save" id="ieSave" data-iesave="1">${go}</button></div>
 </div>`;
 }
 /* 開いたままの書きかえ（全体を描き直すと入力中の欄から外れるので、変わったところだけ） */
@@ -178,7 +190,8 @@ function splitItems(x) {
 }
 
 /* ---------- 保存・削除 ---------- */
-function entrySave() {
+/* next：「追加して次へ」。保存したら同じ日付の空の欄をもう一度開く */
+function entrySave(next) {
   const a = Math.round(Number($("ieAmt")?.value) || 0);
   if (!(a > 0)) {
     toast("金額を入れてください");
@@ -241,6 +254,7 @@ function entrySave() {
     toast(`${md(x.date)} に${x.tk ? "立替の戻り" : ""} ${yen(a)} を記録しました${budgetToast([it])}`);
   }
   if (!inPeriod(x.date, view.month)) view.month = FIN.periodOf(x.date);
+  if (next === true) return openEntry(x.date);
   closeEntry();
 }
 
@@ -248,7 +262,7 @@ function entrySave() {
 document.addEventListener("click", e => {
   const f = e.target.closest("#ie");
   if (!f) return;
-  const b = e.target.closest("[data-iesave],[data-iex],[data-iedel],[data-iesplit],[data-sladd],[data-sld],[data-iekind]");
+  const b = e.target.closest("[data-iesave],[data-iex],[data-iedel],[data-iesplit],[data-sladd],[data-sld],[data-iekind],[data-ienext],[data-ieagain]");
   if (!b) return;
   const d = b.dataset;
   e.stopPropagation();
@@ -258,6 +272,10 @@ document.addEventListener("click", e => {
     entry.d.tk = d.iekind === "1" || undefined;
     paintSplit();
   } else if (d.iesave) entrySave();
+  else if (d.ienext) entrySave(true);
+  else if (d.ieagain) {
+    if (dropOk()) openEntry(today(), null, null, items.find(i => i.id === entry.id));
+  }
   else if (d.iex) askCloseEntry();
   else if (d.iesplit || d.sladd || d.sld) {
     entry.d.memo = ($("ieMemo")?.value || "").trim();

@@ -291,7 +291,8 @@ function clickLedger(t, d) {
     if (!ledger.selMode) ledger.sel.clear();
     closeEntry(false); // 入力欄を開いたまま選択を始めない
     render();
-  } else if (d.dadd) {
+  } else if (d.dadd === "now") openEntry(today()); // 右下の＋（スマホ）
+  else if (d.dadd) {
     /* 開いている日の＋をもう一度押したら閉じる */
     if (entry.open && entry.mode === "add" && entry.d.date === d.dadd) closeEntry();
     else openEntry(d.dadd);

@@ -75,6 +75,7 @@ input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-ou
 /* ===== トップへ戻るボタン（.hide で隠す） ===== */
 .u-app .totop{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:32;display:flex;align-items:center;gap:6px;border:0;border-radius:12px;padding:10px 16px 10px 13px;background:var(--u-ink);color:var(--u-surface);font-size:var(--fs-m);font-weight:700;box-shadow:var(--u-shadow)}
 .u-app .totop span{font-size:var(--fs-l);line-height:1}
+.kb .fab{display:none}
 .u-app .totop.hide{opacity:0;transform:translateY(10px);pointer-events:none}
 
 /* ===== 通知（U.toast）。下からの位置は、アプリ側で body に --u-toast-b を指定して変える ===== */
@@ -930,6 +931,7 @@ input.calcon{border-color:var(--u-accent)!important;box-shadow:0 0 0 2px color-m
   html.calcopen #sheetHost .scrim{padding-bottom:var(--calch,360px)!important;align-items:flex-end!important}
   html.calcopen #sheetHost .sheet{border-radius:var(--r-l) var(--r-l) 0 0}
   html.calcopen .totop{display:none!important}
+  html.calcopen .u-toast{bottom:auto;top:calc(var(--abh) + 10px + env(safe-area-inset-top,0px));z-index:90} /* 電卓に隠れないよう上に出す */
 }
 .kb button.setedit{flex:none}
 
@@ -1981,6 +1983,11 @@ body.sel{--u-toast-b:150px}
   body{--u-toast-b:calc(var(--u-navb) + var(--tbh) + 12px)}
   body.sel{--u-toast-b:180px}
   .u-app .totop{bottom:calc(var(--u-navb) + var(--tbh) + 12px)}
+  /* 家計簿の明細の右下の＋（今日の分を足す）。「トップへ」はその左 */
+  .kb .fab:not([hidden]){position:fixed;z-index:31;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(var(--u-navb) + var(--tbh) + 12px);display:grid;place-items:center;width:52px;height:52px;padding:0;border:0;border-radius:var(--r-full);background:var(--u-accent);color:var(--u-on);box-shadow:var(--u-shadow)}
+  .kb:has(#v-list .fab:not([hidden])) .totop{right:calc(max(16px,env(safe-area-inset-right,0px)) + 62px)}
+  body[data-tab="list"]{padding-bottom:calc(var(--u-navb) + var(--tbh) + 76px)}
+  html:is(.pkopen,.calcopen,.ieopen,.fshopen) .kb .fab{display:none!important}
   .kb #selbar:not([hidden]){left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 8px);padding:10px 12px;border:1px solid var(--u-line);border-radius:var(--r-l)}
 }
 @media (min-width:900px){
