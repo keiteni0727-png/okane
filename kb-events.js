@@ -74,10 +74,14 @@ function deleteSel() {
   toast(n + "件を削除しました", true);
   render();
 }
+function closeSearch() {
+  ledger.search = false;
+  ledger.filter.q = $("fq").value = "";
+}
 function showInList(k, sub) {
   const cat = graph.by === "category";
   ledger.filter = { q: "", c: cat ? k : "", s: (cat && sub) || "", m: cat ? "" : k, ms: (!cat && sub) || "" };
-  ledger.filter.q = "";
+  closeSearch();
   ledger.sel.clear();
   setTab("list");
   render();
@@ -268,6 +272,7 @@ function clickHeader(t, d) {
 /* 明細：絞り込みの解除・その場の編集・削除・メモ候補 */
 function clickLedger(t, d) {
   if (d.kbm) {
+    closeSearch();
     view.month = d.kbm === "now" ? thisPeriod() : shiftM(view.month, d.kbm === "prev" ? -1 : 1);
     if (view.month > thisPeriod()) view.month = thisPeriod();
     if (view.month < FIN.KB_MIN) view.month = FIN.KB_MIN;
@@ -291,6 +296,12 @@ function clickLedger(t, d) {
     if (!ledger.selMode) ledger.sel.clear();
     closeEntry(false); // 入力欄を開いたまま選択を始めない
     render();
+  } else if (d.fqo || d.fqx) {
+    /* 検索の欄を出す・しまう（しまうと条件も消す） */
+    if (ledger.search) closeSearch();
+    else ledger.search = true;
+    render();
+    if (ledger.search) $("fq").focus();
   } else if (d.dadd === "now") openEntry(today()); // 右下の＋（スマホ）
   else if (d.dadd) {
     /* 開いている日の＋をもう一度押したら閉じる */

@@ -278,7 +278,6 @@ body.sel .kb .layout{padding-bottom:190px}
 
 /* ===== グラフ ===== */
 .kb .gctl{display:grid}
-.kb .gctl #gsel{grid-column:1/-1}
 .kb .gh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .kb .gh small{color:var(--u-sub)}
 .kb .gselh{margin-top:6px;flex-wrap:wrap}
@@ -390,7 +389,6 @@ body.sel .kb .layout{padding-bottom:190px}
 /* ===== PC（幅900px以上） ===== */
 @media (min-width:900px){
   
-  .kb .gctl #gsel{grid-column:auto}
   .kb .gbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:start}
   .kb .gbody .chart{height:240px}
 }
@@ -1122,7 +1120,7 @@ body{background:var(--u-bg);--u-toast-b:24px}
 .kb #v-graph{padding:12px 16px 16px}
 .kb #v-graph>.sh{display:none}
 .kb .gctl{gap:6px;margin-bottom:8px}
-.kb .gctl select{height:34px;min-height:34px;font-size:var(--fs-base);padding:4px 28px 4px 10px;border-radius:var(--r-m);background-color:var(--u-surface);border:1px solid var(--u-line)}
+.kb .gctl select{width:100%;min-width:0;height:34px;min-height:34px;font-size:var(--fs-m);padding:4px 24px 4px 10px;text-overflow:ellipsis;border-radius:var(--r-m);background-color:var(--u-surface);border:1px solid var(--u-line)}
 .kb .tiles{gap:0;border:1px solid var(--u-line);border-radius:var(--r-l);overflow:hidden;margin:8px 0 4px}
 .kb .tiles div{background:none;border-left:1px solid var(--u-soft);border-radius:0;padding:8px 12px}
 .kb .tiles div:first-child{border-left:0}
@@ -1376,6 +1374,11 @@ body[data-tab="list"] .kb,body[data-tab="graph"] .kb,body[data-tab="budget"] .kb
 .kb .selbtn{height:30px;padding:0 12px;border:1px solid var(--u-line);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-sub);font:inherit;font-size:var(--fs-s);font-weight:700;cursor:pointer}
 .kb .selbtn.on{background:var(--u-accent);border-color:var(--u-accent);color:var(--u-on)}
 .kb #fbarK .fcnt{margin-left:auto}
+.kb .selbtn.sq{display:grid;place-items:center;width:30px;padding:0}
+/* 検索の欄（検索の印を押したときだけ） */
+.kb .fqw:not([hidden]){display:flex;align-items:center;gap:4px;margin-top:8px}
+.kb #fq{flex:1;min-width:0;height:var(--h-in);padding:0 14px;border:1px solid var(--u-strong);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-ink);font:600 var(--fs-m)/1 var(--u-f)}
+.kb #fq:focus{border-color:var(--u-accent);outline:0}
 /* 選択の丸：ふだんは出さない */
 .kb #list:not(.selmode) .ck{display:none}
 /* 日付の行：淡く（文字だけ、細い線） */
@@ -1388,8 +1391,10 @@ body[data-tab="list"] .kb,body[data-tab="graph"] .kb,body[data-tab="budget"] .kb
 /* ======================================================================
    家計簿C：グラフ。集計の単位・期間はボタン、スマホは見るグラフをタブで1つずつ
    ====================================================================== */
-.kb #v-graph #gby,.kb #v-graph #gper{display:none}
-.kb .gctl{grid-template-columns:minmax(0,1fr);max-width:360px}
+/* 集計の単位・期間：PCは切り替えのボタン（.gchips）、スマホは項目と並べてプルダウンで1段に */
+.kb .gctl{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (min-width:900px){.kb #v-graph :is(#gby,#gper){display:none}.kb .gctl{grid-template-columns:minmax(0,1fr);max-width:360px}}
+@media (max-width:899px){.kb #v-graph .gchips{display:none}}
 .kb .gchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 
 @media (max-width:899px){
@@ -1998,7 +2003,7 @@ body.sel{--u-toast-b:150px}
 .kb .thseg,.kb .gseg{display:flex;gap:2px;padding:3px;border-radius:var(--r-full);background:var(--u-chip)}
 .kb .thseg button,.kb .gseg button{flex:1;min-width:0;height:var(--h-s);padding:0 10px;border:0;border-radius:var(--r-full);background:transparent;color:var(--u-sub);font:700 var(--fs-m)/1 var(--u-f);white-space:nowrap;cursor:pointer}
 .kb .thseg button[aria-current="page"],.kb .gseg button[aria-pressed="true"]{background:var(--u-surface);color:var(--u-acct);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.kb .gseg{display:inline-flex;flex:none}.kb .gseg>button{flex:1 1 auto}@media (max-width:899px){.kb .gchips .gseg{flex:1 1 100%}}.kb .setrow .thseg{margin-left:auto;flex:0 1 220px;min-width:0}
+.kb .gseg{display:inline-flex;flex:none}.kb .gseg>button{flex:1 1 auto}.kb .setrow .thseg{margin-left:auto;flex:0 1 220px;min-width:0}
 /* ---------- 金額の候補（+5千・1万…）：札の形（.u-chip と同じ） ---------- */
 /* ---------- カードの中のタブ（グラフ・計画）：画面の切り替えと同じ丸い形 ---------- */
 .kb .gtabs,.pay .pv-tabs{display:flex;gap:4px;padding:4px;border-radius:var(--r-full);background:var(--u-chip)}

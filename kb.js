@@ -52,6 +52,13 @@ function markCurrent(selector, key, value) {
       b.dataset[key] === value ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"),
     );
 }
+/* メモの候補・検索で文字をくらべる形（ひらがな・カタカナ、全角・半角、大文字・小文字、空白の違いをなくす） */
+const memoKey = v =>
+  String(v || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    .replace(/\s+/g, "");
 const uid = () => Math.random().toString(36).slice(2, 10);
 const sumOf = a => a.reduce((s, i) => s + i.amount, 0);
 function shiftM(m, n) {
@@ -174,6 +181,7 @@ Object.defineProperty(view, "month", { get: () => FIN.period, set: v => (FIN.per
 /* 明細画面 */
 const ledger = {
   filter: { q: "", c: "", s: "", m: "", ms: "", x: "" }, // 検索・分類（大・中）・支払い方法（大・中）・中分類なし（x）の絞り込み
+  search: false, // 検索の欄を出しているか（言葉は filter.q）
   shown: [], // 絞り込み後に一覧に出ている明細
   sel: new Set(), // チェックした明細のID
   bf: "", // 選んだ明細の下のバーで開いている編集欄（cs 分類 / method 支払い方法 / date 日付 / memo メモ）

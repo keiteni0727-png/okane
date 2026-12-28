@@ -209,8 +209,23 @@ UI.filter.define("kb", {
 });
 
 /* ---------- 明細一覧・編集フォーム・追加前の確認 ---------- */
+/* 検索：空白で区切った言葉をすべて含む明細。ひらがな・カタカナ、全角・半角は同じとみなす（memoKey）。数字は金額の前からも合わせる（分けたレシートは合計も） */
+function searchFn(text) {
+  const ws = text.split(/\s+/).map(memoKey).filter(Boolean);
+  if (!ws.length) return null;
+  const tot = {};
+  items.forEach(i => i.rid && (tot[i.rid] = (tot[i.rid] || 0) + i.amount));
+  return i => {
+    const t = memoKey([i.memo, i.category, i.sub, i.method, i.msub].filter(Boolean).join("|"));
+    return ws.every(w => {
+      const n = w.replace(/[¥,円]/g, "");
+      return t.includes(w) || (/^\d+$/.test(n) && [i.amount, tot[i.rid]].some(a => a != null && String(Math.abs(a)).startsWith(n)));
+    });
+  };
+}
 function renderList(mi) {
-  const q = ledger.filter.q.trim().toLowerCase();
+  const q = searchFn(ledger.filter.q);
+  if (q) mi = items.filter(i => FIN.periodOf(i.date) >= FIN.KB_MIN); // 検索は全部の月から
   const fl = mi.filter(
     i =>
       (!ledger.filter.c || i.category === ledger.filter.c) &&
@@ -218,14 +233,15 @@ function renderList(mi) {
       (!ledger.filter.m || i.method === ledger.filter.m) &&
       (!ledger.filter.ms || i.msub === ledger.filter.ms) &&
       (!ledger.filter.x || noSub(i)) &&
-      (!q || ((i.memo || "") + i.category + (i.sub || "") + i.method + (i.msub || "") + i.amount).toLowerCase().includes(q)),
+      (!q || q(i)),
   );
   ledger.mi = mi;
   const conds = [ledger.filter.c ? catLabel(ledger.filter.c, ledger.filter.s) : "", ledger.filter.m ? metLabel(ledger.filter.m, ledger.filter.ms) : "", ledger.filter.x ? "中分類なし" : ""].filter(Boolean);
   const selOn = ledger.selMode || ledger.sel.size > 0;
   $("list").classList.toggle("selmode", selOn);
-  $("kbAdd").hidden = selOn || view.month !== thisPeriod(); // 右下の＋（スマホ）は今日の分を足すので、いまの月度だけ
-  $("fbarK").innerHTML = `<div class="fline">${UI.filter.btn("kb", conds.length)}<button type="button" class="selbtn${selOn ? " on" : ""}" data-selmode="1" aria-pressed="${selOn}">${selOn ? "選択をやめる" : "選択"}</button><span class="fcnt">${fl.length}件${conds.length ? `<b class="num">${yen(sumOf(fl))}</b>` : ""}</span></div>`;
+  $("fqw").hidden = !ledger.search;
+  $("kbAdd").hidden = selOn || !!ledger.search || view.month !== thisPeriod(); // 右下の＋（スマホ）は今日の分を足すので、いまの月度だけ
+  $("fbarK").innerHTML = `<div class="fline">${UI.filter.btn("kb", conds.length)}<button type="button" class="selbtn sq${ledger.search ? " on" : ""}" data-fqo="1" aria-pressed="${!!ledger.search}" aria-label="検索"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button><button type="button" class="selbtn${selOn ? " on" : ""}" data-selmode="1" aria-pressed="${selOn}">${selOn ? "選択をやめる" : "選択"}</button><span class="fcnt">${fl.length}件${conds.length || q ? `<b class="num">${yen(sumOf(fl))}</b>` : ""}</span></div>`;
   $("fsum").innerHTML = UI.filter.sum("kb", conds);
   ledger.shown = fl;
   if (UI.filter.isOpen("kb")) UI.filter.refresh();
@@ -259,7 +275,7 @@ function renderList(mi) {
   const dayRow = d => {
     const l = by[d] || [],
       w = dow(d),
-      shut = l.length && kbFold.d.has(d) && adding !== d; // たたんだ日（追加中の日は開く）
+      shut = l.length && !q && kbFold.d.has(d) && adding !== d; // たたんだ日（追加中の日は開く）
     const dl = `${md(d)} <small>${"日月火水木金土"[w]}</small>${d === td ? "<em>・今日</em>" : ""}`;
     html += `<div data-day="${d}" class="day ${["sun", "", "", "", "", "", "sat"][w]}${l.length ? "" : " none"}${!l.length && nobuy.has(d) ? " nb" : ""}${d === td ? " today" : ""}">${l.length ? `<button type="button" class="dtog" data-dfold="${d}" aria-expanded="${!shut}">${FOLD_IC}<span class="dd">${dl}${shut ? `<span class="dn">${l.length}件</span>` : ""}</span></button>` : `<span class="dtog">${FOLD_IC}<span class="dd">${dl}</span></span>`}${l.length ? `<span class="dsum num">${yen(sumOf(l))}</span>` : `<button type="button" class="u-chip sm nobuy${nobuy.has(d) ? " on" : ""}" data-nobuy="${d}" aria-pressed="${nobuy.has(d)}">${nobuy.has(d) ? "✓ " : ""}買い物なし</button>`}<button type="button" class="dadd" data-dadd="${d}" aria-label="${md(d)}に追加"${adding === d ? ' aria-expanded="true"' : ""}>＋</button></div>`;
     if (adding === d) html += entryHTML();
@@ -283,7 +299,7 @@ function renderList(mi) {
       const f = g[0];
       const red = entry.open && entry.rid === f.rid; // レシートをまとめて直している：行は残して入力欄を浮かべる
       const on = red || g.every(i => ledger.sel.has(i.id));
-      html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="lic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${g.length}つに分割</span></div>${amtHTML(sumOf(g), g)}</div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "")).join("")}</div></div>${red ? entryHTML() : ""}`;
+      html += `<div class="rc${on ? " on" : ""}"><div class="it it3 rc-h" data-rcedit="${esc(f.rid)}"><span class="lic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><div class="itm3"><b class="i-t">${esc(f.memo || "お店の名前なし")}</b><span class="i-s">${g.length}つに分割</span></div>${amtHTML(sumOf(g), g)}</div><div class="rc-b">${g.map(i => itemHTML(i, f.memo || "", g.every(x => x.method === f.method && x.msub === f.msub))).join("")}</div></div>${red ? entryHTML() : ""}`;
     });
   };
   /* 週（月曜はじまり）の見出し：期間・その週の合計。押すとその週をたたむ */
@@ -296,10 +312,10 @@ function renderList(mi) {
       flush();
       wk = m;
       const sun = FIN.ds(new Date(FIN.pd(m).getTime() + 6 * 864e5)),
-        shut = kbFold.w.has(m) && !(adding && monOf(adding) === m);
-      html += `<div class="wk"><button type="button" class="wtog" data-wfold="${m}" aria-expanded="${!shut}">${FOLD_IC}<b>${md(m)}〜${md(sun)}</b></button><span class="wsum num">${yen(wsum[m] || 0)}</span></div>`;
+        shut = !q && kbFold.w.has(m) && !(adding && monOf(adding) === m);
+      html += `<div class="wk"><button type="button" class="wtog" data-wfold="${m}" aria-expanded="${!shut}">${FOLD_IC}<b>${q && m.slice(0, 4) !== td.slice(0, 4) ? m.slice(0, 4) + "年 " : ""}${md(m)}〜${md(sun)}</b></button><span class="wsum num">${yen(wsum[m] || 0)}</span></div>`;
     }
-    if (kbFold.w.has(m) && !(adding && monOf(adding) === m)) return;
+    if (!q && kbFold.w.has(m) && !(adding && monOf(adding) === m)) return;
     if (!fon && !(by[d] || []).length && d !== td && d !== adding && !nobuy.has(d)) return gap.push(d);
     flush();
     dayRow(d);
@@ -307,13 +323,13 @@ function renderList(mi) {
   flush();
   $("list").innerHTML = html || `<div class="mu empty">${fon ? "条件に合う明細はありません" : "この月度はまだ始まっていません"}</div>`;
 }
-/* 明細の1行：分類の色の1文字・メモ（なければ中分類）・小さく「中分類・支払い方法」・金額。rc（文字列）はレシートの中の行のときのレシートのメモ（支払い方法は出さない） */
-function itemHTML(i, rc) {
+/* 明細の1行：分類の色の1文字・メモ（なければ中分類）・小さく「中分類・支払い方法」・金額。rc（文字列）はレシートの中の行のときのレシートのメモ。sameMet は支払い方法がレシートで1つのとき（お店の行だけに出す） */
+function itemHTML(i, rc, sameMet) {
   const ed = entry.open && entry.mode === "edit" && !entry.rid && i.id === entry.id; // 直している明細：行は残して色を付け、入力欄はその上に浮かべる
   const inRc = rc != null,
     memo = i.memo && i.memo !== i.category && i.memo !== i.sub && (!inRc || i.memo !== rc),
     sub = memo ? i.sub || i.category : inRc ? "" : i.category;
-  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) || ed ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${licHTML(i.category, i.sub)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}${noSub(i) ? `<span class="i-w" title="中分類が選ばれていません" aria-label="中分類なし">!</span>` : ""}</b><span class="i-s">${esc(sub)}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div>${amtHTML(i.amount, [i])}</div>${ed ? entryHTML() : ""}`;
+  return `<div class="it it3${inRc ? " rc-it" : ""}${ledger.sel.has(i.id) || ed ? " on" : ""}" data-edit="${i.id}"><input type="checkbox" class="ck" data-ck="${i.id}" aria-label="選択"${ledger.sel.has(i.id) ? " checked" : ""}>${licHTML(i.category, i.sub)}<div class="itm3"><b class="i-t">${esc(memo ? i.memo : i.sub || i.category)}${noSub(i) ? `<span class="i-w" title="中分類が選ばれていません" aria-label="中分類なし">!</span>` : ""}</b><span class="i-s">${esc(sub)}${i.kari ? `<span class="i-k">仮</span>` : ""}</span></div>${amtHTML(i.amount, sameMet ? [] : [i])}</div>${ed ? entryHTML() : ""}`;
 }
 /* 金額と、その下に支払い方法の札（中分類の絵文字・中分類の名前。レシートは使った支払い方法をすべて） */
 function amtHTML(a, l) {
@@ -400,7 +416,7 @@ function renderGraphCtl() {
 function renderGraph() {
   renderGraphCtl();
   const g = graphData();
-  $("gsel").innerHTML = iconOpts(g.names, g.sel, "すべての項目");
+  $("gsel").innerHTML = iconOpts(g.names, g.sel, "全項目");
   $("gavg").innerHTML = graphSummaryHTML(g);
   $("gtrend").innerHTML = g.cur ? dailyHTML(g) : monthlyHTML(g);
   $("gdet").innerHTML = graphDetailHTML(g);

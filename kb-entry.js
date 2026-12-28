@@ -28,6 +28,7 @@ function openEntry(date, id, rid, from) {
     /* 立替の戻り（tk）はマイナスで保存してある。欄にはプラスで出す */
     Object.assign(entry, { open: true, mode: "edit", id, d: { ...src, amount: Math.abs(src.amount), tk: src.amount < 0 || undefined }, catTouched: true, split: null });
   } else {
+    closeSearch(); // 足した明細が見えるように、検索はやめて元の一覧にもどす
     /* 開いたときは分類も支払い方法も空（決めつけて登録しない） */
     Object.assign(entry, { open: true, mode: "add", id: null, d: { ...blank(), date: date || today(), amount: 0, category: "", sub: "", method: "", msub: "" }, catTouched: false, split: null });
     if (from) {
@@ -43,7 +44,7 @@ function openEntry(date, id, rid, from) {
   entry.dirty = false;
   entry.closeArm = 0;
   document.documentElement.classList.add("ieopen");
-  if (!inPeriod(entry.d.date, view.month)) view.month = FIN.periodOf(entry.d.date);
+  if (!ledger.search && !inPeriod(entry.d.date, view.month)) view.month = FIN.periodOf(entry.d.date);
   render();
   /* 追加はすぐ金額を打てるように、開いたら電卓も出す（直すときは金額の欄を押したときだけ） */
   if (entry.mode === "add") $("ieAmt")?.focus({ preventScroll: true });
@@ -253,7 +254,7 @@ function entrySave(next) {
     save();
     toast(`${md(x.date)} に${x.tk ? "立替の戻り" : ""} ${yen(a)} を記録しました${budgetToast([it])}`);
   }
-  if (!inPeriod(x.date, view.month)) view.month = FIN.periodOf(x.date);
+  if (!ledger.search && !inPeriod(x.date, view.month)) view.month = FIN.periodOf(x.date);
   if (next === true) return openEntry(x.date);
   closeEntry();
 }
@@ -400,12 +401,6 @@ document.addEventListener("keydown", e => {
   打った文字を含むメモを、件数つきで出す（「オリ」→ オリジン 50件・オリジン弁当 10件）。
   ひらがな・カタカナ、全角・半角、大文字・小文字、空白の違いは同じとみなす。前から合うもの → 件数の多い順。
   分けたレシートは1枚で1件と数える */
-const memoKey = v =>
-  String(v || "")
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
-    .replace(/\s+/g, "");
 function memoStats() {
   const m = new Map(),
     seen = new Set();
