@@ -86,17 +86,26 @@
   }
 
   /* ---------- 支払いの画面の箱（この月のお金） ---------- */
+  const WIDE = matchMedia("(min-width:900px)");
+  /* PCは全部（見出しを押すとたたむ）。スマホは最初は「最後に残る」と「1日に使える」だけで、押すと全部開く */
   function cardHTML(p) {
     const f = of(p),
       { short } = running(f),
       F = FIN.pay.fold,
-      shut = F.isF("flow");
+      key = WIDE.matches ? "flow" : "flow-open",
+      shut = F.isF(key) === WIDE.matches;
     const need = f.now ? Math.max(0, f.unpaid - f.base) : Math.max(0, -f.after);
     const st = !f.known ? "" : f.past ? "" : need ? `<span class="fl-st ng">${yen(need)} 足りない</span>` : `<span class="fl-st">払い切れる</span>`;
-    const head = `<div class="fl-h fh" data-f2="flow" role="button" tabindex="0" aria-expanded="${!shut}">${F.FIC(shut)}<b>この月のお金</b>${st}</div>`;
-    if (shut) return head;
+    const head = `<div class="fl-h fh" data-f2="${key}" role="button" tabindex="0" aria-expanded="${!shut}">${F.FIC(shut)}<b>この月のお金</b>${st}</div>`;
     const row = (op, lab, v, o = {}) => `<div class="fl-r${o.cls ? " " + o.cls : ""}"><span class="fl-op">${op}</span><span class="fl-l">${lab}${o.sub ? `<small>${o.sub}</small>` : ""}</span>${o.ed ? `<button type="button" class="fl-ed num" ${o.ed}>${v}</button>` : `<b class="num">${v}</b>`}</div>`;
     const ng = v => (v < 0 ? " ng" : "");
+    const warn = short ? `<div class="fl-warn">${md(short.date)} の支払で ${yen(short.amt)} 足りなくなります</div>` : "";
+    if (shut) {
+      if (WIDE.matches) return head;
+      const cell = (lab, v, bad) => `<div><small>${lab}</small><b class="num${bad ? " ng" : ""}">${yen(v)}</b></div>`;
+      const cells = (f.income ? cell(f.past ? "残った" : "最後に残る", f.left, f.left < 0) : "") + (f.now && f.known ? cell("1日に使える", f.perDay, f.free < 0) : "");
+      return head + (cells ? `<div class="fl-mini" data-f2="${key}">${cells}</div>` : row("", "手取り", "入れる", { ed: `data-inc="${p}"` })) + warn;
+    }
     let h = head;
     h += row("", "手取り", f.income ? yen(f.income) : "入れる", { ed: `data-inc="${p}"` });
     h += row("−", "支払い", yen(f.pay), { sub: f.paid && f.unpaid ? `未払 ${yen(f.unpaid)}` : "" });
@@ -109,7 +118,7 @@
       const all = (f.cash ?? 0) - f.unpaid;
       h += `<div class="fl-now">${row("", "口座・現金", f.cash == null ? "入れる" : yen(f.cash), { ed: `data-fled="cash"`, sub: f.cash == null ? "" : `${md(f.cashAt)}に入力` })}${f.cash == null ? "" : row("−", "未払", yen(f.unpaid)) + row("＝", "全部払うと", yen(all), { cls: "sum" + ng(all) })}${f.known ? `<div class="fl-day"><span>1日に使える<small>給料日まであと${f.days}日</small></span><b class="num${f.free < 0 ? " ng" : ""}">${yen(f.perDay)}</b></div>` : ""}</div>`;
     }
-    if (short) h += `<div class="fl-warn">${md(short.date)} の支払で ${yen(short.amt)} 足りなくなります</div>`;
+    if (short) h += warn;
     else if (!f.past && f.income && f.planLiving && f.left >= 1000) h += `<button type="button" class="u-btn sm fl-go" data-fled="boost">残りを返済に回す ›</button>`;
     return h;
   }
@@ -164,12 +173,5 @@
       .map(r => `<tr data-goym="${esc(r.f.p)}" role="button" tabindex="0"${r.left != null && r.left < 0 ? ' class="bad"' : ""}><th>${Number(r.f.p.slice(5))}月分</th>${cell(r.f.income)}${cell(r.pay)}${cell(r.f.living)}${cell(r.left).replace('class="num', 'class="fy-l num')}${cell(r.cum).replace('class="num', 'class="fy-c num')}</tr>`)
       .join("")}</tbody></table></div>`;
   }
-  /* 家計簿の帯の「1日に使える」（手取りか口座・現金を入れたとき、いまの月度だけ） */
-  function daily() {
-    const S = P() && P().S;
-    if (!S || !(S.loaded.m || S.cached)) return null;
-    const f = of(FIN.currentPeriod());
-    return f.known ? f : null;
-  }
-  FIN.flow = { cashP, isLate, range, of, running, cardHTML, edit, yearHTML, daily };
+  FIN.flow = { cashP, isLate, range, of, running, cardHTML, edit, yearHTML };
 })();

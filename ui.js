@@ -1462,7 +1462,7 @@ const UI = {};
     b.querySelector('[data-cnav="-1"]').disabled = l.indexOf(el) <= 0;
     b.querySelector('[data-cnav="1"]').disabled = l.indexOf(el) >= l.length - 1;
     /* 前・次の欄がないときは、上の「金額 ‹ ›」の行を出さない */
-    b.classList.toggle("one", l.length <= 1 || !!el.closest("[data-calckeep]")); // 明細の入力欄の中は前・次の行を出さない
+    b.classList.toggle("one", l.length <= 1 || !!el.closest('[data-calckeep="1"]')); // 明細の入力欄の中は前・次の行を出さない
     /* data-calcgo の欄：式は欄の側に出すので電卓の表示はしまう（Enter でその画面の保存まで進む） */
     b.classList.toggle("lite", !!el.dataset.calcgo);
     cPaint();
@@ -1483,7 +1483,7 @@ const UI = {};
     if (blur && TOUCH && el.isConnected) el.blur();
   }
   UI.calcClose = () => calcClose();
-  /* data-calckeep の枠の中（家計簿の入力欄）：ボタンは押しても電卓を閉じない。選ぶ欄・文字の欄は、指を付けたとたんに閉じると
+  /* data-calckeep の枠の中（家計簿の入力欄・支払の編集）：ボタンは押しても電卓を閉じない。選ぶ欄・文字の欄は、指を付けたとたんに閉じると
      枠が動いて押した所がずれるので、その欄が開いたとき（U.pick.onOpen・focusin）に閉じる */
   const inKeep = t => t.closest && cs.el && t.closest("[data-calckeep]") && cs.el.closest("[data-calckeep]") === t.closest("[data-calckeep]");
   const keepOpen = t => inKeep(t) && t.closest("button");

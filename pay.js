@@ -679,7 +679,6 @@
     }[S.view];
     if (view) view();
     renderHero();
-    FIN.kb.hero && FIN.kb.hero(); // 家計簿の帯の「1日に使える」も合わせる
     if (FIN.kb.settingsOpen && FIN.kb.settingsOpen("pay")) renderMaster();
   }
   /* データが届くまで：数字の欄に「読み込み中」を出す（¥0 や「すべて済み」と見まちがえないように） */
@@ -779,9 +778,9 @@
     const f = isF(dayKey(d));
     return `<div class="pl-day fh${over ? " over" : ""}" data-f2="${dayKey(d)}" role="button" tabindex="0" aria-expanded="${!f}">${FIC(f)}<b>${md(d)}（${wd(d)}）</b><span class="pl-rel">${rel}</span>${f ? `<small>${l.length}件</small>` : ""}<b class="pl-sum num">${n0(sumAmt(l))}</b>${rest == null ? "" : `<span class="pl-rest num${rest < 0 ? " ng" : ""}">残 ${n0(rest)}</span>`}</div>`;
   }
-  /* 口座の箱。延滞分を先に、続けてこの月度の分 */
+  /* 口座の箱。延滞分を先に、続けてこの月度の分。1件だけなら見出しは出さず、行の小さな説明に口座の名前 */
   const lateOf = i => FIN.flow.isLate(i, S.period); // 延滞分（決め方は flow.js）
-  const acctBox = ([m, l]) => `<div class="pl-g"><div class="pl-gh"><b>${esc(m || "口座なし")}</b><small>${l.length}件</small><b class="num">${n0(sumAmt(l))}</b></div>${[...l.filter(lateOf), ...l.filter(i => !lateOf(i))].map(i => rowHTML(i)).join("")}</div>`;
+  const acctBox = ([m, l]) => l.length === 1 ? `<div class="pl-g">${rowHTML(l[0], false, true)}</div>` : `<div class="pl-g"><div class="pl-gh"><b>${esc(m || "口座なし")}</b><small>${l.length}件</small><b class="num">${n0(sumAmt(l))}</b></div>${[...l.filter(lateOf), ...l.filter(i => !lateOf(i))].map(i => rowHTML(i)).join("")}</div>`;
   /* たたんだ1行（支払済・延ばした支払） */
   const foldHTML = (key, open, lab, l, rows) => `<div class="pl-f fh" data-f2="${key}" role="button" tabindex="0" aria-expanded="${open}">${FIC(!open)}<span>${lab}</span><small>${l.length}件</small><b class="num">${n0(sumAmt(l))}</b></div>${open ? `<div class="pl-g">${rows}</div>` : ""}`;
   function renderCycle() {
@@ -834,8 +833,8 @@
     const n = a ? a.name + (isPrepay(i) ? " 繰上げ返済" : "") : i.name || "支払";
     return i.kind === "late" && dueOf(i) ? `${n}（${md(dueOf(i))}分）` : n;
   };
-  /* 支払の行：丸い印（押すと支払済に）・延滞分は「延滞」の札・名前・小さな説明（見込み・仮・メモ）・金額。行を押すと編集。def＝先の月へ延ばした支払 */
-  function rowHTML(i, def) {
+  /* 支払の行：丸い印（押すと支払済に）・延滞分は「延滞」の札・名前・小さな説明（見込み・仮・メモ）・金額。行を押すと編集。def＝先の月へ延ばした支払、solo＝口座の見出しがない1件だけの行 */
+  function rowHTML(i, def, solo) {
     const done = isDone(i),
       over = !done && !def && i.date < today(),
       late = !def && lateOf(i);
@@ -843,7 +842,7 @@
       def ? `${md(i.date)}に${i.status === "paid" ? "支払済" : "払う"}` : "",
       done && !def ? (i.status === "skipped" ? `${md(i.date)}・スキップ` : `${md(i.paidDate || i.date)}に支払`) : "",
       !done && isKari(i) ? (i.virt ? "見込み" : "仮") : "",
-      done || def ? i.method && esc(i.method) : "",
+      done || def || solo ? i.method && esc(i.method) : "",
       i.memo && esc(i.memo),
     ]
       .filter(Boolean)
@@ -1264,6 +1263,7 @@
   /* ---------- シート（下から出るポップアップ） ---------- */
   /* シートを開いている間は後ろの画面を動かさない（共通部品 U.lock） */
   function openSheet(html, onMount, wide) {
+    UI.calcClose();
     U.lock(true);
     const host = $("sheetHost");
     host.innerHTML = `<div class="scrim" id="scrim"><div class="sheet ${wide ? "wide" : ""}" role="dialog" aria-modal="true">${html}</div></div>`;
@@ -1288,6 +1288,7 @@
     closeSheet();
   }
   function closeSheet() {
+    UI.calcClose();
     delete $("sheetHost").dataset.dirty;
     S.closeArm = 0;
     $("sheetHost").innerHTML = "";
@@ -1441,9 +1442,9 @@
       row("＝", "支払総額", inp("-tot", m.total), { k: "-tot" }),
       auto("-pr") + auto("-tot"),
     ]);
-    /* 残高の動きは1行：支払前（＋ リボに回した）− 元金 ＝ 支払後 */
-    const bv = (op, lab, id, ex = "") => `${op ? `<i>${op}</i>` : ""}<span><small>${lab}</small><b class="num" id="${P}${id}"${ex}></b></span>`;
-    const bal = `<div class="eq ebal"><h5>${m.revoK ? "残高の動き（リボ）" : "残高の動き"}</h5><div class="ebl">${bv("", "支払前", "-bb", ` data-v="${m.balanceBefore == null ? "" : m.balanceBefore - (m.toRevo || 0)}"`)}${m.revoOk || m.toRevo ? bv("＋", "リボに回した", "-rv", ` data-v="${m.toRevo || 0}"`) : ""}${bv("−", "元金", "-prv")}${bv("＝", "支払後", "-aft")}</div></div>`; // 支払前はリボに回す前の額（保存する支払前残高はリボに回した額を足したもの）
+    /* 残高の動きは1行：支払前（＋ リボに回した）− 元金 ＝ 支払後。スマホはリボに回した額がなければ「支払前 → 支払後」だけ（.p はPC、.m はスマホ） */
+    const bv = (op, lab, id, ex = "", c = "") => `${op ? `<i${c}>${op}</i>` : ""}<span${c}><small>${lab}</small><b class="num" id="${P}${id}"${ex}></b></span>`;
+    const bal = `<div class="eq ebal"><h5>${m.revoK ? "残高の動き（リボ）" : "残高の動き"}</h5><div class="ebl${m.toRevo ? " rv" : ""}">${bv("", "支払前", "-bb", ` data-v="${m.balanceBefore == null ? "" : m.balanceBefore - (m.toRevo || 0)}"`)}${m.toRevo ? bv("＋", "リボに回した", "-rv", ` data-v="${m.toRevo}"`) : ""}${bv("−", "元金", "-prv", "", m.toRevo ? "" : ' class="p"')}${bv(m.toRevo ? "＝" : '<span class="p">＝</span><span class="m">→</span>', "支払後", "-aft")}</div></div>`; // 支払前はリボに回す前の額（保存する支払前残高はリボに回した額を足したもの）
     return `<div class="eqs">${pay}${bal}</div>`;
   }
   /* リボに回す欄の中身（取引履歴の revoForm）：締めの期間に使った明細ごとに当月／リボ、金額で回す額 */
@@ -1507,6 +1508,7 @@
         const b = box.querySelector("button");
         if (b)
           b.onclick = () => {
+            UI.calcClose(); // 打ちかけの式で上書きされないように
             $(P + "-oth").value = u.sum;
             $(P + "-oth").dispatchEvent(new Event("input", { bubbles: true }));
           };
@@ -1767,6 +1769,7 @@
       mountMoney(moneyInit(it, S.accounts[it.accountId]));
       payAfter(it);
       $("e-money").closest(".sheet").dataset.calcside = "1"; // PCの電卓はシートの右横に
+      $("e-money").closest(".sheet").dataset.calckeep = "nav"; // 電卓を出したまま下のボタンを押せる・ほかの欄が1回で開く（前・次の欄へは出す）
       /* 上の大きな数字＝支払総額（式の欄が変わるたびに） */
       const big = () => {
         $("e-big").textContent = yen(Number(($("e-tot") || $("e-amt"))?.value) || 0);

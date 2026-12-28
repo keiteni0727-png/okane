@@ -2055,7 +2055,10 @@ body.sel{--u-toast-b:150px}
 .pay .ebl span{display:flex;align-items:baseline;gap:5px}
 .pay .ebl small{font-size:var(--fs-xs);color:var(--u-sub)}
 .pay .ebl b{font:600 var(--fs-l)/1.3 var(--u-num)}
+.pay .ebl.rv{column-gap:8px}
+.pay .ebl.rv b{font-size:var(--fs-m)}
 .pay .ebl span:last-child b{font-weight:800}
+@media (min-width:640px){.pay .ebl .m{display:none}}
 .pay .ebl i{font-style:normal;color:var(--u-sub)}
 .pay .epills{display:flex;flex-wrap:wrap;gap:8px}
 .pay .epill{display:flex;align-items:center;gap:4px;height:var(--h-in);padding:0 4px 0 12px;border:1px solid var(--u-strong);border-radius:var(--r-full);background:var(--u-surface);color:var(--u-ink);font:500 var(--fs-m)/1 var(--u-f);min-width:0}
@@ -2076,7 +2079,7 @@ body.sel{--u-toast-b:150px}
   .pay .eh-v{justify-content:flex-start}
   .pay .eh-v small{display:none}
 }
-/* スマホ：画面いっぱい。式は白い枠、地はうすい色。下に電卓が出ているときはボタンの帯を隠す */
+/* スマホ：画面いっぱい。式は白い枠、地はうすい色。電卓を出している間もボタンの帯は出す */
 @media (max-width:639px){
   .pay .scrim:has(.eh){align-items:stretch;padding:0}
   .pay .sheet:has(.eh){max-height:calc(100dvh - var(--sheetcut,0px));height:calc(100dvh - var(--sheetcut,0px));border-radius:0;border:0;background:var(--u-bg);padding:0 14px calc(10px + env(safe-area-inset-bottom,0px));gap:12px}
@@ -2084,9 +2087,9 @@ body.sel{--u-toast-b:150px}
   .pay .eh-x .p{display:none}.pay .eh-x .m{display:inline}
   .pay #e-money{background:var(--u-surface);border-radius:var(--r-l);padding:14px 16px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
   .pay .sheet:has(.eh)>.actions{margin:auto -14px calc(-10px - env(safe-area-inset-bottom,0px));padding:10px 14px calc(14px + env(safe-area-inset-bottom,0px));bottom:calc(-10px - env(safe-area-inset-bottom,0px))}
-  html.calcopen .pay .sheet:has(.eh)>.actions{display:none}
-  .pay .ebl{justify-content:space-between}
-  .pay .ebl small{display:none}
+  html.calcopen .pay .sheet:has(.eh)>.actions{padding-bottom:10px}
+  .pay .ebl{gap:4px 8px}
+  .pay .ebl :is(small,.p){display:none}
 }
 .pay .rvbox{flex:1 1 100%;min-width:0}
 .pay .rvf>select{flex:1 1 100%;height:var(--h-s)}
@@ -2109,9 +2112,15 @@ body.sel{--u-toast-b:150px}
 .pay .flow:empty{display:none}
 .pay .fl-h{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
 .pay .fl-h b{flex:1;font-size:var(--fs-base)}
-.pay .flow:not(:has(.fl-r)){padding-bottom:4px}
+.pay .flow:not(:has(.fl-r,.fl-mini)){padding-bottom:4px}
 .pay .fl-st{padding:3px 10px;border-radius:var(--r-full);background:var(--u-ok2);color:var(--u-ok);font-size:var(--fs-s);font-weight:700}
 .pay .fl-st.ng{background:var(--u-danger2);color:var(--u-danger)}
+/* スマホでたたんだとき：最後に残る｜1日に使える */
+.pay .fl-mini{display:flex;gap:8px;cursor:pointer}
+.pay .fl-mini>div{flex:1;min-width:0;padding:6px 12px;border-radius:var(--r-m);background:var(--u-soft)}
+.pay .fl-mini small{display:block;font-size:var(--fs-xs);color:var(--u-sub)}
+.pay .fl-mini b{font-size:var(--fs-l);color:var(--u-ok)}
+.pay .fl-mini b.ng{color:var(--u-danger)}
 .pay .fl-r{display:flex;align-items:center;gap:6px;min-height:34px;font-size:var(--fs-m)}
 .pay .fl-op{flex:none;width:1em;color:var(--u-sub);text-align:center}
 .pay .fl-l{flex:1;min-width:0}

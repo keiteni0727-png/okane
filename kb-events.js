@@ -526,7 +526,6 @@ document.addEventListener("keydown", e => {
 /* ===================== 支払いから呼ぶ関数 ===================== */
 Object.assign(FIN.kb, {
   render,
-  hero: renderKbMon,
   setTab,
   settingsOpen,
   ready: () => live || !!window.kbNoCloud,
