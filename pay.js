@@ -779,8 +779,9 @@
     const f = isF(dayKey(d));
     return `<div class="pl-day fh${over ? " over" : ""}" data-f2="${dayKey(d)}" role="button" tabindex="0" aria-expanded="${!f}">${FIC(f)}<b>${md(d)}（${wd(d)}）</b><span class="pl-rel">${rel}</span>${f ? `<small>${l.length}件</small>` : ""}<b class="pl-sum num">${n0(sumAmt(l))}</b>${rest == null ? "" : `<span class="pl-rest num${rest < 0 ? " ng" : ""}">残 ${n0(rest)}</span>`}</div>`;
   }
-  /* 口座の箱 */
-  const acctBox = ([m, l]) => `<div class="pl-g"><div class="pl-gh"><b>${esc(m || "口座なし")}</b><small>${l.length}件</small><b class="num">${n0(sumAmt(l))}</b></div>${l.map(i => rowHTML(i)).join("")}</div>`;
+  /* 口座の箱。延滞分を先に、続けてこの月度の分 */
+  const lateOf = i => FIN.flow.isLate(i, S.period); // 延滞分（決め方は flow.js）
+  const acctBox = ([m, l]) => `<div class="pl-g"><div class="pl-gh"><b>${esc(m || "口座なし")}</b><small>${l.length}件</small><b class="num">${n0(sumAmt(l))}</b></div>${[...l.filter(lateOf), ...l.filter(i => !lateOf(i))].map(i => rowHTML(i)).join("")}</div>`;
   /* たたんだ1行（支払済・延ばした支払） */
   const foldHTML = (key, open, lab, l, rows) => `<div class="pl-f fh" data-f2="${key}" role="button" tabindex="0" aria-expanded="${open}">${FIC(!open)}<span>${lab}</span><small>${l.length}件</small><b class="num">${n0(sumAmt(l))}</b></div>${open ? `<div class="pl-g">${rows}</div>` : ""}`;
   function renderCycle() {
@@ -803,7 +804,11 @@
       defs = st.defs.slice().sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : amtOf(y) - amtOf(x)));
     const rest = FIN.flow.running(FIN.flow.of(S.period)).m; // その日まで払ったあとの残り
     $("cFbar").innerHTML = `<b>${next.length ? "これから払う" : its.length ? "すべて支払済" : "支払"}</b>${next.length ? `<small class="num">${next.length}件・${n0(sumAmt(next))}</small>` : ""}<button type="button" class="u-btn sm" data-add="1">＋ 支払</button>`;
-    let h = grpBy(next, i => i.date)
+    /* 延滞分があるときだけ、これから払う額を 延滞分｜◯月分 に分けて出す */
+    const lates = next.filter(lateOf),
+      split = (cls, lab, l) => `<div class="${cls}"><small>${lab}<span>${l.length}件</span></small><b class="num">${yen(sumAmt(l))}</b></div>`;
+    let h = lates.length ? `<div class="pl-sp">${split("late", "延滞分", lates)}${split("", `${Number(S.period.slice(5))}月分`, next.filter(i => !lateOf(i)))}</div>` : "";
+    h += grpBy(next, i => i.date)
       .map(([d, l]) => dayHead(d, l, t, rest[d]) + (isF(dayKey(d)) ? "" : grpBy(l, i => i.method || "").sort((x, y) => sumAmt(y[1]) - sumAmt(x[1])).map(acctBox).join("")))
       .join("");
     if (done.length) h += foldHTML(DONE_KEY, isF(DONE_KEY) || !next.length, [["paid", "支払済"], ["skipped", "スキップ"]].filter(([k]) => done.some(i => i.status === k)).map(x => x[1]).join("・"), done, done.map(i => rowHTML(i)).join(""));
@@ -829,10 +834,11 @@
     const n = a ? a.name + (isPrepay(i) ? " 繰上げ返済" : "") : i.name || "支払";
     return i.kind === "late" && dueOf(i) ? `${n}（${md(dueOf(i))}分）` : n;
   };
-  /* 支払の行：丸い印（押すと支払済に）・名前・小さな説明（見込み・仮・メモ）・金額。行を押すと編集。def＝先の月へ延ばした支払 */
+  /* 支払の行：丸い印（押すと支払済に）・延滞分は「延滞」の札・名前・小さな説明（見込み・仮・メモ）・金額。行を押すと編集。def＝先の月へ延ばした支払 */
   function rowHTML(i, def) {
     const done = isDone(i),
-      over = !done && !def && i.date < today();
+      over = !done && !def && i.date < today(),
+      late = !def && lateOf(i);
     const sub = [
       def ? `${md(i.date)}に${i.status === "paid" ? "支払済" : "払う"}` : "",
       done && !def ? (i.status === "skipped" ? `${md(i.date)}・スキップ` : `${md(i.paidDate || i.date)}に支払`) : "",
@@ -843,7 +849,7 @@
       .filter(Boolean)
       .join("・");
     const mk = def ? "" : done ? `<span class="pr-c${i.status === "paid" ? " ok" : ""}" aria-hidden="true">${i.status === "paid" ? "✓" : "−"}</span>` : `<button type="button" class="pr-c" data-qpay="${i.id}" aria-label="${esc(nameOf(i))}を支払済にする"></button>`;
-    return `<div class="pr${done || def ? " off" : ""}${over ? " over" : ""}${i.status === "skipped" ? " skip" : ""}" data-edit="${i.id}" role="button" tabindex="0">${mk}<span class="pr-m"><b>${esc(nameOf(i))}</b>${sub ? `<small>${sub}</small>` : ""}</span><b class="pr-a num">${n0(amtOf(i) || 0)}</b></div>`;
+    return `<div class="pr${done || def ? " off" : ""}${over ? " over" : ""}${late ? " late" : ""}${i.status === "skipped" ? " skip" : ""}" data-edit="${i.id}" role="button" tabindex="0">${mk}<span class="pr-m">${late ? '<i class="pr-l">延滞</i>' : ""}<b>${esc(nameOf(i))}</b>${sub ? `<small>${sub}</small>` : ""}</span><b class="pr-a num">${n0(amtOf(i) || 0)}</b></div>`;
   }
 
   /* ---------- 借入・返済：完済への道のり（いちばん上の大きな帯） ---------- */
@@ -1827,7 +1833,7 @@
     const t = today();
     const overdue = plan && it.date < t; // 期日を過ぎた未払は「払えないとき」を開いておく
     const cat = CAT[catOf(it)] || CAT.post;
-    const sub = f ? `${cat.s}・${periodLabel(periodOf(it.date)).replace(/^\d+年/, "")}の支払い` : "";
+    const sub = f ? `${cat.s}・${periodLabel(periodOf(dueOf(it) || it.date)).replace(/^\d+年/, "")}の${it.kind === "late" ? "延滞" : "支払い"}` : "";
     /* 札：日付・振込・引落・支払い先・メモ（押すとその場で選ぶ・打つ）。未払は「払えないとき」も */
     const pill = (lab, body, o = "") => `<label class="epill"${o}>${lab ? `<small>${lab}</small>` : ""}${body}</label>`;
     const pdate = plan || it.status === "paid" ? pill(plan ? "支払済にする日" : "払った日", `<input type="date" class="pin" id="e-pdate" value="${esc(it.paidDate || t)}" max="${t}">`) : "";

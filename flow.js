@@ -18,6 +18,8 @@
       cur = FIN.currentPeriod();
     return i.status === "planned" && k < cur ? cur : k;
   }
+  /* 延滞分か：延滞にした支払と、前の月度の期日のまま残っている（あとで払った）支払。ほかはその月度の分 */
+  const isLate = (i, p) => i.kind === "late" || i.date < FIN.periodRange(p)[0];
   /* 月度 from〜to の流れ {月度: 流れ}。支払は一度に集めてから月度に分ける */
   function range(from, to) {
     const { S, itemsIn, amtOf, incomeOf, minDate } = P();
@@ -169,5 +171,5 @@
     const f = of(FIN.currentPeriod());
     return f.known ? f : null;
   }
-  FIN.flow = { cashP, range, of, running, cardHTML, edit, yearHTML, daily };
+  FIN.flow = { cashP, isLate, range, of, running, cardHTML, edit, yearHTML, daily };
 })();

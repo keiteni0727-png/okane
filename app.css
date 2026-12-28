@@ -1847,6 +1847,14 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 .pay .pl-hd b{font-size:var(--fs-base)}
 .pay .pl-hd small{font-size:var(--fs-s);color:var(--u-sub)}
 .pay .pl-hd .u-btn{margin-left:auto}
+/* これから払う額の内訳：延滞分｜◯月分（延滞分があるときだけ） */
+.pay .pl-sp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}
+.pay .pl-sp>div{padding:8px 12px;border-radius:var(--r-m);background:var(--u-soft)}
+.pay .pl-sp small{display:flex;justify-content:space-between;font-size:var(--fs-s);font-weight:700;color:var(--u-sub)}
+.pay .pl-sp small span{font-weight:500}
+.pay .pl-sp b{font-size:var(--fs-l)}
+.pay .pl-sp .late{background:var(--u-danger2)}
+.pay .pl-sp .late :is(small,b){color:var(--u-danger)}
 .pay .pl-day{display:flex;align-items:center;gap:6px;min-height:44px;margin-top:6px;font-size:var(--fs-base);cursor:pointer}
 .pay .pl-day small{font-size:var(--fs-xs);color:var(--u-sub)}
 .pay .pl-rel{font-size:var(--fs-s);font-weight:600;color:var(--u-acct)}
@@ -1872,6 +1880,10 @@ body[data-tab="home"] .pay .panel-h h2{letter-spacing:.02em}
 .pay .pr-a{flex:none;font-size:var(--fs-base)}
 .pay .pr.off:not(:has(.pr-c)){padding-left:12px}
 .pay .pr.off :is(.pr-m b,.pr-a){color:var(--u-sub);font-weight:500}
+/* 延滞分の行：薄い赤の地と「延滞」の札（支払済は札だけ） */
+.pay .pr.late:not(.off){background:var(--u-danger2)}
+.pay .pr-l{flex:none;align-self:center;padding:1px 6px;border-radius:var(--r-s);background:var(--u-danger);color:var(--u-surface);font-size:var(--fs-xs);font-style:normal;font-weight:700}
+.pay .pr.off .pr-l{background:var(--u-chip);color:var(--u-sub)}
 .pay .pr.skip .pr-a{text-decoration:line-through}
 .pay .pl-f{display:flex;align-items:center;gap:6px;min-height:44px;border-top:1px solid var(--u-line);font-size:var(--fs-m);font-weight:600;color:var(--u-sub);cursor:pointer}
 .pay .pl-f small{font-size:var(--fs-xs);font-weight:500}
