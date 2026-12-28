@@ -1272,15 +1272,15 @@ const UI = {};
     b.id = "calc";
     b.setAttribute("role", "group");
     b.setAttribute("aria-label", "電卓");
-    /* 並び：上の段に 税8% 税10% C ⌫、その下に数字（3列×4段）、数字の右に × ÷ − + =（5つ。= が右下）。25段の格子に置く（上の段と数字は5段ずつ、右の列は4段ずつ） */
-    const k = (v, l, c, col, row, n) => `<button type="button" tabindex="-1" class="cky${c ? " " + c : ""}" data-cky="${v}" style="grid-area:${row}/${col}/span ${n}">${l}</button>`;
+    /* 並び：いちばん右の列は × ÷ − + = の5つだけ（= が右下）。その左の上の段に 税8% 税10% C ⌫、その下に数字（3列×4段）。15列×5段の格子に置く（右の列と上の段は3列分ずつ、数字は4列分ずつ） */
+    const k = (v, l, c, col, row, w) => `<button type="button" tabindex="-1" class="cky${c ? " " + c : ""}" data-cky="${v}" style="grid-area:${row}/${col}/auto/span ${w}">${l}</button>`;
     const nums = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "0", "00", "000"];
     b.innerHTML = `<div class="c-h"><span class="c-lab" id="calcLab"></span><button type="button" tabindex="-1" class="u-chip c-auto" id="calcAuto" hidden></button><button type="button" tabindex="-1" class="c-nav" data-cnav="-1" aria-label="前の欄">‹</button><button type="button" tabindex="-1" class="c-nav" data-cnav="1" aria-label="次の欄">›</button></div>
       <div class="c-disp"><div class="c-expr" id="calcExpr"></div><div class="c-res" id="calcRes"></div></div>
       <div class="c-keys">${[
-        k("t8", "税8%", "tax", 1, 1, 5), k("t10", "税10%", "tax", 2, 1, 5), k("C", "C", "fn", 3, 1, 5), k("bs", "⌫", "fn", 4, 1, 5),
-        ...nums.map((v, i) => k(v, v, "", (i % 3) + 1, 6 + Math.floor(i / 3) * 5, 5)),
-        ...[["*", "×"], ["/", "÷"], ["-", "−"], ["+", "+"]].map(([v, l], i) => k(v, l, "op", 4, 6 + i * 4, 4)), k("=", "=", "eq", 4, 22, 4),
+        k("t8", "税8%", "tax", 1, 1, 3), k("t10", "税10%", "tax", 4, 1, 3), k("C", "C", "fn", 7, 1, 3), k("bs", "⌫", "fn", 10, 1, 3),
+        ...nums.map((v, i) => k(v, v, "", (i % 3) * 4 + 1, 2 + Math.floor(i / 3), 4)),
+        ...[["*", "×"], ["/", "÷"], ["-", "−"], ["+", "+"]].map(([v, l], i) => k(v, l, "op", 13, i + 1, 3)), k("=", "=", "eq", 13, 5, 3),
       ].join("")}</div>`;
     /* 押しても欄から離れないように（PCで欄の文字入れが続けられるように） */
     b.addEventListener("mousedown", e => e.preventDefault());
@@ -1346,6 +1346,7 @@ const UI = {};
       cs.fresh = false;
       cs.expr = "";
     } else if (k === "=") {
+      if (!/[+\-*/]/.test(cs.expr)) return calcClose(true); // 計算するものがないときの = は電卓を閉じる
       const r = evalExpr(cs.expr);
       cs.expr = r == null ? "" : String(Math.max(0, r));
       cs.fresh = true;
@@ -1482,8 +1483,10 @@ const UI = {};
     if (blur && TOUCH && el.isConnected) el.blur();
   }
   UI.calcClose = () => calcClose();
-  /* data-calckeep の枠の中のボタン（家計簿の入力欄の分類など）は、押しても電卓を閉じない */
-  const keepOpen = t => t.closest && t.closest("[data-calckeep]") && t.closest("button") && cs.el && cs.el.closest("[data-calckeep]") === t.closest("[data-calckeep]");
+  /* data-calckeep の枠の中（家計簿の入力欄）：ボタンは押しても電卓を閉じない。選ぶ欄・文字の欄は、指を付けたとたんに閉じると
+     枠が動いて押した所がずれるので、その欄が開いたとき（U.pick.onOpen・focusin）に閉じる */
+  const inKeep = t => t.closest && cs.el && t.closest("[data-calckeep]") && cs.el.closest("[data-calckeep]") === t.closest("[data-calckeep]");
+  const keepOpen = t => inKeep(t) && t.closest("button");
   document.addEventListener("focusin", e => {
     if (isCalc(e.target)) calcOpen(e.target);
     else if (cs.el && !e.target.closest("#calc") && !keepOpen(e.target)) calcClose();
@@ -1500,7 +1503,7 @@ const UI = {};
     "pointerdown",
     e => {
       if (!cs.el || !e.target.closest) return;
-      if (e.target.closest("#calc") || isCalc(e.target) || keepOpen(e.target)) return;
+      if (e.target.closest("#calc") || isCalc(e.target) || (inKeep(e.target) && e.target.closest("button,select,input"))) return;
       calcClose(true);
     },
     true,
