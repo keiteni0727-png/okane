@@ -904,7 +904,7 @@ html.fshopen,html.fshopen body{overflow:hidden}
 #calc .c-expr{font-family:var(--u-num);font-size:var(--fs-xl);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 #calc .c-res{font-family:var(--u-num);font-size:var(--fs-m);font-weight:600;color:var(--u-acct);min-height:17px}
 #calc .c-res:empty{display:none}
-#calc .c-keys{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));height:264px;gap:6px;margin-top:6px}
+#calc .c-keys{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));height:264px;gap:6px;margin-top:6px}
 #calc .cky{margin:0;border:0;border-radius:var(--r-m);background:var(--u-chip);color:var(--u-ink);font-family:var(--u-num);font-size:var(--fs-xl);font-weight:600;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
 #calc .cky:active{filter:brightness(.9);transform:scale(.97)}
 #calc .cky.fn{background:var(--u-soft);color:var(--u-sub);font-size:var(--fs-xl)}

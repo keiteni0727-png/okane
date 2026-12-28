@@ -1272,15 +1272,15 @@ const UI = {};
     b.id = "calc";
     b.setAttribute("role", "group");
     b.setAttribute("aria-label", "電卓");
-    /* 並び：いちばん右の列は × ÷ − + = の5つだけ（= が右下）。その左の上の段に 税8% 税10% C ⌫、その下に数字（3列×4段）。15列×5段の格子に置く（右の列と上の段は3列分ずつ、数字は4列分ずつ） */
+    /* 並び：いちばん右の列は × ÷ − + = の5つだけ（= が右下）。その左の上の段に 8%・10%（7 の上に半分の幅で2つ）・C・⌫、その下に数字（3列×4段）。8列×5段の格子に置く（8%・10% は1列、ほかはどれも2列分） */
     const k = (v, l, c, col, row, w) => `<button type="button" tabindex="-1" class="cky${c ? " " + c : ""}" data-cky="${v}" style="grid-area:${row}/${col}/auto/span ${w}">${l}</button>`;
     const nums = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "0", "00", "000"];
     b.innerHTML = `<div class="c-h"><span class="c-lab" id="calcLab"></span><button type="button" tabindex="-1" class="u-chip c-auto" id="calcAuto" hidden></button><button type="button" tabindex="-1" class="c-nav" data-cnav="-1" aria-label="前の欄">‹</button><button type="button" tabindex="-1" class="c-nav" data-cnav="1" aria-label="次の欄">›</button></div>
       <div class="c-disp"><div class="c-expr" id="calcExpr"></div><div class="c-res" id="calcRes"></div></div>
       <div class="c-keys">${[
-        k("t8", "税8%", "tax", 1, 1, 3), k("t10", "税10%", "tax", 4, 1, 3), k("C", "C", "fn", 7, 1, 3), k("bs", "⌫", "fn", 10, 1, 3),
-        ...nums.map((v, i) => k(v, v, "", (i % 3) * 4 + 1, 2 + Math.floor(i / 3), 4)),
-        ...[["*", "×"], ["/", "÷"], ["-", "−"], ["+", "+"]].map(([v, l], i) => k(v, l, "op", 13, i + 1, 3)), k("=", "=", "eq", 13, 5, 3),
+        k("t8", "8%", "tax", 1, 1, 1), k("t10", "10%", "tax", 2, 1, 1), k("C", "C", "fn", 3, 1, 2), k("bs", "⌫", "fn", 5, 1, 2),
+        ...nums.map((v, i) => k(v, v, "", (i % 3) * 2 + 1, 2 + Math.floor(i / 3), 2)),
+        ...[["*", "×"], ["/", "÷"], ["-", "−"], ["+", "+"]].map(([v, l], i) => k(v, l, "op", 7, i + 1, 2)), k("=", "=", "eq", 7, 5, 2),
       ].join("")}</div>`;
     /* 押しても欄から離れないように（PCで欄の文字入れが続けられるように） */
     b.addEventListener("mousedown", e => e.preventDefault());
